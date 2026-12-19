@@ -79,11 +79,11 @@ function checkedPayload(body) {
   return {revision: body.revision, payload: JSON.stringify(clean)};
 }
 
-async function parseBody(request) {
+async function parseBody(request, byteLimit=maxPayloadBytes) {
   if (request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
     throw new ApiError(415, "Требуется JSON.");
   }
-  if (Number(request.headers.get("Content-Length")) > maxPayloadBytes) throw new ApiError(413, "Запись слишком велика.");
+  if (Number(request.headers.get("Content-Length")) > byteLimit) throw new ApiError(413, "Запись слишком велика.");
   const reader = request.body?.getReader();
   if (!reader) throw new ApiError(400, "Отсутствует запись проверки.");
   let bytes = 0;
@@ -94,7 +94,7 @@ async function parseBody(request) {
       const {done, value} = await reader.read();
       if (done) break;
       bytes += value.byteLength;
-      if (bytes > maxPayloadBytes) {
+      if (bytes > byteLimit) {
         await reader.cancel();
         throw new ApiError(413, "Запись слишком велика.");
       }
@@ -177,14 +177,14 @@ async function saveRecord(db, id, owner, incoming, request) {
     row = await findRow(db, id);
     if (!row) throw new ApiError(429, "Достигнут часовой лимит создания проверок. Синхронизация повторится позже.");
   }
-  if (row.edit_hash !== owner) throw new ApiError(403, "Этот ключ не позволяет изменить проверку.");
+  if (row.work_owner || row.edit_hash !== owner) throw new ApiError(403, "Этот ключ не позволяет изменить проверку.");
   if (incoming.revision > row.revision) {
     const changed = await db.prepare(`UPDATE dgp_checks SET revision=?, updated_at=?, payload=?
-      WHERE id=? AND edit_hash=? AND revision < ?`).bind(incoming.revision, iso, incoming.payload, id, owner, incoming.revision).run();
+      WHERE id=? AND edit_hash=? AND work_owner IS NULL AND revision < ?`).bind(incoming.revision, iso, incoming.payload, id, owner, incoming.revision).run();
     if (changed.meta.changes === 1) return {status: 200, body: {id, revision: incoming.revision}};
     row = await findRow(db, id);
     if (!row) throw new ApiError(404, "Проверка отсутствует.");
-    if (row.edit_hash !== owner) throw new ApiError(403, "Этот ключ не позволяет изменить проверку.");
+    if (row.work_owner || row.edit_hash !== owner) throw new ApiError(403, "Этот ключ не позволяет изменить проверку.");
   }
   if (row.revision === incoming.revision && row.payload !== incoming.payload) {
     throw new ApiError(409, "Эта версия уже содержит другие данные.", {revision: row.revision});
@@ -333,13 +333,24 @@ async function staffRoutes(request, env, url, origin) {
       const selected=(await db.prepare('SELECT role FROM dgp_staff_roles WHERE name_key=?').bind(replacementKey).first()) ||
         staffVideoRoster.find(r=>staffKey(r.name)===replacementKey) ||
         (replacement==='Оператор реестра'?{role:'Оператор'}:null);
-      if(selected?.role!=='Оператор')throw new ApiError(400,'Для передачи открытых дел нужен действующий оператор.');
+      if(!['Оператор',staffAdmin].includes(selected?.role))throw new ApiError(400,'Для передачи открытых дел нужен действующий оператор.');
     }
-    const result=await db.prepare(`INSERT INTO dgp_staff_roles(name_key,name,role,email_hash,replacement) VALUES(?,?,?,?,?)
+    const moving=v.role==='Наблюдатель'&&await db.prepare('SELECT 1 FROM dgp_checks WHERE work_owner=? AND work_open=1 LIMIT 1').bind(nameKey).first();
+    if(moving && (!replacement || replacement==='Оператор реестра'))
+      throw new ApiError(400,'Для личных рабочих копий выберите сотрудника с учётной записью.');
+    const updateRole=db.prepare(`INSERT INTO dgp_staff_roles(name_key,name,role,email_hash,replacement) VALUES(?,?,?,?,?)
       ON CONFLICT(name_key) DO UPDATE SET role=excluded.role, email_hash=excluded.email_hash, replacement=excluded.replacement,
       subject=CASE WHEN dgp_staff_roles.email_hash IS excluded.email_hash THEN dgp_staff_roles.subject ELSE NULL END,
       version=dgp_staff_roles.version+1 WHERE dgp_staff_roles.version=? AND dgp_staff_roles.owner=0`)
-      .bind(nameKey,name,v.role,emailHash,replacement,v.expected).run();
+      .bind(nameKey,name,v.role,emailHash,replacement,v.expected);
+    const ops=[updateRole];
+    if(v.role==='Наблюдатель' && replacement){
+      ops.push(db.prepare(`UPDATE dgp_checks SET work_owner=?,work_version=work_version+1,work_writer=NULL,work_sequence=0,
+        work_snapshot=json_set(work_snapshot,'$.employee',?),updated_at=?
+        WHERE work_owner=? AND work_open=1 AND changes()=1`)
+        .bind(staffKey(replacement),replacement,new Date().toISOString(),nameKey));
+    }
+    const [result]=await db.batch(ops);
     if(!result.meta.changes)throw new ApiError(409,'Запись изменилась. Обновите справочник сотрудников.');
     return send(await staffPublic(db),200,origin);
   }
@@ -665,6 +676,141 @@ async function handleSchemeMaterials(request,env) {
  throw new ApiError(404,'Ресурс материалов не найден.');
 }
 
+// The public archive and the employee's private checkpoint commit in a single row update.
+const workSnapshotBytes = 1700 * 1024;
+const workStrings = new Set(('incoming object address applicant rso category cad resource kind basis actions act sheets border result note '+
+  'number exampleId origin applicationDate branch archive base employee id route docNo docDate docAuthor registered '+
+  'sourceReceived sourceRevision geoTitle parcelTitle _reviewKey _defaultBasis').split(' '));
+const workNumbers = new Set(('received start saved checked end rejected docAt idAt matchRow parcelRow geoVersion parcelVersion rejectStage').split(' '));
+const workOther = new Set(['issuedOnce','cads','stageLog','cadChecks','match','parcelMatch','sourceNumber']);
+const workPlain = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const workInvalid = () => { throw new ApiError(400,'Рабочая копия содержит неподдерживаемые поля или значения.'); };
+function workMatch(value) {
+  if (value === null) return true;
+  if (!workPlain(value) || typeof value.cad !== 'string') return false;
+  return Object.entries(value).every(([k,v]) => {
+    if (k==='names') return Array.isArray(v) && v.every(t=>typeof t==='string');
+    if (k==='parts') return Array.isArray(v) && v.every(n=>Number.isSafeInteger(n)&&n>=0);
+    return ['cad','act'].includes(k) && typeof v==='string';
+  });
+}
+function workSnapshot(value, pub) {
+  if (!workPlain(value) || Object.entries(value).some(([k,v])=> {
+    if (workStrings.has(k)) return typeof v!=='string' && !(v===null && k==='sourceReceived');
+    if (workNumbers.has(k)) return v!==null && (!Number.isSafeInteger(v) || v<0 || v>8640000000000);
+    return !workOther.has(k);
+  })) workInvalid();
+  if (!Number.isSafeInteger(value.received) || !value.employee?.trim() || value.employee.length>90 ||
+      !/^\d{1,15}$/.test(value.number) || !isDocumentDate(value.registered) ||
+      !Array.isArray(value.cads) || value.cads.length>maxEvidence || !value.cads.every(s=>typeof s==='string' && s.length<=320) ||
+      !Array.isArray(value.stageLog) || !value.stageLog.every(s=>exactKeys(s,['stage','at']) && [1,2,3].includes(s.stage) && Number.isSafeInteger(s.at)) ||
+      (value.issuedOnce!==undefined&&typeof value.issuedOnce!=='boolean') ||
+      (value.sourceNumber!=null && !(typeof value.sourceNumber==='string' || Number.isSafeInteger(value.sourceNumber))) ||
+      (value.match!==undefined && !workMatch(value.match)) || (value.parcelMatch!==undefined && !workMatch(value.parcelMatch)) ||
+      (value.cadChecks!==undefined && (!Array.isArray(value.cadChecks) || !value.cadChecks.every(c=>exactKeys(c,['cad','parcel','ksio','act']) &&
+        typeof c.cad==='string' && typeof c.act==='string' && [true,false,null].includes(c.parcel) && [true,false,null].includes(c.ksio))))) workInvalid();
+  const phase=value.rejected!=null?-1:value.end!=null?4:value.checked!=null?3:value.saved!=null?2:value.start!=null?1:0;
+  if (phase!==pub.phase || (value.id||null)!==pub.caseNumber || (value.docNo||null)!==pub.documentNumber ||
+      (value.docDate||null)!==pub.documentDate || new Date(value.received*1000).toISOString()!==pub.registeredAt ||
+      ((phase===-1||phase===4)!==(pub.completedAt!==null)) ||
+      (value.route && !workflows.has(value.route)) || (value.exampleId && !caseSources.has(value.exampleId))) workInvalid();
+  return JSON.stringify(value);
+}
+async function workingStaff(request,env) {
+  const who=await staffSession(request,env);
+  if (!['Оператор',staffAdmin].includes(who.role)) throw new ApiError(403,'Продолжить проверку может назначенный сотрудник с правом работы.');
+  return who;
+}
+function workSummary(row) {
+  const check=JSON.parse(row.payload);
+  return {id:row.id,version:row.work_version,open:!!row.work_open,phase:check.phase,number:row.number,
+    caseNumber:check.caseNumber,title:row.title,resource:row.resource,updatedAt:row.updated_at};
+}
+const workColumns = "id, work_version, work_open, created_at, updated_at, payload, json_extract(work_snapshot,'$.number') AS number, json_extract(work_snapshot,'$.object') AS title, json_extract(work_snapshot,'$.resource') AS resource";
+async function workList(db,who,query) {
+  const cursor=query.get('cursor'),args=[staffKey(who.name)];
+  let filter=' WHERE work_owner=? AND work_open=1';
+  if(cursor){filter+=' AND (created_at,id)<(?,?)';args.push(...decodeCursor(cursor));}
+  const {results}=await db.prepare('SELECT '+workColumns+' FROM dgp_checks'+filter+' ORDER BY created_at DESC,id DESC LIMIT 31').bind(...args).all();
+  const rows=results.slice(0,30);
+  return {items:rows.map(workSummary),nextCursor:results.length>rows.length?encodeCursor(rows.at(-1)):null};
+}
+async function writeWork(request,db,who,id) {
+  const body=await parseBody(request,workSnapshotBytes);
+  if (!workPlain(body) || !Number.isSafeInteger(body.base) || body.base<0 ||
+      !uuidV4.test(body.writer) || !Number.isSafeInteger(body.sequence) || body.sequence<1) workInvalid();
+  const projection=checkedPayload({revision:1,check:body.check}).payload;
+  const snapshot=workSnapshot(body.snapshot,body.check);
+  const target=staffKey(body.snapshot.employee),actor=staffKey(who.name),writer=actor+'|'+body.writer;
+  const open=body.check.completedAt===null?1:0,stamp=new Date().toISOString();
+  const ack=(version)=>({id,version,sequence:body.sequence});
+  const mismatch=()=>{throw new ApiError(409,'На другом компьютере сохранены изменения. Откройте актуальную версию из архива.');};
+  const query=db.prepare('SELECT work_owner,work_version,work_writer,work_sequence,work_open,edit_hash,revision,payload,work_snapshot FROM dgp_checks WHERE id=?').bind(id);
+  const alreadySaved=row=>{
+    if(row?.work_writer!==writer || row.work_sequence<body.sequence)return false;
+    if(row.work_sequence===body.sequence && (row.work_snapshot!==snapshot || row.payload!==projection))mismatch();
+    return true;
+  };
+  let row=await query.first();
+  // Lost acknowledgements may arrive after an accepted transfer or after completion.
+  if(alreadySaved(row))return ack(row.work_version);
+  if(row?.work_owner && row.work_owner!==actor)throw new ApiError(404,'Проверка недоступна для этой учётной записи.');
+  if(target!==actor){
+    const targetRow=(await staffPublic(db)).staff.find(e=>staffKey(e.name)===target);
+    if(body.check.phase!==0 || !targetRow || !['Оператор',staffAdmin].includes(targetRow.role))
+      throw new ApiError(403,'Передать проверку можно при приёме заявки действующему оператору.');
+  }
+  if(!row?.work_owner){
+    if(body.base!==0 || !/^[a-f0-9]{64}$/.test(body.proof||''))throw new ApiError(403,'Первая привязка требует исходного браузера проверки.');
+    const proof=await hash(body.proof);
+    if(!row){
+      const insert=await db.prepare(`INSERT INTO dgp_checks
+        (id,edit_hash,revision,created_at,updated_at,payload,work_owner,work_version,work_snapshot,work_writer,work_sequence,work_open)
+        VALUES (?,?,1,?,?,?,?,1,?,?,?,?) ON CONFLICT(id) DO NOTHING`)
+        .bind(id,proof,stamp,stamp,projection,target,snapshot,writer,body.sequence,open).run();
+      if(insert.meta.changes)return ack(1);
+      row=await query.first();
+    }
+    if(!row || row.edit_hash!==proof)throw new ApiError(403,'Исходный браузер не подтвердил право записи этой проверки.');
+    if(!row.work_owner){
+      if(JSON.parse(row.payload).completedAt)throw new ApiError(409,'Завершённая проверка не может быть перенесена в работу.');
+      const claimed=await db.prepare(`UPDATE dgp_checks SET revision=revision+1,updated_at=?,payload=?,work_owner=?,work_version=1,
+        work_snapshot=?,work_writer=?,work_sequence=?,work_open=? WHERE id=? AND edit_hash=? AND work_owner IS NULL AND json_extract(payload,'$.completedAt') IS NULL`)
+        .bind(stamp,projection,target,snapshot,writer,body.sequence,open,id,proof).run();
+      if(claimed.meta.changes)return ack(1);
+      row=await query.first();
+    }
+    if(alreadySaved(row))return ack(row.work_version);
+    if(row?.work_owner!==actor)mismatch();
+  }
+  if(!row.work_open || (row.work_writer===writer && row.work_sequence>=body.sequence) ||
+     (row.work_version!==body.base && row.work_writer!==writer))mismatch();
+  const success=await db.prepare(`UPDATE dgp_checks SET revision=revision+1,updated_at=?,payload=?,work_owner=?,
+    work_version=work_version+1,work_snapshot=?,work_writer=?,work_sequence=?,work_open=?
+    WHERE id=? AND work_owner=? AND work_open=1 AND work_version=?`)
+    .bind(stamp,projection,target,snapshot,writer,body.sequence,open,id,actor,row.work_version).run();
+  if(success.meta.changes)return ack(row.work_version+1);
+  const latest=await query.first();
+  if(alreadySaved(latest))return ack(latest.work_version);
+  mismatch();
+}
+async function workCases(request,env,db,url,origin){
+  const who=await workingStaff(request,env);
+  if(url.pathname==='/api/workcases' && request.method==='GET')return send(await workList(db,who,url.searchParams),200,origin);
+  const parts=url.pathname.split('/'),id=parts[3];
+  if(parts.length!==4 || !uuidV4.test(id))throw new ApiError(404,'Проверка не найдена.');
+  if(request.method==='PUT')return send(await writeWork(request,db,who,id),200,origin);
+  if(request.method==='GET'){
+    const summary=url.searchParams.get('summary')==='1';
+    const row=await db.prepare('SELECT '+workColumns+(summary?'':',work_snapshot')+' FROM dgp_checks WHERE id=? AND work_owner=?')
+      .bind(id,staffKey(who.name)).first();
+    if(!row)throw new ApiError(404,'Личная рабочая копия для этой учётной записи отсутствует.');
+    const info=workSummary(row);
+    return send(summary?info:{...info,check:JSON.parse(row.payload),snapshot:JSON.parse(row.work_snapshot)},200,origin);
+  }
+  throw new ApiError(405,'Метод не поддерживается.');
+}
+
 async function handle(request, env) {
   const url = new URL(request.url);
   const origin = request.headers.get("Origin");
@@ -683,6 +829,7 @@ async function handle(request, env) {
     await db.prepare("SELECT id FROM dgp_checks LIMIT 1").first();
     return send({status: "ok"}, 200, origin);
   }
+  if (url.pathname==="/api/workcases" || url.pathname.startsWith("/api/workcases/")) return workCases(request,env,db,url,origin);
   if (url.pathname === "/api/checks" && request.method === "GET") return send(await listChecks(db, url.searchParams), 200, origin);
   const match = /^\/api\/checks\/([^/]+)$/.exec(url.pathname);
   if (!match || !uuidV4.test(match[1])) throw new ApiError(404, "Запись не найдена.");
@@ -699,7 +846,7 @@ async function handle(request, env) {
   }
   if (request.method === "DELETE") {
     const owner = await ownerHash(request);
-    const deletion = await db.prepare("DELETE FROM dgp_checks WHERE id=? AND edit_hash=?").bind(id, owner).run();
+    const deletion = await db.prepare("DELETE FROM dgp_checks WHERE id=? AND edit_hash=? AND work_owner IS NULL").bind(id, owner).run();
     if (!deletion.meta.changes && await findRow(db, id)) throw new ApiError(403, "Этот ключ не позволяет удалить проверку.");
     return send(null, 204, origin);
   }
