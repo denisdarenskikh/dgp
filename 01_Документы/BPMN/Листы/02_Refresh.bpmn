@@ -1,0 +1,322 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="DGP_v8_1" targetNamespace="urn:dgp:review:v8.1" exporter="ДГП" exporterVersion="8.1">
+  <bpmn:process id="Proc_Refresh" name="Актуализация реестра" isExecutable="false">
+    <bpmn:documentation>Оператор запускает актуализацию на вкладке «Заявки». При обычном открытии программы сервер не перемещает архивы.
+
+Что считается новой заявкой. В БД_чистая учитываются корректные папки с одним архивом. Папка с уже зарегистрированным номером не создаёт дубликат. Повторная доставка архива в БД_исходная создаёт новую заявку.
+Что делать при ошибке. Откройте «Журнал актуализаций», затем «Подробнее». Устраните причину и повторите запуск. Перенос с сохранённой записью о незавершённой операции продолжится с тем же номером.</bpmn:documentation>
+    <bpmn:startEvent id="Refresh_Start" name="Нужна сверка папок">
+      <bpmn:outgoing>Refresh_F01</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Refresh_Run" name="Нажать «Актуализация реестра»">
+      <bpmn:incoming>Refresh_F01</bpmn:incoming>
+      <bpmn:outgoing>Refresh_F02</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Refresh_Validate" name="Проверить пути и папки четырёх ресурсов">
+      <bpmn:documentation>Обе базы содержат ВС, ВО, ЭС и ТС. Сервер не создаёт эти восемь папок.</bpmn:documentation>
+      <bpmn:incoming>Refresh_F02</bpmn:incoming>
+      <bpmn:outgoing>Refresh_F03</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Refresh_Ready" name="Базы доступны?" gatewayDirection="Diverging">
+      <bpmn:incoming>Refresh_F03</bpmn:incoming>
+      <bpmn:outgoing>Refresh_F04</bpmn:outgoing>
+      <bpmn:outgoing>Refresh_F08</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Refresh_Discover" name="Учесть папки БД_чистая и их номера">
+      <bpmn:documentation>Учесть ранее не внесённые папки без конфликтов. Сопоставить ранее зарегистрированные папки с номерами, чтобы исключить дублирование.</bpmn:documentation>
+      <bpmn:incoming>Refresh_F04</bpmn:incoming>
+      <bpmn:outgoing>Refresh_F05</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Refresh_Scan" name="Найти ZIP, RAR и 7Z в папках БД_исходная">
+      <bpmn:documentation>Файлы, относящиеся к незавершённым операциям, исключаются из новых поступлений.</bpmn:documentation>
+      <bpmn:incoming>Refresh_F05</bpmn:incoming>
+      <bpmn:outgoing>Refresh_F06</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Refresh_Retry" name="Повторить незавершённые переносы">
+      <bpmn:incoming>Refresh_F06</bpmn:incoming>
+      <bpmn:outgoing>Refresh_F07</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Refresh_Any" name="Есть новые архивы?" gatewayDirection="Diverging">
+      <bpmn:incoming>Refresh_F07</bpmn:incoming>
+      <bpmn:outgoing>Refresh_F10</bpmn:outgoing>
+      <bpmn:outgoing>Refresh_F12</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Refresh_Transfer" name="Перенести каждый новый архив" calledElement="Proc_Transfer">
+      <bpmn:documentation>Последовательно для каждого файла. Ошибка одного переноса не отменяет остальные операции. См. схему 03.</bpmn:documentation>
+      <bpmn:incoming>Refresh_F10</bpmn:incoming>
+      <bpmn:outgoing>Refresh_F11</bpmn:outgoing>
+      <bpmn:multiInstanceLoopCharacteristics isSequential="true">
+        <bpmn:loopCardinality xsi:type="bpmn:tFormalExpression">Количество новых архивов БД_исходная</bpmn:loopCardinality>
+      </bpmn:multiInstanceLoopCharacteristics>
+    </bpmn:callActivity>
+    <bpmn:serviceTask id="Refresh_RecordFailure" name="Записать причину отказа">
+      <bpmn:incoming>Refresh_F08</bpmn:incoming>
+      <bpmn:outgoing>Refresh_F09</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Refresh_Merge" gatewayDirection="Converging">
+      <bpmn:incoming>Refresh_F09</bpmn:incoming>
+      <bpmn:incoming>Refresh_F11</bpmn:incoming>
+      <bpmn:incoming>Refresh_F12</bpmn:incoming>
+      <bpmn:outgoing>Refresh_F13</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Refresh_Log" name="Сохранить итоги и события в журнале">
+      <bpmn:incoming>Refresh_F13</bpmn:incoming>
+      <bpmn:outgoing>Refresh_F14</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="Refresh_View" name="Проверить результат актуализации">
+      <bpmn:incoming>Refresh_F14</bpmn:incoming>
+      <bpmn:outgoing>Refresh_F15</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="Refresh_End" name="Обработка закончена">
+      <bpmn:incoming>Refresh_F15</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Refresh_F01" sourceRef="Refresh_Start" targetRef="Refresh_Run"/>
+    <bpmn:sequenceFlow id="Refresh_F02" sourceRef="Refresh_Run" targetRef="Refresh_Validate"/>
+    <bpmn:sequenceFlow id="Refresh_F03" sourceRef="Refresh_Validate" targetRef="Refresh_Ready"/>
+    <bpmn:sequenceFlow id="Refresh_F04" sourceRef="Refresh_Ready" targetRef="Refresh_Discover" name="Да">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Да</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Refresh_F05" sourceRef="Refresh_Discover" targetRef="Refresh_Scan"/>
+    <bpmn:sequenceFlow id="Refresh_F06" sourceRef="Refresh_Scan" targetRef="Refresh_Retry"/>
+    <bpmn:sequenceFlow id="Refresh_F07" sourceRef="Refresh_Retry" targetRef="Refresh_Any"/>
+    <bpmn:sequenceFlow id="Refresh_F08" sourceRef="Refresh_Ready" targetRef="Refresh_RecordFailure" name="Нет">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Нет</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Refresh_F09" sourceRef="Refresh_RecordFailure" targetRef="Refresh_Merge"/>
+    <bpmn:sequenceFlow id="Refresh_F10" sourceRef="Refresh_Any" targetRef="Refresh_Transfer" name="Да">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Да</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Refresh_F11" sourceRef="Refresh_Transfer" targetRef="Refresh_Merge"/>
+    <bpmn:sequenceFlow id="Refresh_F12" sourceRef="Refresh_Any" targetRef="Refresh_Merge" name="Нет">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Нет</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Refresh_F13" sourceRef="Refresh_Merge" targetRef="Refresh_Log"/>
+    <bpmn:sequenceFlow id="Refresh_F14" sourceRef="Refresh_Log" targetRef="Refresh_View"/>
+    <bpmn:sequenceFlow id="Refresh_F15" sourceRef="Refresh_View" targetRef="Refresh_End"/>
+  </bpmn:process>
+  <bpmn:process id="Proc_Transfer" name="Безопасный перенос одного архива" isExecutable="false">
+    <bpmn:documentation>Сервер переносит архив в папку того же ресурса и сохраняет имя файла. Содержимое архива при регистрации не распаковывается.
+
+Папка и время регистрации. Пример имени папки — ТС_18.12.2026_15-35-42_00001. Дата и время соответствуют регистрации по Москве. Сквозная нумерация едина для ВС, ВО, ЭС и ТС. Номер дела появится позже.
+Что произойдёт при сбое. При ошибке копирования или регистрации сервер не удаляет исходный архив. Если файл под тем же именем изменился, новая версия останется для следующего запуска. Ход операции виден в журнале.</bpmn:documentation>
+    <bpmn:startEvent id="Transfer_Incoming" name="Архив выбран">
+      <bpmn:outgoing>Transfer_F01</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="Transfer_Copy" name="Создать копию во временной папке">
+      <bpmn:incoming>Transfer_F01</bpmn:incoming>
+      <bpmn:outgoing>Transfer_F02</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Transfer_CopyOK" name="Копия верна, источник прежний?" gatewayDirection="Diverging">
+      <bpmn:incoming>Transfer_F02</bpmn:incoming>
+      <bpmn:outgoing>Transfer_F03</bpmn:outgoing>
+      <bpmn:outgoing>Transfer_F07</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Transfer_Reserve" name="Зафиксировать номер заявки и время">
+      <bpmn:incoming>Transfer_F03</bpmn:incoming>
+      <bpmn:outgoing>Transfer_F04</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Transfer_Publish" name="Переименовать папку и проверить SHA-256 копии">
+      <bpmn:incoming>Transfer_F04</bpmn:incoming>
+      <bpmn:outgoing>Transfer_F05</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Transfer_Verified" name="Суммы совпали?" gatewayDirection="Diverging">
+      <bpmn:incoming>Transfer_F05</bpmn:incoming>
+      <bpmn:outgoing>Transfer_F06</bpmn:outgoing>
+      <bpmn:outgoing>Transfer_F08</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Transfer_Register" name="Сохранить заявку и связать её с папкой">
+      <bpmn:incoming>Transfer_F06</bpmn:incoming>
+      <bpmn:outgoing>Transfer_F11</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Transfer_Problem" gatewayDirection="Converging">
+      <bpmn:incoming>Transfer_F07</bpmn:incoming>
+      <bpmn:incoming>Transfer_F08</bpmn:incoming>
+      <bpmn:outgoing>Transfer_F09</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Transfer_Error" name="Записать ошибку, не удалять исходный архив">
+      <bpmn:incoming>Transfer_F09</bpmn:incoming>
+      <bpmn:outgoing>Transfer_F10</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Transfer_Failed" name="Перенос прерван">
+      <bpmn:incoming>Transfer_F10</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="Transfer_Identity" name="Исходный архив есть и не изменён?" gatewayDirection="Diverging">
+      <bpmn:incoming>Transfer_F11</bpmn:incoming>
+      <bpmn:outgoing>Transfer_F12</bpmn:outgoing>
+      <bpmn:outgoing>Transfer_F14</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Transfer_Delete" name="Удалить исходный архив">
+      <bpmn:incoming>Transfer_F12</bpmn:incoming>
+      <bpmn:outgoing>Transfer_F13</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Transfer_Moved" name="Перенос выполнен">
+      <bpmn:incoming>Transfer_F13</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="Transfer_Keep" name="Завершить без удаления">
+      <bpmn:incoming>Transfer_F14</bpmn:incoming>
+      <bpmn:outgoing>Transfer_F15</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Transfer_Kept" name="Заявка записана">
+      <bpmn:incoming>Transfer_F15</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Transfer_F01" sourceRef="Transfer_Incoming" targetRef="Transfer_Copy"/>
+    <bpmn:sequenceFlow id="Transfer_F02" sourceRef="Transfer_Copy" targetRef="Transfer_CopyOK"/>
+    <bpmn:sequenceFlow id="Transfer_F03" sourceRef="Transfer_CopyOK" targetRef="Transfer_Reserve" name="Да">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Да</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Transfer_F04" sourceRef="Transfer_Reserve" targetRef="Transfer_Publish"/>
+    <bpmn:sequenceFlow id="Transfer_F05" sourceRef="Transfer_Publish" targetRef="Transfer_Verified"/>
+    <bpmn:sequenceFlow id="Transfer_F06" sourceRef="Transfer_Verified" targetRef="Transfer_Register" name="Да">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Да</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Transfer_F07" sourceRef="Transfer_CopyOK" targetRef="Transfer_Problem" name="Нет">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Нет</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Transfer_F08" sourceRef="Transfer_Verified" targetRef="Transfer_Problem" name="Нет">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Нет</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Transfer_F09" sourceRef="Transfer_Problem" targetRef="Transfer_Error"/>
+    <bpmn:sequenceFlow id="Transfer_F10" sourceRef="Transfer_Error" targetRef="Transfer_Failed"/>
+    <bpmn:sequenceFlow id="Transfer_F11" sourceRef="Transfer_Register" targetRef="Transfer_Identity"/>
+    <bpmn:sequenceFlow id="Transfer_F12" sourceRef="Transfer_Identity" targetRef="Transfer_Delete" name="Да">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Да</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Transfer_F13" sourceRef="Transfer_Delete" targetRef="Transfer_Moved"/>
+    <bpmn:sequenceFlow id="Transfer_F14" sourceRef="Transfer_Identity" targetRef="Transfer_Keep" name="Нет">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Нет</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Transfer_F15" sourceRef="Transfer_Keep" targetRef="Transfer_Kept"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Proc_Refresh_DI" name="Актуализация реестра">
+    <bpmndi:BPMNPlane id="Proc_Refresh_Plane" bpmnElement="Proc_Refresh">
+      <bpmndi:BPMNShape id="Refresh_Start_DI" bpmnElement="Refresh_Start">
+        <dc:Bounds x="67.0" y="141.0" width="42" height="42"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="48.8" y="190.0" width="106.39" height="40"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Refresh_Run_DI" bpmnElement="Refresh_Run">
+        <dc:Bounds x="168.0" y="110.0" width="186" height="104"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Refresh_Validate_DI" bpmnElement="Refresh_Validate">
+        <dc:Bounds x="392.0" y="110.0" width="196" height="104"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Refresh_Ready_DI" bpmnElement="Refresh_Ready" isMarkerVisible="true">
+        <dc:Bounds x="659.0" y="135.0" width="54" height="54"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="622.79" y="106.0" width="126.43" height="22"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Refresh_Discover_DI" bpmnElement="Refresh_Discover">
+        <dc:Bounds x="773.0" y="110.0" width="182" height="104"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Refresh_Scan_DI" bpmnElement="Refresh_Scan">
+        <dc:Bounds x="982.0" y="110.0" width="182" height="104"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Refresh_Retry_DI" bpmnElement="Refresh_Retry">
+        <dc:Bounds x="1189.5" y="110.0" width="187" height="104"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Refresh_Any_DI" bpmnElement="Refresh_Any" isMarkerVisible="true">
+        <dc:Bounds x="1256.0" y="397.0" width="54" height="54"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1319.0" y="404.0" width="90.85" height="40"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Refresh_Transfer_DI" bpmnElement="Refresh_Transfer">
+        <dc:Bounds x="946.5" y="365.0" width="205" height="118"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Refresh_RecordFailure_DI" bpmnElement="Refresh_RecordFailure">
+        <dc:Bounds x="592.5" y="255.0" width="187" height="82"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Refresh_Merge_DI" bpmnElement="Refresh_Merge" isMarkerVisible="true">
+        <dc:Bounds x="659.0" y="397.0" width="54" height="54"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Refresh_Log_DI" bpmnElement="Refresh_Log">
+        <dc:Bounds x="393.0" y="373.0" width="190" height="102"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Refresh_View_DI" bpmnElement="Refresh_View">
+        <dc:Bounds x="175.0" y="373.0" width="180" height="102"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Refresh_End_DI" bpmnElement="Refresh_End">
+        <dc:Bounds x="67.0" y="403.0" width="42" height="42"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="58.01" y="452.0" width="87.97" height="40"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Refresh_F01_DI" bpmnElement="Refresh_F01">
+        <di:waypoint x="109.0" y="162"/>
+        <di:waypoint x="168.0" y="162"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Refresh_F02_DI" bpmnElement="Refresh_F02">
+        <di:waypoint x="354.0" y="162"/>
+        <di:waypoint x="392.0" y="162"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Refresh_F03_DI" bpmnElement="Refresh_F03">
+        <di:waypoint x="588.0" y="162"/>
+        <di:waypoint x="659.0" y="162"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Refresh_F04_DI" bpmnElement="Refresh_F04">
+        <di:waypoint x="713.0" y="162"/>
+        <di:waypoint x="773.0" y="162"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="728.38" y="133.5" width="31.25" height="23"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Refresh_F05_DI" bpmnElement="Refresh_F05">
+        <di:waypoint x="955.0" y="162"/>
+        <di:waypoint x="982.0" y="162"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Refresh_F06_DI" bpmnElement="Refresh_F06">
+        <di:waypoint x="1164.0" y="162"/>
+        <di:waypoint x="1189.5" y="162"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Refresh_F07_DI" bpmnElement="Refresh_F07">
+        <di:waypoint x="1283" y="214.0"/>
+        <di:waypoint x="1283" y="397.0"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Refresh_F08_DI" bpmnElement="Refresh_F08">
+        <di:waypoint x="686" y="189.0"/>
+        <di:waypoint x="686" y="255.0"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="695.64" y="212.5" width="38.72" height="23"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Refresh_F09_DI" bpmnElement="Refresh_F09">
+        <di:waypoint x="686" y="337.0"/>
+        <di:waypoint x="686" y="397.0"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Refresh_F10_DI" bpmnElement="Refresh_F10">
+        <di:waypoint x="1256.0" y="424"/>
+        <di:waypoint x="1151.5" y="424"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1190.38" y="389.5" width="31.25" height="23"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Refresh_F11_DI" bpmnElement="Refresh_F11">
+        <di:waypoint x="946.5" y="424"/>
+        <di:waypoint x="713.0" y="424"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Refresh_F12_DI" bpmnElement="Refresh_F12">
+        <di:waypoint x="1283" y="451.0"/>
+        <di:waypoint x="1283" y="580"/>
+        <di:waypoint x="686" y="580"/>
+        <di:waypoint x="686" y="451.0"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="971.64" y="545.5" width="38.72" height="23"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Refresh_F13_DI" bpmnElement="Refresh_F13">
+        <di:waypoint x="659.0" y="424"/>
+        <di:waypoint x="583.0" y="424"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Refresh_F14_DI" bpmnElement="Refresh_F14">
+        <di:waypoint x="393.0" y="424"/>
+        <di:waypoint x="355.0" y="424"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Refresh_F15_DI" bpmnElement="Refresh_F15">
+        <di:waypoint x="175.0" y="424"/>
+        <di:waypoint x="109.0" y="424"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

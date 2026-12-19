@@ -1,0 +1,228 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="DGP_v8_1" targetNamespace="urn:dgp:review:v8.1" exporter="ДГП" exporterVersion="8.1">
+  <bpmn:process id="Proc_Rating" name="Рейтинг сотрудников" isExecutable="false">
+    <bpmn:documentation>В рейтинге «По результату» первым идёт сотрудник с наибольшим числом завершённых дел. Пробелы и регистр в историческом написании ФИО учтены.
+
+Порядок при равенстве. По результату при равном числе дел выше тот, у кого меньше точное среднее время, затем больше дел в работе. По скорости учитываются сначала среднее время, затем число завершённых и количество дел в работе.
+Как читать места. При итогах 2 / 0 / 0 место 1 получает сотрудник с двумя завершёнными делами. Остальные идут ниже с прочерком. Полное равенство даёт общее место, фамилия определяет порядок равных строк. Выгрузка CSV повторяет места на экране.</bpmn:documentation>
+    <bpmn:startEvent id="Rating_Start" name="Аналитика">
+      <bpmn:outgoing>Rating_F01</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Rating_Filter" name="Задать фильтры и выбрать вид рейтинга">
+      <bpmn:incoming>Rating_F01</bpmn:incoming>
+      <bpmn:outgoing>Rating_F02</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Rating_Group" name="Объединить заявки по ФИО и статусам">
+      <bpmn:documentation>Сопоставить исторические ФИО со справочником без учёта регистра и пробелов. Добавить в отчёт также операторов, у которых нет заявок за выбранный период.</bpmn:documentation>
+      <bpmn:incoming>Rating_F02</bpmn:incoming>
+      <bpmn:outgoing>Rating_F03</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Rating_Calc" name="Рассчитать время и число дел на сотрудника">
+      <bpmn:documentation>Для среднего времени используются только завершённые дела. Сравнение идёт до округления значений на экране.</bpmn:documentation>
+      <bpmn:incoming>Rating_F03</bpmn:incoming>
+      <bpmn:outgoing>Rating_F04</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Rating_Mode" gatewayDirection="Diverging">
+      <bpmn:documentation>Какой рейтинг выбран?</bpmn:documentation>
+      <bpmn:incoming>Rating_F04</bpmn:incoming>
+      <bpmn:outgoing>Rating_F05</bpmn:outgoing>
+      <bpmn:outgoing>Rating_F06</bpmn:outgoing>
+      <bpmn:outgoing>Rating_F07</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="Rating_Loaded" name="Есть дела в работе?" gatewayDirection="Diverging">
+      <bpmn:incoming>Rating_F05</bpmn:incoming>
+      <bpmn:outgoing>Rating_F08</bpmn:outgoing>
+      <bpmn:outgoing>Rating_F09</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Rating_Load" name="Выше тот, у кого больше дел в работе">
+      <bpmn:incoming>Rating_F08</bpmn:incoming>
+      <bpmn:outgoing>Rating_F13</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Rating_Default" gatewayDirection="Converging">
+      <bpmn:incoming>Rating_F06</bpmn:incoming>
+      <bpmn:incoming>Rating_F09</bpmn:incoming>
+      <bpmn:outgoing>Rating_F10</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Rating_Volume" name="Выше тот, кто завершил больше дел">
+      <bpmn:incoming>Rating_F10</bpmn:incoming>
+      <bpmn:outgoing>Rating_F11</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Rating_Speed" name="Выше тот, у кого меньше среднее время дела">
+      <bpmn:incoming>Rating_F07</bpmn:incoming>
+      <bpmn:outgoing>Rating_F12</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Rating_Join" gatewayDirection="Converging">
+      <bpmn:incoming>Rating_F11</bpmn:incoming>
+      <bpmn:incoming>Rating_F12</bpmn:incoming>
+      <bpmn:incoming>Rating_F13</bpmn:incoming>
+      <bpmn:outgoing>Rating_F14</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Rating_Rank" name="Присвоить места сотрудникам с результатом">
+      <bpmn:documentation>По результату и скорости место присваивается при наличии завершённых дел. Ранг по нагрузке требует открытых дел. При отсутствии нагрузки у всех применяется порядок по результату. Сотрудники без места остаются в таблице и CSV.</bpmn:documentation>
+      <bpmn:incoming>Rating_F14</bpmn:incoming>
+      <bpmn:outgoing>Rating_F15</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Rating_Report" name="Рейтинг готов к выгрузке в CSV">
+      <bpmn:incoming>Rating_F15</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Rating_F01" sourceRef="Rating_Start" targetRef="Rating_Filter"/>
+    <bpmn:sequenceFlow id="Rating_F02" sourceRef="Rating_Filter" targetRef="Rating_Group"/>
+    <bpmn:sequenceFlow id="Rating_F03" sourceRef="Rating_Group" targetRef="Rating_Calc"/>
+    <bpmn:sequenceFlow id="Rating_F04" sourceRef="Rating_Calc" targetRef="Rating_Mode"/>
+    <bpmn:sequenceFlow id="Rating_F05" sourceRef="Rating_Mode" targetRef="Rating_Loaded" name="По нагрузке">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">По нагрузке</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Rating_F06" sourceRef="Rating_Mode" targetRef="Rating_Default" name="По результату">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">По результату</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Rating_F07" sourceRef="Rating_Mode" targetRef="Rating_Speed" name="По скорости">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">По скорости</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Rating_F08" sourceRef="Rating_Loaded" targetRef="Rating_Load" name="Да">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Да</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Rating_F09" sourceRef="Rating_Loaded" targetRef="Rating_Default" name="Нет">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Нет</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Rating_F10" sourceRef="Rating_Default" targetRef="Rating_Volume"/>
+    <bpmn:sequenceFlow id="Rating_F11" sourceRef="Rating_Volume" targetRef="Rating_Join"/>
+    <bpmn:sequenceFlow id="Rating_F12" sourceRef="Rating_Speed" targetRef="Rating_Join"/>
+    <bpmn:sequenceFlow id="Rating_F13" sourceRef="Rating_Load" targetRef="Rating_Join"/>
+    <bpmn:sequenceFlow id="Rating_F14" sourceRef="Rating_Join" targetRef="Rating_Rank"/>
+    <bpmn:sequenceFlow id="Rating_F15" sourceRef="Rating_Rank" targetRef="Rating_Report"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Proc_Rating_DI" name="Рейтинг сотрудников">
+    <bpmndi:BPMNPlane id="Proc_Rating_Plane" bpmnElement="Proc_Rating">
+      <bpmndi:BPMNShape id="Rating_Start_DI" bpmnElement="Rating_Start">
+        <dc:Bounds x="68.0" y="127.0" width="42" height="42"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="68.78" y="176.0" width="88.44" height="22"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Rating_Filter_DI" bpmnElement="Rating_Filter">
+        <dc:Bounds x="169.5" y="94.5" width="179" height="107"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Rating_Group_DI" bpmnElement="Rating_Group">
+        <dc:Bounds x="388.5" y="94.5" width="193" height="107"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Rating_Calc_DI" bpmnElement="Rating_Calc">
+        <dc:Bounds x="621.0" y="94.5" width="194" height="107"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Rating_Mode_DI" bpmnElement="Rating_Mode" isMarkerVisible="true">
+        <dc:Bounds x="926.0" y="121.0" width="54" height="54"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Rating_Loaded_DI" bpmnElement="Rating_Loaded" isMarkerVisible="true">
+        <dc:Bounds x="1123.0" y="121.0" width="54" height="54"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1110.77" y="74.0" width="78.45" height="40"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Rating_Load_DI" bpmnElement="Rating_Load">
+        <dc:Bounds x="1219.5" y="302.5" width="185" height="105"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Rating_Default_DI" bpmnElement="Rating_Default" isMarkerVisible="true">
+        <dc:Bounds x="926.0" y="328.0" width="54" height="54"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Rating_Volume_DI" bpmnElement="Rating_Volume">
+        <dc:Bounds x="858.5" y="500.0" width="189" height="106"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Rating_Speed_DI" bpmnElement="Rating_Speed">
+        <dc:Bounds x="545.5" y="302.0" width="191" height="106"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Rating_Join_DI" bpmnElement="Rating_Join" isMarkerVisible="true">
+        <dc:Bounds x="614.0" y="526.0" width="54" height="54"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Rating_Rank_DI" bpmnElement="Rating_Rank">
+        <dc:Bounds x="311.5" y="500.0" width="203" height="106"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Rating_Report_DI" bpmnElement="Rating_Report">
+        <dc:Bounds x="160.0" y="532.0" width="42" height="42"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="115.33" y="581.0" width="131.34" height="40"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Rating_F01_DI" bpmnElement="Rating_F01">
+        <di:waypoint x="110.0" y="148"/>
+        <di:waypoint x="169.5" y="148"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Rating_F02_DI" bpmnElement="Rating_F02">
+        <di:waypoint x="348.5" y="148"/>
+        <di:waypoint x="388.5" y="148"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Rating_F03_DI" bpmnElement="Rating_F03">
+        <di:waypoint x="581.5" y="148"/>
+        <di:waypoint x="621.0" y="148"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Rating_F04_DI" bpmnElement="Rating_F04">
+        <di:waypoint x="815.0" y="148"/>
+        <di:waypoint x="926.0" y="148"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Rating_F05_DI" bpmnElement="Rating_F05">
+        <di:waypoint x="980.0" y="148"/>
+        <di:waypoint x="1123.0" y="148"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="997.72" y="115.5" width="98.57" height="23"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Rating_F06_DI" bpmnElement="Rating_F06">
+        <di:waypoint x="953" y="175.0"/>
+        <di:waypoint x="953" y="328.0"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="968.04" y="213.5" width="113.92" height="23"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Rating_F07_DI" bpmnElement="Rating_F07">
+        <di:waypoint x="953" y="121.0"/>
+        <di:waypoint x="953" y="52"/>
+        <di:waypoint x="55" y="52"/>
+        <di:waypoint x="55" y="355"/>
+        <di:waypoint x="545.5" y="355"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="282.12" y="317.5" width="99.77" height="23"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Rating_F08_DI" bpmnElement="Rating_F08">
+        <di:waypoint x="1177.0" y="148"/>
+        <di:waypoint x="1312" y="148"/>
+        <di:waypoint x="1312" y="302.5"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1240.38" y="116.5" width="31.25" height="23"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Rating_F09_DI" bpmnElement="Rating_F09">
+        <di:waypoint x="1150" y="175.0"/>
+        <di:waypoint x="1150" y="355"/>
+        <di:waypoint x="980.0" y="355"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1163.64" y="251.5" width="38.72" height="23"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Rating_F10_DI" bpmnElement="Rating_F10">
+        <di:waypoint x="953" y="382.0"/>
+        <di:waypoint x="953" y="500.0"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Rating_F11_DI" bpmnElement="Rating_F11">
+        <di:waypoint x="858.5" y="553"/>
+        <di:waypoint x="668.0" y="553"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Rating_F12_DI" bpmnElement="Rating_F12">
+        <di:waypoint x="641" y="408.0"/>
+        <di:waypoint x="641" y="526.0"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Rating_F13_DI" bpmnElement="Rating_F13">
+        <di:waypoint x="1312" y="407.5"/>
+        <di:waypoint x="1312" y="626"/>
+        <di:waypoint x="641" y="626"/>
+        <di:waypoint x="641" y="580.0"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Rating_F14_DI" bpmnElement="Rating_F14">
+        <di:waypoint x="614.0" y="553"/>
+        <di:waypoint x="514.5" y="553"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Rating_F15_DI" bpmnElement="Rating_F15">
+        <di:waypoint x="311.5" y="553"/>
+        <di:waypoint x="202.0" y="553"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

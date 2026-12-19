@@ -1,0 +1,355 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="DGP_v8_1" targetNamespace="urn:dgp:review:v8.1" exporter="ДГП" exporterVersion="8.1">
+  <bpmn:process id="Proc_Decision" name="Решение на этапе 3 и заключение" isExecutable="false">
+    <bpmn:documentation>Оператор выбирает маршрут вручную. Даже при совпадении в обеих базах система не назначает результат сверки автоматически.
+
+После первой выдачи. «Исправить данные» возвращает документ в черновик этапа 3. Его можно сформировать заново. Возврат на этапы 1 и 2 уже закрыт. В карточке документа доступна команда «Печать / PDF».
+Что фиксирует подтверждение. Для прямого возврата в РСО сервер записывает уведомление. Для остальных маршрутов сохраняет заключение. До завершения оператор вправе отклонить заявку, как показано на листе 01.</bpmn:documentation>
+    <bpmn:startEvent id="Decision_Stage3" name="Сверка">
+      <bpmn:outgoing>Decision_F01</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Decision_Input" name="Задать способ, основание и оба результата">
+      <bpmn:documentation>Указываются способ проверки, основание, положение относительно границ КСИО и результат соответствия. Если данных не хватает, доступно «Не определено».</bpmn:documentation>
+      <bpmn:incoming>Decision_F01</bpmn:incoming>
+      <bpmn:incoming>Decision_F09</bpmn:incoming>
+      <bpmn:outgoing>Decision_F02</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Decision_Choice" name="Какое решение?" gatewayDirection="Diverging">
+      <bpmn:incoming>Decision_F02</bpmn:incoming>
+      <bpmn:outgoing>Decision_F03</bpmn:outgoing>
+      <bpmn:outgoing>Decision_F04</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Decision_Issue" name="Сформировать заключение, присвоить номер">
+      <bpmn:documentation>Команда «Сформировать заключение» записывает номер документа Z с номером дела, дату и автора.</bpmn:documentation>
+      <bpmn:incoming>Decision_F03</bpmn:incoming>
+      <bpmn:outgoing>Decision_F05</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="Decision_Read" name="Проверить документ">
+      <bpmn:incoming>Decision_F05</bpmn:incoming>
+      <bpmn:outgoing>Decision_F06</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Decision_Next" gatewayDirection="Diverging">
+      <bpmn:incoming>Decision_F06</bpmn:incoming>
+      <bpmn:outgoing>Decision_F07</bpmn:outgoing>
+      <bpmn:outgoing>Decision_F10</bpmn:outgoing>
+      <bpmn:outgoing>Decision_F11</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Decision_Revise" name="Нажать «Исправить данные»">
+      <bpmn:incoming>Decision_F07</bpmn:incoming>
+      <bpmn:outgoing>Decision_F08</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Decision_Draft" name="Вернуть документ в черновик этапа 3">
+      <bpmn:documentation>Обнуляются текущие реквизиты выдачи. Признак первой выдачи сохраняется, поэтому вернуться на этап 2 нельзя.</bpmn:documentation>
+      <bpmn:incoming>Decision_F08</bpmn:incoming>
+      <bpmn:outgoing>Decision_F09</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="Decision_NoDoc" name="Подтвердить возврат в РСО без заключения">
+      <bpmn:incoming>Decision_F04</bpmn:incoming>
+      <bpmn:outgoing>Decision_F15</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Decision_WithDoc" name="Подтвердить возврат в РСО с заключением">
+      <bpmn:incoming>Decision_F10</bpmn:incoming>
+      <bpmn:outgoing>Decision_F13</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Decision_Office" name="Подтвердить маршрут в проектный офис">
+      <bpmn:incoming>Decision_F11</bpmn:incoming>
+      <bpmn:outgoing>Decision_F12</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Decision_Issued" gatewayDirection="Converging">
+      <bpmn:incoming>Decision_F12</bpmn:incoming>
+      <bpmn:incoming>Decision_F13</bpmn:incoming>
+      <bpmn:outgoing>Decision_F14</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="Decision_Confirmed" gatewayDirection="Converging">
+      <bpmn:incoming>Decision_F14</bpmn:incoming>
+      <bpmn:incoming>Decision_F15</bpmn:incoming>
+      <bpmn:outgoing>Decision_F16</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:callActivity id="Decision_Output" name="Записать файл и завершить дело" calledElement="Proc_Output">
+      <bpmn:documentation>См. схему 07. Сервер закрывает дело после успешной записи по выбранному маршруту.</bpmn:documentation>
+      <bpmn:incoming>Decision_F16</bpmn:incoming>
+      <bpmn:outgoing>Decision_F17</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:endEvent id="Decision_Done" name="Дело завершено">
+      <bpmn:incoming>Decision_F17</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Decision_F01" sourceRef="Decision_Stage3" targetRef="Decision_Input"/>
+    <bpmn:sequenceFlow id="Decision_F02" sourceRef="Decision_Input" targetRef="Decision_Choice"/>
+    <bpmn:sequenceFlow id="Decision_F03" sourceRef="Decision_Choice" targetRef="Decision_Issue" name="Оформить">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Оформить</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Decision_F04" sourceRef="Decision_Choice" targetRef="Decision_NoDoc" name="Вернуть в РСО">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Вернуть в РСО</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Decision_F05" sourceRef="Decision_Issue" targetRef="Decision_Read"/>
+    <bpmn:sequenceFlow id="Decision_F06" sourceRef="Decision_Read" targetRef="Decision_Next"/>
+    <bpmn:sequenceFlow id="Decision_F07" sourceRef="Decision_Next" targetRef="Decision_Revise" name="Исправить">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Исправить</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Decision_F08" sourceRef="Decision_Revise" targetRef="Decision_Draft"/>
+    <bpmn:sequenceFlow id="Decision_F09" sourceRef="Decision_Draft" targetRef="Decision_Input"/>
+    <bpmn:sequenceFlow id="Decision_F10" sourceRef="Decision_Next" targetRef="Decision_WithDoc" name="РСО">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">РСО</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Decision_F11" sourceRef="Decision_Next" targetRef="Decision_Office" name="Проектный офис">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Проектный офис</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Decision_F12" sourceRef="Decision_Office" targetRef="Decision_Issued"/>
+    <bpmn:sequenceFlow id="Decision_F13" sourceRef="Decision_WithDoc" targetRef="Decision_Issued"/>
+    <bpmn:sequenceFlow id="Decision_F14" sourceRef="Decision_Issued" targetRef="Decision_Confirmed"/>
+    <bpmn:sequenceFlow id="Decision_F15" sourceRef="Decision_NoDoc" targetRef="Decision_Confirmed"/>
+    <bpmn:sequenceFlow id="Decision_F16" sourceRef="Decision_Confirmed" targetRef="Decision_Output"/>
+    <bpmn:sequenceFlow id="Decision_F17" sourceRef="Decision_Output" targetRef="Decision_Done"/>
+  </bpmn:process>
+  <bpmn:process id="Proc_Output" name="Сохранение результата и завершение дела" isExecutable="false">
+    <bpmn:documentation>Сервер сохраняет файл HTML для печати на А4. Дело закрывается только после успешной записи. Путь можно скопировать из сообщения или карточки.
+
+Проектный офис. %USERPROFILE%\Desktop\ИЦМ\версия 2\Заключения\Проектный_офис
+Сюда сохраняется сформированное заключение. В сообщении и карточке можно скопировать полный путь. Файл HTML открывается в браузере и печатается на A4.
+Возврат в РСО. %USERPROFILE%\Desktop\ИЦМ\версия 2\Заключения\Возврат_в_РСО
+При возврате после выдачи сохраняется заключение. При прямом возврате до выдачи сервер записывает уведомление. В обоих случаях появляется путь к файлу.</bpmn:documentation>
+    <bpmn:startEvent id="Output_Start" name="Маршрут подтверждён">
+      <bpmn:outgoing>Output_F01</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:exclusiveGateway id="Output_Type" name="Есть заключение?" gatewayDirection="Diverging">
+      <bpmn:incoming>Output_F01</bpmn:incoming>
+      <bpmn:outgoing>Output_F02</bpmn:outgoing>
+      <bpmn:outgoing>Output_F05</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Output_Html" name="Подготовить заключение в HTML">
+      <bpmn:incoming>Output_F02</bpmn:incoming>
+      <bpmn:outgoing>Output_F03</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Output_Recipient" name="Куда направить?" gatewayDirection="Diverging">
+      <bpmn:incoming>Output_F03</bpmn:incoming>
+      <bpmn:outgoing>Output_F04</bpmn:outgoing>
+      <bpmn:outgoing>Output_F07</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Output_Office" name="Выбрать папку Проектный_офис">
+      <bpmn:incoming>Output_F04</bpmn:incoming>
+      <bpmn:outgoing>Output_F10</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Output_Notice" name="Подготовить уведомление о возврате">
+      <bpmn:incoming>Output_F05</bpmn:incoming>
+      <bpmn:outgoing>Output_F06</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Output_RSO" gatewayDirection="Converging">
+      <bpmn:incoming>Output_F06</bpmn:incoming>
+      <bpmn:incoming>Output_F07</bpmn:incoming>
+      <bpmn:outgoing>Output_F08</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Output_Return" name="Выбрать папку Возврат_в_РСО">
+      <bpmn:incoming>Output_F08</bpmn:incoming>
+      <bpmn:outgoing>Output_F09</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Output_Selected" gatewayDirection="Converging">
+      <bpmn:incoming>Output_F09</bpmn:incoming>
+      <bpmn:incoming>Output_F10</bpmn:incoming>
+      <bpmn:outgoing>Output_F11</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Output_Write" name="Записать файл без замены существующих">
+      <bpmn:documentation>Сервер создаёт отсутствующие выходные папки при наличии прав.</bpmn:documentation>
+      <bpmn:incoming>Output_F11</bpmn:incoming>
+      <bpmn:incoming>Output_F15</bpmn:incoming>
+      <bpmn:outgoing>Output_F12</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Output_Ok" name="Запись успешна?" gatewayDirection="Diverging">
+      <bpmn:incoming>Output_F12</bpmn:incoming>
+      <bpmn:outgoing>Output_F13</bpmn:outgoing>
+      <bpmn:outgoing>Output_F16</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Output_Keep" name="Показать ошибку, оставить дело открытым">
+      <bpmn:incoming>Output_F13</bpmn:incoming>
+      <bpmn:outgoing>Output_F14</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="Output_Retry" name="Проверить права, повторить отправку">
+      <bpmn:incoming>Output_F14</bpmn:incoming>
+      <bpmn:outgoing>Output_F15</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Output_Finish" name="Сохранить путь, маршрут и время завершения">
+      <bpmn:incoming>Output_F16</bpmn:incoming>
+      <bpmn:outgoing>Output_F17</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Output_Show" name="Показать полный путь к файлу">
+      <bpmn:incoming>Output_F17</bpmn:incoming>
+      <bpmn:outgoing>Output_F18</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Output_Done" name="Дело завершено">
+      <bpmn:incoming>Output_F18</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Output_F01" sourceRef="Output_Start" targetRef="Output_Type"/>
+    <bpmn:sequenceFlow id="Output_F02" sourceRef="Output_Type" targetRef="Output_Html" name="Да">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Да</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Output_F03" sourceRef="Output_Html" targetRef="Output_Recipient"/>
+    <bpmn:sequenceFlow id="Output_F04" sourceRef="Output_Recipient" targetRef="Output_Office" name="Проектный офис">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Проектный офис</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Output_F05" sourceRef="Output_Type" targetRef="Output_Notice" name="Нет">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Нет</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Output_F06" sourceRef="Output_Notice" targetRef="Output_RSO"/>
+    <bpmn:sequenceFlow id="Output_F07" sourceRef="Output_Recipient" targetRef="Output_RSO" name="РСО">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">РСО</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Output_F08" sourceRef="Output_RSO" targetRef="Output_Return"/>
+    <bpmn:sequenceFlow id="Output_F09" sourceRef="Output_Return" targetRef="Output_Selected"/>
+    <bpmn:sequenceFlow id="Output_F10" sourceRef="Output_Office" targetRef="Output_Selected"/>
+    <bpmn:sequenceFlow id="Output_F11" sourceRef="Output_Selected" targetRef="Output_Write"/>
+    <bpmn:sequenceFlow id="Output_F12" sourceRef="Output_Write" targetRef="Output_Ok"/>
+    <bpmn:sequenceFlow id="Output_F13" sourceRef="Output_Ok" targetRef="Output_Keep" name="Нет">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Нет</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Output_F14" sourceRef="Output_Keep" targetRef="Output_Retry"/>
+    <bpmn:sequenceFlow id="Output_F15" sourceRef="Output_Retry" targetRef="Output_Write"/>
+    <bpmn:sequenceFlow id="Output_F16" sourceRef="Output_Ok" targetRef="Output_Finish" name="Да">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Да</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Output_F17" sourceRef="Output_Finish" targetRef="Output_Show"/>
+    <bpmn:sequenceFlow id="Output_F18" sourceRef="Output_Show" targetRef="Output_Done"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Proc_Decision_DI" name="Решение на этапе 3 и заключение">
+    <bpmndi:BPMNPlane id="Proc_Decision_Plane" bpmnElement="Proc_Decision">
+      <bpmndi:BPMNShape id="Decision_Stage3_DI" bpmnElement="Decision_Stage3">
+        <dc:Bounds x="64.0" y="269.0" width="42" height="42"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="62.82" y="318.0" width="60.35" height="22"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Decision_Input_DI" bpmnElement="Decision_Input">
+        <dc:Bounds x="167.0" y="236.0" width="182" height="108"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Decision_Choice_DI" bpmnElement="Decision_Choice" isMarkerVisible="true">
+        <dc:Bounds x="422.0" y="263.0" width="54" height="54"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="384.44" y="234.0" width="129.13" height="22"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Decision_Issue_DI" bpmnElement="Decision_Issue">
+        <dc:Bounds x="599.0" y="235.0" width="196" height="110"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Decision_Read_DI" bpmnElement="Decision_Read">
+        <dc:Bounds x="835.0" y="240.0" width="188" height="100"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Decision_Next_DI" bpmnElement="Decision_Next" isMarkerVisible="true">
+        <dc:Bounds x="1056.0" y="263.0" width="54" height="54"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Decision_Revise_DI" bpmnElement="Decision_Revise">
+        <dc:Bounds x="835.0" y="62.0" width="188" height="106"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Decision_Draft_DI" bpmnElement="Decision_Draft">
+        <dc:Bounds x="507.5" y="62.0" width="205" height="106"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Decision_NoDoc_DI" bpmnElement="Decision_NoDoc">
+        <dc:Bounds x="344.5" y="390.0" width="209" height="108"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Decision_WithDoc_DI" bpmnElement="Decision_WithDoc">
+        <dc:Bounds x="987.5" y="390.0" width="191" height="108"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Decision_Office_DI" bpmnElement="Decision_Office">
+        <dc:Bounds x="1228.5" y="235.5" width="181" height="109"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Decision_Issued_DI" bpmnElement="Decision_Issued" isMarkerVisible="true">
+        <dc:Bounds x="1056.0" y="539.0" width="54" height="54"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Decision_Confirmed_DI" bpmnElement="Decision_Confirmed" isMarkerVisible="true">
+        <dc:Bounds x="422.0" y="539.0" width="54" height="54"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Decision_Output_DI" bpmnElement="Decision_Output">
+        <dc:Bounds x="154.0" y="512.5" width="192" height="107"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Decision_Done_DI" bpmnElement="Decision_Done">
+        <dc:Bounds x="68.0" y="545.0" width="42" height="42"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="50.63" y="498.0" width="90.73" height="40"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Decision_F01_DI" bpmnElement="Decision_F01">
+        <di:waypoint x="106.0" y="290"/>
+        <di:waypoint x="167.0" y="290"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Decision_F02_DI" bpmnElement="Decision_F02">
+        <di:waypoint x="349.0" y="290"/>
+        <di:waypoint x="422.0" y="290"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Decision_F03_DI" bpmnElement="Decision_F03">
+        <di:waypoint x="476.0" y="290"/>
+        <di:waypoint x="599.0" y="290"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="492.95" y="261.5" width="88.09" height="23"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Decision_F04_DI" bpmnElement="Decision_F04">
+        <di:waypoint x="449" y="317.0"/>
+        <di:waypoint x="449" y="390.0"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="463.29" y="343.5" width="115.42" height="23"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Decision_F05_DI" bpmnElement="Decision_F05">
+        <di:waypoint x="795.0" y="290"/>
+        <di:waypoint x="835.0" y="290"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Decision_F06_DI" bpmnElement="Decision_F06">
+        <di:waypoint x="1023.0" y="290"/>
+        <di:waypoint x="1056.0" y="290"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Decision_F07_DI" bpmnElement="Decision_F07">
+        <di:waypoint x="1083" y="263.0"/>
+        <di:waypoint x="1083" y="115"/>
+        <di:waypoint x="1023.0" y="115"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1094.86" y="180.5" width="90.28" height="23"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Decision_F08_DI" bpmnElement="Decision_F08">
+        <di:waypoint x="835.0" y="115"/>
+        <di:waypoint x="712.5" y="115"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Decision_F09_DI" bpmnElement="Decision_F09">
+        <di:waypoint x="507.5" y="115"/>
+        <di:waypoint x="258" y="115"/>
+        <di:waypoint x="258" y="236.0"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Decision_F10_DI" bpmnElement="Decision_F10">
+        <di:waypoint x="1083" y="317.0"/>
+        <di:waypoint x="1083" y="390.0"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1100.25" y="343.5" width="41.51" height="23"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Decision_F11_DI" bpmnElement="Decision_F11">
+        <di:waypoint x="1110.0" y="290"/>
+        <di:waypoint x="1228.5" y="290"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1122.18" y="235.0" width="93.64" height="40"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Decision_F12_DI" bpmnElement="Decision_F12">
+        <di:waypoint x="1319" y="344.5"/>
+        <di:waypoint x="1319" y="566"/>
+        <di:waypoint x="1110.0" y="566"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Decision_F13_DI" bpmnElement="Decision_F13">
+        <di:waypoint x="1083" y="498.0"/>
+        <di:waypoint x="1083" y="539.0"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Decision_F14_DI" bpmnElement="Decision_F14">
+        <di:waypoint x="1056.0" y="566"/>
+        <di:waypoint x="476.0" y="566"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Decision_F15_DI" bpmnElement="Decision_F15">
+        <di:waypoint x="449" y="498.0"/>
+        <di:waypoint x="449" y="539.0"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Decision_F16_DI" bpmnElement="Decision_F16">
+        <di:waypoint x="422.0" y="566"/>
+        <di:waypoint x="346.0" y="566"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Decision_F17_DI" bpmnElement="Decision_F17">
+        <di:waypoint x="154.0" y="566"/>
+        <di:waypoint x="110.0" y="566"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

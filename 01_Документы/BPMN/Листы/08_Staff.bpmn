@@ -1,0 +1,269 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="DGP_v8_1" targetNamespace="urn:dgp:review:v8.1" exporter="ДГП" exporterVersion="8.1">
+  <bpmn:process id="Proc_Staff" name="Назначение роли сотруднику" isExecutable="false">
+    <bpmn:documentation>Нового сотрудника можно сразу сохранить с ролью «Оператор». Для действующего наблюдателя нажмите «Назначить оператором» в его строке и подтвердите.
+
+Как получить доступ к заявке. Действующий оператор открывает «Справочники». Новый сотрудник по умолчанию получает роль «Оператор». После назначения заявки сотруднику выберите его профиль. Наблюдателю доступен просмотр.
+Откуда берутся имена. Сервер хранит сотрудников в SQLite, автономный HTML — в справочнике браузера. В новом реестре стартовый профиль «Оператор реестра». У полей заявок отключено автозаполнение. Черновик хранится в своём деле.</bpmn:documentation>
+    <bpmn:startEvent id="Staff_Start" name="Открыты справочники">
+      <bpmn:outgoing>Staff_F01</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Staff_Pick" name="Указать ФИО и роль">
+      <bpmn:documentation>Для нового сотрудника укажите ФИО. В форме уже выбрана роль «Оператор». Для существующего профиля используйте кнопку смены роли в строке сотрудника.</bpmn:documentation>
+      <bpmn:incoming>Staff_F01</bpmn:incoming>
+      <bpmn:outgoing>Staff_F02</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Staff_Known" name="ФИО уже есть?" gatewayDirection="Diverging">
+      <bpmn:incoming>Staff_F02</bpmn:incoming>
+      <bpmn:outgoing>Staff_F03</bpmn:outgoing>
+      <bpmn:outgoing>Staff_F05</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Staff_Create" name="Создать запись с выбранной ролью">
+      <bpmn:documentation>Если роль в форме добавления не меняли, новый сотрудник становится оператором и доступен в списке ответственных.</bpmn:documentation>
+      <bpmn:incoming>Staff_F03</bpmn:incoming>
+      <bpmn:outgoing>Staff_F04</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Staff_Changed" name="Роль меняется?" gatewayDirection="Diverging">
+      <bpmn:incoming>Staff_F05</bpmn:incoming>
+      <bpmn:outgoing>Staff_F06</bpmn:outgoing>
+      <bpmn:outgoing>Staff_F07</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="Staff_Same" name="Без изменений">
+      <bpmn:incoming>Staff_F06</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="Staff_Promote" name="Новая роль?" gatewayDirection="Diverging">
+      <bpmn:incoming>Staff_F07</bpmn:incoming>
+      <bpmn:outgoing>Staff_F08</bpmn:outgoing>
+      <bpmn:outgoing>Staff_F09</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Staff_Confirm" name="Подтвердить «Назначить оператором»">
+      <bpmn:incoming>Staff_F08</bpmn:incoming>
+      <bpmn:outgoing>Staff_F12</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Staff_Other" name="Есть другой оператор?" gatewayDirection="Diverging">
+      <bpmn:incoming>Staff_F09</bpmn:incoming>
+      <bpmn:outgoing>Staff_F10</bpmn:outgoing>
+      <bpmn:outgoing>Staff_F11</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="Staff_Block" name="Сначала назначить другого оператора">
+      <bpmn:incoming>Staff_F11</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="Staff_Transfer" name="Передать открытые дела, если есть, и сменить роль">
+      <bpmn:documentation>Если есть незавершённые заявки, укажите другого оператора и нажмите «Передать и изменить роль». При отсутствии заявок достаточно подтвердить назначение наблюдателем.</bpmn:documentation>
+      <bpmn:incoming>Staff_F10</bpmn:incoming>
+      <bpmn:outgoing>Staff_F13</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Staff_Edit" gatewayDirection="Converging">
+      <bpmn:incoming>Staff_F12</bpmn:incoming>
+      <bpmn:incoming>Staff_F13</bpmn:incoming>
+      <bpmn:outgoing>Staff_F14</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Staff_Update" name="Изменить роль, сохранить время и результаты">
+      <bpmn:incoming>Staff_F14</bpmn:incoming>
+      <bpmn:outgoing>Staff_F15</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Staff_Saved" gatewayDirection="Converging">
+      <bpmn:incoming>Staff_F04</bpmn:incoming>
+      <bpmn:incoming>Staff_F15</bpmn:incoming>
+      <bpmn:outgoing>Staff_F16</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="Staff_End" name="Готово">
+      <bpmn:incoming>Staff_F16</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Staff_F01" sourceRef="Staff_Start" targetRef="Staff_Pick"/>
+    <bpmn:sequenceFlow id="Staff_F02" sourceRef="Staff_Pick" targetRef="Staff_Known"/>
+    <bpmn:sequenceFlow id="Staff_F03" sourceRef="Staff_Known" targetRef="Staff_Create" name="Нет">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Нет</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Staff_F04" sourceRef="Staff_Create" targetRef="Staff_Saved"/>
+    <bpmn:sequenceFlow id="Staff_F05" sourceRef="Staff_Known" targetRef="Staff_Changed" name="Да">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Да</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Staff_F06" sourceRef="Staff_Changed" targetRef="Staff_Same" name="Нет">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Нет</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Staff_F07" sourceRef="Staff_Changed" targetRef="Staff_Promote" name="Да">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Да</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Staff_F08" sourceRef="Staff_Promote" targetRef="Staff_Confirm" name="Оператор">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Оператор</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Staff_F09" sourceRef="Staff_Promote" targetRef="Staff_Other" name="Наблюдатель">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Наблюдатель</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Staff_F10" sourceRef="Staff_Other" targetRef="Staff_Transfer" name="Да">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Да</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Staff_F11" sourceRef="Staff_Other" targetRef="Staff_Block" name="Нет">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Нет</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Staff_F12" sourceRef="Staff_Confirm" targetRef="Staff_Edit"/>
+    <bpmn:sequenceFlow id="Staff_F13" sourceRef="Staff_Transfer" targetRef="Staff_Edit"/>
+    <bpmn:sequenceFlow id="Staff_F14" sourceRef="Staff_Edit" targetRef="Staff_Update"/>
+    <bpmn:sequenceFlow id="Staff_F15" sourceRef="Staff_Update" targetRef="Staff_Saved"/>
+    <bpmn:sequenceFlow id="Staff_F16" sourceRef="Staff_Saved" targetRef="Staff_End"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Proc_Staff_DI" name="Назначение роли сотруднику">
+    <bpmndi:BPMNPlane id="Proc_Staff_Plane" bpmnElement="Proc_Staff">
+      <bpmndi:BPMNShape id="Staff_Start_DI" bpmnElement="Staff_Start">
+        <dc:Bounds x="77.0" y="121.0" width="42" height="42"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="55.71" y="170.0" width="106.57" height="40"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Staff_Pick_DI" bpmnElement="Staff_Pick">
+        <dc:Bounds x="186.0" y="95.0" width="172" height="94"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Staff_Known_DI" bpmnElement="Staff_Known" isMarkerVisible="true">
+        <dc:Bounds x="459.0" y="115.0" width="54" height="54"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="427.39" y="86.0" width="117.23" height="22"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Staff_Create_DI" bpmnElement="Staff_Create">
+        <dc:Bounds x="617.5" y="89.5" width="177" height="105"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Staff_Changed_DI" bpmnElement="Staff_Changed" isMarkerVisible="true">
+        <dc:Bounds x="459.0" y="314.0" width="54" height="54"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="326.77" y="330.0" width="123.23" height="22"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Staff_Same_DI" bpmnElement="Staff_Same">
+        <dc:Bounds x="465.0" y="519.0" width="42" height="42"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="425.3" y="568.0" width="121.39" height="22"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Staff_Promote_DI" bpmnElement="Staff_Promote" isMarkerVisible="true">
+        <dc:Bounds x="679.0" y="314.0" width="54" height="54"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="656.17" y="285.0" width="99.66" height="22"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Staff_Confirm_DI" bpmnElement="Staff_Confirm">
+        <dc:Bounds x="847.0" y="288.5" width="186" height="105"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Staff_Other_DI" bpmnElement="Staff_Other" isMarkerVisible="true">
+        <dc:Bounds x="679.0" y="513.0" width="54" height="54"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="658.61" y="574.0" width="94.78" height="40"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Staff_Block_DI" bpmnElement="Staff_Block">
+        <dc:Bounds x="577.0" y="429.0" width="42" height="42"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="521.6" y="382.0" width="152.8" height="40"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Staff_Transfer_DI" bpmnElement="Staff_Transfer">
+        <dc:Bounds x="847.0" y="487.5" width="186" height="105"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Staff_Edit_DI" bpmnElement="Staff_Edit" isMarkerVisible="true">
+        <dc:Bounds x="1097.0" y="314.0" width="54" height="54"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Staff_Update_DI" bpmnElement="Staff_Update">
+        <dc:Bounds x="1194.5" y="288.5" width="185" height="105"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Staff_Saved_DI" bpmnElement="Staff_Saved" isMarkerVisible="true">
+        <dc:Bounds x="1260.0" y="115.0" width="54" height="54"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Staff_End_DI" bpmnElement="Staff_End">
+        <dc:Bounds x="1369.0" y="121.0" width="42" height="42"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1360.55" y="170.0" width="58.9" height="22"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Staff_F01_DI" bpmnElement="Staff_F01">
+        <di:waypoint x="119.0" y="142"/>
+        <di:waypoint x="186.0" y="142"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Staff_F02_DI" bpmnElement="Staff_F02">
+        <di:waypoint x="358.0" y="142"/>
+        <di:waypoint x="459.0" y="142"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Staff_F03_DI" bpmnElement="Staff_F03">
+        <di:waypoint x="513.0" y="142"/>
+        <di:waypoint x="617.5" y="142"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="558.64" y="110.5" width="38.72" height="23"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Staff_F04_DI" bpmnElement="Staff_F04">
+        <di:waypoint x="794.5" y="142"/>
+        <di:waypoint x="1260.0" y="142"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Staff_F05_DI" bpmnElement="Staff_F05">
+        <di:waypoint x="486" y="169.0"/>
+        <di:waypoint x="486" y="314.0"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="498.38" y="232.5" width="31.25" height="23"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Staff_F06_DI" bpmnElement="Staff_F06">
+        <di:waypoint x="486" y="368.0"/>
+        <di:waypoint x="486" y="519.0"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="435.64" y="424.5" width="38.72" height="23"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Staff_F07_DI" bpmnElement="Staff_F07">
+        <di:waypoint x="513.0" y="341"/>
+        <di:waypoint x="679.0" y="341"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="578.38" y="308.5" width="31.25" height="23"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Staff_F08_DI" bpmnElement="Staff_F08">
+        <di:waypoint x="733.0" y="341"/>
+        <di:waypoint x="847.0" y="341"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="760.88" y="310.5" width="82.25" height="23"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Staff_F09_DI" bpmnElement="Staff_F09">
+        <di:waypoint x="706" y="368.0"/>
+        <di:waypoint x="706" y="513.0"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="729.22" y="391.5" width="109.56" height="23"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Staff_F10_DI" bpmnElement="Staff_F10">
+        <di:waypoint x="733.0" y="540"/>
+        <di:waypoint x="847.0" y="540"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="774.38" y="506.5" width="31.25" height="23"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Staff_F11_DI" bpmnElement="Staff_F11">
+        <di:waypoint x="679.0" y="540"/>
+        <di:waypoint x="598" y="540"/>
+        <di:waypoint x="598" y="471.0"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="614.64" y="505.5" width="38.72" height="23"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Staff_F12_DI" bpmnElement="Staff_F12">
+        <di:waypoint x="1033.0" y="341"/>
+        <di:waypoint x="1097.0" y="341"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Staff_F13_DI" bpmnElement="Staff_F13">
+        <di:waypoint x="1033.0" y="540"/>
+        <di:waypoint x="1124" y="540"/>
+        <di:waypoint x="1124" y="368.0"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Staff_F14_DI" bpmnElement="Staff_F14">
+        <di:waypoint x="1151.0" y="341"/>
+        <di:waypoint x="1194.5" y="341"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Staff_F15_DI" bpmnElement="Staff_F15">
+        <di:waypoint x="1287" y="288.5"/>
+        <di:waypoint x="1287" y="169.0"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Staff_F16_DI" bpmnElement="Staff_F16">
+        <di:waypoint x="1314.0" y="142"/>
+        <di:waypoint x="1369.0" y="142"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

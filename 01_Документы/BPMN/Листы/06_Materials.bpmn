@@ -1,0 +1,225 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="DGP_v8_1" targetNamespace="urn:dgp:review:v8.1" exporter="ДГП" exporterVersion="8.1">
+  <bpmn:process id="Proc_Materials" name="Материалы КСИО" isExecutable="false">
+    <bpmn:documentation>На этапе идентификации кнопка «Скачать архив КСИО» расположена под панелью «Сверка с КСИО». Она также доступна исполнителю на этапе 3.
+
+Как найти папку. Корень материалов — %USERPROFILE%\Desktop\ИЦМ\версия 2\БД данных из КСИО. Папка для «11/ВПР/0020-пер-2019» называется «11_ВПР_0020-пер-2019». Источник определяется по shortNameKsio.
+Если папки нет. Появится предупреждение «добавьте папку с ксио с соответствующим идентификатором». При известном имени система покажет путь. Добавьте папку с файлами и повторите скачивание. Если имя пустое, проверьте shortNameKsio.</bpmn:documentation>
+    <bpmn:startEvent id="Materials_Begin" name="Результат сверки">
+      <bpmn:outgoing>Materials_F01</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:exclusiveGateway id="Materials_Need" name="Есть совпадение и нужен архив?" gatewayDirection="Diverging">
+      <bpmn:incoming>Materials_F01</bpmn:incoming>
+      <bpmn:outgoing>Materials_F02</bpmn:outgoing>
+      <bpmn:outgoing>Materials_F14</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Materials_Select" name="Нажать «Скачать архив КСИО» под совпадением">
+      <bpmn:documentation>Кнопка «Скачать архив КСИО» находится под панелью «Сверка с КСИО» на этапе 2. Для первой строки с совпадением у каждого найденного идентификатора своя кнопка. На этапе 3 используется зафиксированный результат.</bpmn:documentation>
+      <bpmn:incoming>Materials_F02</bpmn:incoming>
+      <bpmn:outgoing>Materials_F03</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Materials_Server" name="Проверить права и определить shortNameKsio">
+      <bpmn:documentation>Сервер использует совпадение из GeoJSON. Произвольный путь к папке оператор не вводит.</bpmn:documentation>
+      <bpmn:incoming>Materials_F03</bpmn:incoming>
+      <bpmn:outgoing>Materials_F04</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Materials_Folder" name="Есть имя и папка?" gatewayDirection="Diverging">
+      <bpmn:incoming>Materials_F04</bpmn:incoming>
+      <bpmn:outgoing>Materials_F05</bpmn:outgoing>
+      <bpmn:outgoing>Materials_F06</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Materials_Zip" name="Собрать ZIP с вложенными папками">
+      <bpmn:documentation>В исходной папке файлы остаются без изменений. Архивы внутри неё не распаковываются.</bpmn:documentation>
+      <bpmn:incoming>Materials_F05</bpmn:incoming>
+      <bpmn:outgoing>Materials_F07</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Materials_Ready" name="ZIP готов?" gatewayDirection="Diverging">
+      <bpmn:incoming>Materials_F07</bpmn:incoming>
+      <bpmn:outgoing>Materials_F08</bpmn:outgoing>
+      <bpmn:outgoing>Materials_F09</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Materials_Give" name="Передать ZIP в браузер">
+      <bpmn:incoming>Materials_F08</bpmn:incoming>
+      <bpmn:outgoing>Materials_F12</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Materials_Error" name="Сообщить, почему не удалось создать ZIP">
+      <bpmn:documentation>Проверьте, что в папке есть доступные файлы.</bpmn:documentation>
+      <bpmn:incoming>Materials_F09</bpmn:incoming>
+      <bpmn:outgoing>Materials_F10</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Materials_Missing" name="Показать предупреждение и доступный путь">
+      <bpmn:documentation>добавьте папку с ксио с соответствующим идентификатором</bpmn:documentation>
+      <bpmn:incoming>Materials_F06</bpmn:incoming>
+      <bpmn:outgoing>Materials_F11</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Materials_Join" gatewayDirection="Converging">
+      <bpmn:incoming>Materials_F10</bpmn:incoming>
+      <bpmn:incoming>Materials_F11</bpmn:incoming>
+      <bpmn:incoming>Materials_F12</bpmn:incoming>
+      <bpmn:outgoing>Materials_F13</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="Materials_End" name="Продолжить проверку">
+      <bpmn:incoming>Materials_F13</bpmn:incoming>
+      <bpmn:incoming>Materials_F14</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Materials_F01" sourceRef="Materials_Begin" targetRef="Materials_Need"/>
+    <bpmn:sequenceFlow id="Materials_F02" sourceRef="Materials_Need" targetRef="Materials_Select" name="Да">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Да</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Materials_F03" sourceRef="Materials_Select" targetRef="Materials_Server"/>
+    <bpmn:sequenceFlow id="Materials_F04" sourceRef="Materials_Server" targetRef="Materials_Folder"/>
+    <bpmn:sequenceFlow id="Materials_F05" sourceRef="Materials_Folder" targetRef="Materials_Zip" name="Да">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Да</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Materials_F06" sourceRef="Materials_Folder" targetRef="Materials_Missing" name="Нет">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Нет</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Materials_F07" sourceRef="Materials_Zip" targetRef="Materials_Ready"/>
+    <bpmn:sequenceFlow id="Materials_F08" sourceRef="Materials_Ready" targetRef="Materials_Give" name="Да">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Да</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Materials_F09" sourceRef="Materials_Ready" targetRef="Materials_Error" name="Нет">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Нет</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Materials_F10" sourceRef="Materials_Error" targetRef="Materials_Join"/>
+    <bpmn:sequenceFlow id="Materials_F11" sourceRef="Materials_Missing" targetRef="Materials_Join"/>
+    <bpmn:sequenceFlow id="Materials_F12" sourceRef="Materials_Give" targetRef="Materials_Join"/>
+    <bpmn:sequenceFlow id="Materials_F13" sourceRef="Materials_Join" targetRef="Materials_End"/>
+    <bpmn:sequenceFlow id="Materials_F14" sourceRef="Materials_Need" targetRef="Materials_End" name="Нет">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Нет</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Proc_Materials_DI" name="Материалы КСИО">
+    <bpmndi:BPMNPlane id="Proc_Materials_Plane" bpmnElement="Proc_Materials">
+      <bpmndi:BPMNShape id="Materials_Begin_DI" bpmnElement="Materials_Begin">
+        <dc:Bounds x="74.0" y="132.0" width="42" height="42"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="60.08" y="181.0" width="81.83" height="40"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Materials_Need_DI" bpmnElement="Materials_Need" isMarkerVisible="true">
+        <dc:Bounds x="261.0" y="126.0" width="54" height="54"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="222.33" y="79.0" width="131.33" height="40"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Materials_Select_DI" bpmnElement="Materials_Select">
+        <dc:Bounds x="410.5" y="99.0" width="195" height="108"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Materials_Server_DI" bpmnElement="Materials_Server">
+        <dc:Bounds x="658.0" y="99.0" width="194" height="108"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Materials_Folder_DI" bpmnElement="Materials_Folder" isMarkerVisible="true">
+        <dc:Bounds x="929.0" y="126.0" width="54" height="54"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="919.4" y="79.0" width="73.2" height="40"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Materials_Zip_DI" bpmnElement="Materials_Zip">
+        <dc:Bounds x="1075.5" y="99.0" width="183" height="108"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Materials_Ready_DI" bpmnElement="Materials_Ready" isMarkerVisible="true">
+        <dc:Bounds x="1140.0" y="335.0" width="54" height="54"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1203.0" y="351.0" width="80.96" height="22"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Materials_Give_DI" bpmnElement="Materials_Give">
+        <dc:Bounds x="1074.0" y="502.0" width="186" height="96"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Materials_Error_DI" bpmnElement="Materials_Error">
+        <dc:Bounds x="656.0" y="310.0" width="208" height="104"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Materials_Missing_DI" bpmnElement="Materials_Missing">
+        <dc:Bounds x="411.5" y="224.0" width="195" height="106"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Materials_Join_DI" bpmnElement="Materials_Join" isMarkerVisible="true">
+        <dc:Bounds x="482.0" y="523.0" width="54" height="54"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Materials_End_DI" bpmnElement="Materials_End">
+        <dc:Bounds x="267.0" y="529.0" width="42" height="42"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="200.49" y="578.0" width="175.02" height="22"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Materials_F01_DI" bpmnElement="Materials_F01">
+        <di:waypoint x="116.0" y="153"/>
+        <di:waypoint x="261.0" y="153"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Materials_F02_DI" bpmnElement="Materials_F02">
+        <di:waypoint x="315.0" y="153"/>
+        <di:waypoint x="410.5" y="153"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="356.38" y="122.5" width="31.25" height="23"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Materials_F03_DI" bpmnElement="Materials_F03">
+        <di:waypoint x="605.5" y="153"/>
+        <di:waypoint x="658.0" y="153"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Materials_F04_DI" bpmnElement="Materials_F04">
+        <di:waypoint x="852.0" y="153"/>
+        <di:waypoint x="929.0" y="153"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Materials_F05_DI" bpmnElement="Materials_F05">
+        <di:waypoint x="983.0" y="153"/>
+        <di:waypoint x="1075.5" y="153"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1006.38" y="121.5" width="31.25" height="23"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Materials_F06_DI" bpmnElement="Materials_F06">
+        <di:waypoint x="956" y="180.0"/>
+        <di:waypoint x="956" y="277"/>
+        <di:waypoint x="606.5" y="277"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="902.64" y="208.5" width="38.72" height="23"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Materials_F07_DI" bpmnElement="Materials_F07">
+        <di:waypoint x="1167" y="207.0"/>
+        <di:waypoint x="1167" y="335.0"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Materials_F08_DI" bpmnElement="Materials_F08">
+        <di:waypoint x="1167" y="389.0"/>
+        <di:waypoint x="1167" y="502.0"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1178.38" y="430.5" width="31.25" height="23"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Materials_F09_DI" bpmnElement="Materials_F09">
+        <di:waypoint x="1140.0" y="362"/>
+        <di:waypoint x="864.0" y="362"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="977.64" y="328.5" width="38.72" height="23"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Materials_F10_DI" bpmnElement="Materials_F10">
+        <di:waypoint x="760" y="414.0"/>
+        <di:waypoint x="760" y="550"/>
+        <di:waypoint x="536.0" y="550"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Materials_F11_DI" bpmnElement="Materials_F11">
+        <di:waypoint x="509" y="330.0"/>
+        <di:waypoint x="509" y="523.0"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Materials_F12_DI" bpmnElement="Materials_F12">
+        <di:waypoint x="1167" y="598.0"/>
+        <di:waypoint x="1167" y="625"/>
+        <di:waypoint x="509" y="625"/>
+        <di:waypoint x="509" y="577.0"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Materials_F13_DI" bpmnElement="Materials_F13">
+        <di:waypoint x="482.0" y="550"/>
+        <di:waypoint x="309.0" y="550"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Materials_F14_DI" bpmnElement="Materials_F14">
+        <di:waypoint x="288" y="180.0"/>
+        <di:waypoint x="288" y="529.0"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="236.64" y="328.5" width="38.72" height="23"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
