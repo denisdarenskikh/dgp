@@ -4509,10 +4509,12 @@ function archiveDetail(record) {
     : '<p>Сведения по кадастровым номерам пока отсутствуют.</p>';
   const source = onlineExamplesData?.cases?.find(c => c.exampleId===check.source);
   const material={...record.result,exampleId:check.source};
+  const serviceNumber=intakeServiceNumber(material);
+  if(serviceNumber)facts.push(['Идентификатор заявки на mos.ru',serviceNumber]);
   const files=intakePackage(material)?'<h2>Материалы заявки</h2>'+intakeDownloadButton(material):'';
   return '<section class="surface panel"><div class="pagehead"><div><h1>'+esc(archiveTitle(check))+'</h1><p>Проверка '+esc(id.slice(0,8))+'</p></div><button class="btn" data-reload>Обновить</button></div>'+
     pairs(facts)+files+(record.result?'<h2>Данные проверки</h2>'+pairs([
-      ['Идентификатор заявки на mos.ru',record.result.serviceNumber],...['incoming','object','address','applicant','employee','rso','category','kind','basis','actions','act','sheets','border','result','note'].map(k=>[k,k==='employee'?staffCanonicalName(record.result[k]):record.result[k]]),
+      ...['incoming','object','address','applicant','employee','rso','category','kind','basis','actions','act','sheets','border','result','note'].map(k=>[k,k==='employee'?staffCanonicalName(record.result[k]):record.result[k]]),
       ['Автор документа',staffCanonicalName(record.result.docAuthor)]
     ].filter(([,v])=>v!==undefined && v!=='')):'')+'<h2>Сверка участков</h2>'+evidence+
     (source?'<p><a href="#examples/case/'+encodeURIComponent(source.exampleId)+'">Открыть исходный кейс</a></p>':'')+'</section>';
@@ -5133,15 +5135,21 @@ async function intakeXml(blob){
  const value=key=>([...root.children].find(n=>n.localName===key)||root.getElementsByTagNameNS('*',key)[0])?.textContent?.trim()||'';
  const serviceNumber=value('ServiceNumber');
  onlineCheck(serviceNumber.length<=320,'Слишком длинное значение ServiceNumber.');
- return {serviceNumber,branch:intakeServiceCodes[value('ServiceCode')]||'',applicationDate:value('RegDate').slice(0,10)};
+ const cads=new Set();
+ for(const tag of ['object_number','address_mark','CadastralNumber','cadastral_number','cadnumber']){
+  for(const node of root.getElementsByTagNameNS('*',tag)){
+   for(const hit of (node.textContent||'').matchAll(/\b\d{2}:\d{2}:\d{5,9}:\d{1,12}\b/g))cads.add(hit[0]);
+  }
+ }
+ return {serviceNumber,cads:[...cads],branch:intakeServiceCodes[value('ServiceCode')]||'',applicationDate:value('RegDate').slice(0,10)};
 }
-async function intakeOpenZip(blob){
+async function intakeOpenZip(blob,keep){
  const Zip=await schemeZipLibrary();
  const zip=await Zip.loadAsync(await blob.arrayBuffer(),{decodeFileName:bytes=>new TextDecoder('ibm866').decode(bytes)});
- const entries=Object.values(zip.files).filter(f=>!f.dir).map(f=>({
+ const entries=Object.values(zip.files).filter(f=>!f.dir&&(!keep||keep(f.name,f._data.uncompressedSize))).map(f=>({
   path:intakePath(f.unsafeOriginalName||f.name),size:f._data.uncompressedSize,read:()=>f.async('blob')
  }));
- intakeFileSet(entries);return entries;
+ if(entries.length||!keep)intakeFileSet(entries);return entries;
 }
 async function intakePack(entries){
  const Zip=await schemeZipLibrary(),zip=new Zip();
@@ -5177,25 +5185,85 @@ async function intakeReadEntries(entries,outerName,zipBlob,depth,onBundle){
  onlineCheck(inner.length&&depth<3,'Не найден XML заявки с корневым элементом ServiceApplication. '+outerName);
  for(const item of inner)await intakeReadContainer(await item.read(),outerName+'/'+item.path,depth+1,onBundle);
 }
-async function intakeReadContainer(blob,name,depth,onBundle){
+async function intakeReadContainer(blob,name,depth,onBundle,inspectContainer,keep){
  onlineCheck(blob.size>0&&blob.size<=384*1024*1024,'Размер выбранного архива превышает 384 МБ.');
- if(!/\.7z$/i.test(name))return intakeReadEntries(await intakeOpenZip(blob),name,blob,depth,onBundle);
+ if(!/\.7z$/i.test(name)){
+  const entries=await intakeOpenZip(blob,keep);
+  return inspectContainer?inspectContainer(entries):intakeReadEntries(entries,name,blob,depth,onBundle);
+ }
+ const head=new Uint8Array(await blob.slice(0,6).arrayBuffer());
+ onlineCheck(head.length===6&&[55,122,188,175,39,28].every((v,i)=>head[i]===v),'Неверный формат архива 7z.');
  const {Archive}=await import(new URL('assets/vendor/libarchive/libarchive.js',onlineRoot()).href);
- const archive=await Archive.open(new File([blob],'applications.7z'));
+ const decoder=new Worker(new URL('assets/vendor/libarchive/worker-bundle.js',onlineRoot()),{type:'module'});
+ Archive.init({getWorker:()=>decoder});
+ async function decode(task){
+  let timer,failed;
+  const guard=new Promise((_,reject)=>{
+   failed=()=>reject(Error('Не удалось прочитать архив 7z. Проверьте его целостность.'));
+   decoder.addEventListener('error',failed,{once:true});timer=setTimeout(failed,120000);
+  });
+  try{return await Promise.race([task,guard])}
+  finally{clearTimeout(timer);decoder.removeEventListener('error',failed);}
+ }
  try{
-  const list=(await archive.client.listFiles()).filter(f=>f.type==='FILE');
-  const entries=list.map(f=>({path:intakePath(f.path),size:Number(f.size),read:()=>archive.extractSingleFile(f.path)}));
-  await intakeReadEntries(entries,name,null,depth,onBundle);
- }finally{await archive.close();}
+  const archive=await decode(Archive.open(new File([blob],'applications.7z')));
+  const list=(await decode(archive.client.listFiles())).filter(f=>f.type==='FILE');
+  const entries=list.filter(f=>!keep||keep(f.path,Number(f.size))).map(f=>({path:intakePath(f.path),size:Number(f.size),read:()=>decode(archive.extractSingleFile(f.path))}));
+  if(inspectContainer)await inspectContainer(entries);else await intakeReadEntries(entries,name,null,depth,onBundle);
+ }finally{decoder.terminate();}
+
+}
+async function intakeLinkOriginals(files,report){
+ const server=await (await intakeRequest('examples')).json();
+ onlineCheck(Array.isArray(server.expected)&&server.expected.length,'Для привязки исходных материалов нужна роль администратора.');
+ const expected=new Map(server.expected.map(item=>[item.packageId,item])),sizes=new Set(server.expected.map(item=>item.size));
+ const present=new Set(server.items.map(item=>item.packageId)),visited=new Set(),pending=[];
+ // The original distribution also contains maps and other unrelated data. Only candidate ZIPs of the exact source sizes are read.
+ const candidate=(path,size)=>/\.zip$/i.test(path)&&sizes.has(size);
+ async function inspect(entry){
+  if(!candidate(entry.path,entry.size))return false;
+  const blob=await entry.read(),{parts,id}=await intakeParts(blob),target=expected.get(id);
+  if(!target)return false;
+  if(visited.has(id))return true;
+  visited.add(id);if(present.has(id))return true;
+  const members=await intakeOpenZip(blob);let serviceNumber='';
+  for(const item of members.filter(item=>/\.xml$/i.test(item.path))){
+   const attrs=await intakeXml(await item.read());if(attrs?.serviceNumber){serviceNumber=attrs.serviceNumber;break;}
+  }
+  onlineCheck(serviceNumber,'В исходном пакете отсутствует ServiceNumber.');
+  report('Передаём исходный пакет '+visited.size+'…');
+  await intakeUpload({zip:blob,parts,id});pending.push({packageId:id,serviceNumber,exampleId:target.exampleId});
+  return true;
+ }
+ for(const file of files){
+  if(!/\.(?:zip|7z)$/i.test(file.name))continue;
+  const direct={path:file.name,size:file.size,read:async()=>file};
+  if(await inspect(direct))continue;
+  if(file.webkitRelativePath)continue;
+  await intakeReadContainer(file,file.name,0,null,async entries=>{for(const entry of entries)await inspect(entry);},candidate);
+ }
+ onlineCheck(visited.size,'Среди выбранных файлов нет исходных пакетов версии 8. Выберите первоначальный комплект или один из исходных ZIP.');
+ if(pending.length)await intakeRequest('examples','PUT',JSON.stringify({items:pending}));
+ intakeExamples.until=0;
+ await intakeExampleMap();
+ return {matched:visited.size,added:pending.length};
 }
 function intakeOpenForm(){
  if(!canEdit())return;
  modal('Загрузить заявки',`<form id="intakeForm" class="stack"><p>Выберите ZIP или 7z с заявками. Можно также выбрать XML заявки вместе с файлами или папку с материалами. Каждый комплект будет сохранён целиком.</p>
+ ${staffHasAdmin()?'<label class="field">Действие<select name="mode"><option value="new">Зарегистрировать новые заявки</option><option value="originals">Привязать оригиналы к примерам версии 8</option></select></label>':''}
+ <p id="intakeOriginalHint" hidden>Выберите исходный архив версии 8, ТС.7z или отдельные оригинальные ZIP. Система свяжет совпавшие пакеты с существующими карточками. Материалы будут доступны всем трём ролям.</p>
  <label class="field">Файлы<input type="file" id="intakeInput" multiple></label>
  <label class="field">Папка с заявками<input type="file" id="intakeFolder" webkitdirectory multiple></label>
  <label class="field">Ресурс<select name="resource">${opt(db.resources,'','Определить по папке или XML')}</select></label>
  <p role="status" id="intakeProgress" aria-live="polite"></p><button class="btn primary" type="submit">Загрузить в реестр</button></form>`);
  const form=$('#intakeForm'),info=$('#intakeProgress');
+ const mode=form.elements.mode;
+ if(mode)mode.onchange=()=>{
+  const seed=mode.value==='originals';form.elements.resource.closest('label').hidden=seed;
+  $('#intakeOriginalHint').hidden=!seed;
+  form.querySelector('button[type="submit"]').textContent=seed?'Привязать оригиналы':'Загрузить в реестр';
+ };
  form.onsubmit=async ev=>{
   ev.preventDefault();if(operation)return;
   const files=[...$('#intakeInput').files,...$('#intakeFolder').files],override=form.elements.resource.value;
@@ -5205,13 +5273,18 @@ function intakeOpenForm(){
   const prevent=e=>e.preventDefault();dlg.addEventListener('cancel',prevent);const close=dlg.querySelector('header button');if(close)close.disabled=true;
   try{
    info.textContent='Читаем файлы заявок…';
+   if(mode?.value==='originals'){
+    const result=await intakeLinkOriginals(files,message=>info.textContent=message);
+    await refreshState();dlg.close();go('registry');draw();
+    toast('Совпало пакетов: '+result.matched+' · добавлено комплектов: '+result.added);return;
+   }
    const accept=async bundle=>{
     const resource=override||bundle.resource;onlineCheck(resource,'Ресурс не определён по папке или XML. Выберите его в списке.');
     Object.assign(bundle,await intakeParts(bundle.zip));
     if(added.has(bundle.id)||duplicates.has(bundle.id)){duplicates.add(bundle.id);return;}
     info.textContent='Сохраняем файлы заявки '+(bundle.serviceNumber||'без номера')+'…';
     await intakeUpload(bundle);
-    const response=await api('/cases/new',{requestId:'upload-'+bundle.id,object:'',resource,
+    const response=await api('/cases/new',{requestId:'upload-'+bundle.id,object:'',resource,cads:bundle.cads,
      intake:{packageId:bundle.id,serviceNumber:bundle.serviceNumber,applicationDate:bundle.applicationDate}});
     useState(response.state);added.add(bundle.id);
    };
@@ -5232,7 +5305,7 @@ async function intakeDownload(button){
  onlineCheck(a,'К этой заявке не прикреплены файлы.');
  const archive=a.archives?.[0];
  if(archive){const response=await onlineSource(archive.url);schemeSaveBlob(await response.blob(),'Заявка_'+label+'.zip');return;}
- onlineCheck(!a.exampleId.startsWith('archive-'),'Сервер пока не предоставил исходный комплект. Обновите карточку.');
+ onlineCheck(!a.exampleId.startsWith('archive-'),'Исходный комплект ещё не привязан администратором в разделе «Реестр заявок».');
  const entries=await Promise.all((a.files||[]).map(async f=>{const blob=await(await onlineSource(f.url)).blob();return {path:intakePath(f.name||f.url.split('/').pop()),size:blob.size,read:async()=>blob};}));
  onlineCheck(entries.length,'К этой заявке не прикреплены файлы.');schemeSaveBlob(await intakePack(entries),'Заявка_'+label+'.zip');
 }

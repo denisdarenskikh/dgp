@@ -782,6 +782,66 @@ const packageHex = /^[a-f0-9]{64}$/;
 function chunkKey(id){return 'private-applications/chunks/'+id}
 function manifestKey(id){return 'private-applications/packages/'+id+'.json'}
 const examplePackageKey='private-applications/example-packages.json';
+// Digests of the nine original version 8 ZIPs. Original files are private R2 objects. XML identifiers are supplied by the protected service.
+const originalApplications=[
+ {
+  "exampleId": "archive-dr-03",
+  "packageId": "ad6e73b1bfb440851b81737f2b9593b6e706f36d0b93cbb53edc565c9959ceab",
+  "size": 16772218
+ },
+ {
+  "exampleId": "archive-dr-04",
+  "packageId": "e55eb9a74121b3123813f61661416faab5509205e2116060bb3d2d685df3ebf5",
+  "size": 31917545
+ },
+ {
+  "exampleId": "archive-ws-01",
+  "packageId": "c4282de62f5ba64f60bf1d901499a11653099e83eb1a26f870811b519f38b569",
+  "size": 2822593
+ },
+ {
+  "exampleId": "archive-ws-02",
+  "packageId": "4490c63e025d25021f2b1654538f20df48ea91bf177b394daf8b84256d0b3166",
+  "size": 2067464
+ },
+ {
+  "exampleId": "archive-ht-07",
+  "packageId": "dc8ce7d41c62e26edfb1675df4ad796f72c5384924ba787f738428b461d9ced1",
+  "size": 3767114
+ },
+ {
+  "exampleId": "archive-ht-08",
+  "packageId": "f7eb48914ae1c00af489ec1c450ab09d27b55658e91522cc4795274fb5c4207d",
+  "size": 7699464
+ },
+ {
+  "exampleId": "archive-ht-09",
+  "packageId": "cd6ea04a588e62d842bc54ca683ba0b5ee649d268dfbe73ee262acad30e600b6",
+  "size": 5086
+ },
+ {
+  "exampleId": "archive-el-05",
+  "packageId": "3a63ea46c33a2db581a1ef84f139879fcef44769d46a4016e43fafce1df06b63",
+  "size": 33649642
+ },
+ {
+  "exampleId": "archive-el-06",
+  "packageId": "573a60d9b4b8dac4a813c54d2c8bea1448f65b5c77a69b6a22e89c5d7643989b",
+  "size": 8965661
+ }
+];
+function exampleServiceNumbers(env,sourceItems){
+ let numbers;
+ try{numbers=JSON.parse(env.DGP_EXAMPLE_SERVICE_NUMBERS||'{}')}catch{}
+ const linked=new Map(sourceItems.map(item=>[item.exampleId,item]));
+ return originalApplications.flatMap(({exampleId})=>{
+  const active=linked.get(exampleId);
+  if(active)return [active];
+  const serviceNumber=numbers?.[exampleId];
+  return typeof serviceNumber==='string' && serviceNumber.trim() && serviceNumber.length<=320
+    ?[{exampleId,serviceNumber}]:[];
+ });
+}
 async function applicationPackages(request,env,url,origin){
  const actor=await staffSession(request,env);
  if(!env.BUCKET)throw new ApiError(503,'Хранилище файлов заявок недоступно.');
@@ -791,18 +851,29 @@ async function applicationPackages(request,env,url,origin){
  if(route==='examples'){
   if(request.method==='GET'){
    const file=await bucket.get(examplePackageKey);
-   return send(file?await file.json():{items:[]},200,origin);
+   const manifest=file?await file.json():{items:[]};
+   manifest.items=exampleServiceNumbers(env,manifest.items);
+   if(actor.role===staffAdmin)manifest.expected=originalApplications;
+   return send(manifest,200,origin);
   }
   if(request.method==='PUT'){
    if(actor.role!==staffAdmin)throw new ApiError(403,'Комплекты примеров публикует администратор.');
    const {items}=await parseBody(request);
    if(!Array.isArray(items)||!items.length||items.length>50||new Set(items.map(x=>x?.exampleId)).size!==items.length ||
-     !items.every(x=>x&&caseSources.has(x.exampleId)&&x.exampleId.startsWith('archive-')&&packageHex.test(x.packageId)&&
+     !items.every(x=>x&&originalApplications.some(known=>known.exampleId===x.exampleId&&known.packageId===x.packageId)&&
       typeof x.serviceNumber==='string'&&x.serviceNumber.length<=320))
     throw new ApiError(400,'Проверьте состав комплектов.');
    for(const item of items)if(!await bucket.head(manifestKey(item.packageId)))throw new ApiError(409,'Один из комплектов не загружен.');
-   await bucket.put(examplePackageKey,JSON.stringify({items:items.map(({exampleId,packageId,serviceNumber})=>({exampleId,packageId,serviceNumber}))}));
-   return send({count:items.length},200,origin);
+   for(let attempt=0;attempt<5;attempt++){
+    const current=await bucket.get(examplePackageKey);
+    const previous=current?(await current.json()).items:[];
+    const merged=new Map(previous.map(v=>[v.exampleId,v]));
+    for(const {exampleId,packageId,serviceNumber} of items)merged.set(exampleId,{exampleId,packageId,serviceNumber});
+    const body=JSON.stringify({items:[...merged.values()].sort((a,b)=>a.exampleId.localeCompare(b.exampleId))});
+    const onlyIf=current?{etagMatches:current.etag}:new Headers({'If-None-Match':'*'});
+    if(await bucket.put(examplePackageKey,body,{onlyIf}))return send({count:merged.size},200,origin);
+   }
+   throw new ApiError(409,'Другой администратор обновляет комплекты. Повторите сохранение.');
   }
  }
  const match=/^(chunks|manifests|files)\/([a-f0-9]{64})$/.exec(route);
