@@ -1069,12 +1069,23 @@ dialog.exampleReaderDialog{width:min(980px,96vw)}
 .history-view{display:grid;gap:16px}.history-panel h1,.history-panel h2{margin:0 0 12px}.history-panel p{color:var(--muted);margin:8px 0 13px}.history-scroll{max-width:100%;overflow-x:auto}.history-scroll table{border-collapse:collapse;width:100%;text-align:left}.history-scroll th,.history-scroll td{padding:10px 12px;border-bottom:1px solid var(--line);font-size:.94rem}.history-scroll th{color:var(--muted);font-size:.83rem}.history-scroll small{display:block;color:var(--muted);margin-top:3px}.history-fields{display:grid;grid-template-columns:minmax(160px,35%) 1fr}.history-fields dt,.history-fields dd{padding:8px 0;border-bottom:1px solid var(--line);margin:0}.history-fields dt{color:var(--muted)}.history-fields dd{padding-inline-start:15px}.history-panel .btn{margin-top:12px}.history-panel[hidden]{display:none}
 @media(max-width:600px){.history-fields{grid-template-columns:minmax(110px,40%) 1fr}.history-panel{min-width:0}.history-scroll td,.history-scroll th{padding:8px}.history-scroll{overflow:auto}}
 </style>
-<style>#staffAdminForm [data-transfer][hidden]{display:none!important}</style>
+<style>.role-entry{display:grid;place-items:start center;padding-block:clamp(2rem,8vh,6rem)}.role-entry .panel{width:min(27rem,100%);box-sizing:border-box}.role-entry h1{font-size:clamp(1.7rem,4vw,2.1rem)}html[data-online] .role-locked #siteSecondary{display:none}.role-entry .btn{width:100%}#staffAdminForm [data-transfer][hidden]{display:none!important}</style>
 <style>.scheme-files{display:grid;gap:.45rem;margin-top:.5rem;padding:.8rem;border:1px solid var(--line);border-radius:.7rem}.scheme-files strong{overflow-wrap:anywhere}.scheme-files p{margin:0}.scheme-files button[hidden]{display:none!important}.scheme-files .actpair{display:flex;flex-wrap:wrap;gap:.5rem}</style>
+<style>
+#siteSecondary{display:none}
+html[data-online] #siteSecondary{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:.45rem 1.25rem;border-top:1px solid var(--line);padding-block:.75rem 1rem;margin-top:1rem}
+#siteSecondary a{font-size:.8125rem;line-height:1.55;color:var(--muted);text-decoration:underline;text-underline-offset:.2em}
+#siteSecondary a:hover,#siteSecondary a:focus-visible{color:var(--ink)}
+.guide .guideDownload{margin-top:1.2rem;padding-top:1rem;border-top:1px solid var(--line)}
+@media print{html[data-online] #siteSecondary{display:none}}
+</style>
 </head>
 <body>
 <header id="top"></header>
 <main id="main"></main>
+<footer id="siteSecondary" class="wrap" aria-label="Дополнительные разделы">
+ <a href="#examples">Кейсы версии 8</a><a href="#shared">Общий архив</a>
+</footer>
 <dialog id="dialog" aria-labelledby="modalTitle"></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="paperHost"></div>
@@ -1253,10 +1264,15 @@ function visits(c){
  return c.stageLog?.length?c.stageLog:[c.start,c.saved,c.checked]
     .map((at,i)=>({stage:i+1,at})).filter(v=>v.at!=null);
 }
+function workStoppedAt(c){
+ // A conclusion ends measured expert work even when its recipient is selected later.
+ if(c.docNo)return c.docAt??c.end??c.rejected??c.checked??c.saved??c.start??c.received;
+ return c.end??c.rejected??null;
+}
 function times(c,t=now()){
  const parts=[0,0,0];
  if(c.start==null)return {parts,total:0};
- const log=visits(c),end=c.end??c.rejected??t;
+ const log=visits(c),end=workStoppedAt(c)??t;
  for(const [i,v] of log.entries())parts[v.stage-1]+=Math.max(0,(log[i+1]?.at??end)-v.at);
  return {parts,total:parts[0]+parts[1]+parts[2]};
 }
@@ -1268,7 +1284,7 @@ function validate3(c){
 
 function paper(c) {
   const matchInfo=i=>i?'Строка '+i+' · '+cadRows(c)[i-1]:'Не определено';
-  c={...c,cad:printableCads(c),parcelEvidence:matchInfo(c.parcelRow),ksioEvidence:matchInfo(c.matchRow)};
+  c={...c,serviceNumber:xmlServiceNumber(c),cad:printableCads(c),parcelEvidence:matchInfo(c.parcelRow),ksioEvidence:matchInfo(c.matchRow)};
   const clean = value => String(value ?? '').trim().replace(/[&<>"']/g, ch =>
     ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
   const field = key => clean(c[key]) || '<span class="rp-blank">Не указано</span>';
@@ -1324,6 +1340,7 @@ function paper(c) {
   <div class="rp-subtitle">по результатам оценки заявки на технологическое подключение</div>
   <div class="rp-meta"><div>${clean(c.docNo) ? '№ ' : 'Номер — '}${field('docNo')}</div><div>${clean(c.docDate) ? 'от ' : 'Дата — '}${field('docDate')}</div></div>
   ${heading('Сведения о заявке')}
+  ${row('Идентификатор заявки на mos.ru', 'serviceNumber')}
   ${row('Входящий номер заявки', 'incoming')}
   ${row('Заявитель', 'applicant')}
   ${row('Объект', 'object')}
@@ -1356,7 +1373,7 @@ const syncCaption='Актуализация реестра';
 function registryActions(){
  if(!canEdit())return viewBadge();
  const sync=button(syncCaption,'sync','reset','syncButton');
- if(isOnlineWorkspace())return '<div class="actpair syncActions">'+v8NewButton()+'<a href="#examples" class="btn">'+icon('folder')+'Кейсы версии 8</a>'+sync+'</div>';
+ if(isOnlineWorkspace())return '<div class="actpair syncActions">'+v8NewButton()+'<button type="button" class="btn" data-intake-open>'+icon('folder')+'Загрузить заявки</button>'+sync+'</div>';
  const folders=canSync()?button('Папки','paths','folder','primary'):'';
  return '<div class="actpair syncActions muted">'+sync+geoLoadButton('primary')+parcelLoadButton('primary')+folders+'</div>';
 }
@@ -1461,7 +1478,7 @@ function rows(){
  <div class="tablefoot"><span>Показано ${data.length} из ${total}</span>${docs?'':geoView?'<span>Результаты фиксируются при завершении этапа 2</span>':keyLine()}</div>`;
 }
 function sourceInfo(c){
- const fields=[['Номер заявки',c.number],['Имя заявки в базе',c.base],['resource',c.resource],['Регистрация',stamp(c.received)],['employee',c.employee||'Не назначен']];
+ const fields=[['Номер заявки',c.number],['Идентификатор заявки на mos.ru',xmlServiceNumber(c)],['Имя заявки в базе',c.base],['resource',c.resource],['Регистрация',stamp(c.received)],['employee',c.employee||'Не назначен']];
  if(c.start!=null)fields.push(['Начало работы',stamp(c.start)]);
  if(c.rejected!=null)fields.push(['Отклонена',stamp(c.rejected)]);
  if(c.end!=null)fields.push(['Завершена',stamp(c.end)]);
@@ -1541,7 +1558,7 @@ function rejectedCard(c){
  if(c.start!=null)facts.push(['Время в работе',fmt(times(c).total)]);
  main.innerHTML=`<div class="wrap">${back()}<div class="pagehead"><h1>Заявка № ${esc(c.number)}</h1>${status(c)}</div>${isOnlineWorkspace()?onlineCaseFiles(c):''}
  <div class="layout"><div class="stack"><section class="surface panel"><h2>Заявка отклонена</h2>${pairs(facts)}</section>
- <div class="stack inactiveparts">${stages.map((s,i)=>'<section class="surface panel"><h3>'+s+'</h3>'+(i>=c.rejectStage?'<p>Этап недоступен</p>':i===0?pairs([['Номер дела',c.id||'Не присвоен']])+values(c,['incoming','object','resource','applicant','address','rso','category','cad']):i===1?identification(c):decision(c)+(c.docNo?'<a href="#paper/'+(isOnlineWorkspace()?c.uid:c.id)+'">Открыть заключение '+esc(c.docNo)+'</a>':''))+'</section>').join('')}</div></div>${sourceInfo(c)}</div></div>`;
+ <div class="stack inactiveparts">${stages.map((s,i)=>'<section class="surface panel"><h3>'+s+'</h3>'+(i>=c.rejectStage?'<p>Этап недоступен</p>':i===0?serviceNumberRow(c)+pairs([['Номер дела',c.id||'Не присвоен']])+values(c,['incoming','object','resource','applicant','address','rso','category','cad']):i===1?identification(c):decision(c)+(c.docNo?'<a href="#paper/'+(isOnlineWorkspace()?c.uid:c.id)+'">Открыть заключение '+esc(c.docNo)+'</a>':''))+'</section>').join('')}</div></div>${sourceInfo(c)}</div></div>`;
 }
 function askReject(item){
  if(!ownCase(item)||item.rejected||item.end)return;
@@ -1800,6 +1817,39 @@ function identification(c){
  <div class="cadStatusLine"><span>Статус КСИО · <b>${info.status}</b></span><span>Категория объекта · <b>${info.category}</b></span></div>
  </div>`;
 }
+function identificationExport(c){
+ if(!isOnlineWorkspace())return '';
+ const fixed=fixedIdentification(c),names=new Set();
+ const add=name=>{if(typeof name==='string'&&name.trim())names.add(name)};
+ for(const row of dualResult(c).checks){
+  if(!row.ksio)continue;
+  add(row.act);
+  if(!fixed)for(const name of geo.byCad?.get(cadKey(row.cad))?.names||[])add(name);
+ }
+ if(fixed)for(const name of c.match?.names||[])add(name);
+ const options=[...names],revision=fixed?c.sourceRevision:db.sourceRevision;
+ const choice=options.length>1?'<label class="field"><span>Идентификатор КСИО</span><select data-ksio-choice>'+options.map(n=>'<option>'+esc(n)+'</option>').join('')+'</select></label>':'';
+ return '<div class="scheme-files" data-identification-export data-scheme="'+esc(options[0]||'')+'" data-revision="'+esc(revision||'')+'">'+choice+
+  '<button type="button" class="btn" data-export-identification'+(options.length?'':' disabled')+'>'+icon('export',18)+'Выгрузить КСИО</button>'+
+  '<p role="status">'+(options.length===1?esc(options[0]):options.length?'Выберите КСИО, материалы которого нужно выгрузить.':'В проверке не найден идентификатор КСИО.')+'</p></div>';
+}
+document.addEventListener('click',async event=>{
+ const button=event.target.closest('[data-export-identification]');if(!button||button.disabled)return;
+ const box=button.closest('[data-identification-export]'),select=box.querySelector('select');
+ const name=select?.value||box.dataset.scheme,revision=box.dataset.revision;
+ const report=value=>{box.querySelector('[role=status]').textContent=value};
+ button.disabled=true;if(select)select.disabled=true;
+ try{
+  report('Подготовка материалов КСИО…');
+  const set=await schemeFiles(name);
+  const documents=set.files.length||schemeStaticSet(name);
+  if(!documents&&!revision)throw Error('Для этой проверки редакция геоданных не сохранена.');
+  const result=documents?await schemeDownloadDocs(name,report,set):await schemeDownloadGeometry(name,revision,report);
+  schemeSaveBlob(result.blob,result.name);
+  report(documents?'Скачан комплект документов КСИО.':'Папка документов пуста. Скачаны геоданные выбранного КСИО.');
+ }catch(err){report(err.message);}
+ finally{button.disabled=false;if(select)select.disabled=false;}
+});
 function idForm(c){
  const ok=catalogsLoaded(),match=matchAt(c,geo);
  const notice=!catalogReady()?'Обновите страницу для получения актуальных данных.':!ok?'Для продолжения необходимы обе рабочие базы. Обновите страницу для повторной загрузки.':
@@ -1811,6 +1861,7 @@ function idForm(c){
  ${notice?callout(notice,'warn'):''}
  ${identification(c)}
  <footer class="identifyNext">${ok?button('Перейти к сверке','checkcase','check','primary'):!catalogReady()?button('Обновить','refreshState','reset','primary'):''}</footer>
+ ${identificationExport(c)}
  <details class="cadSourceOptions" ${ok?'':'open'}><summary>Источники GeoJSON</summary>
  ${['parcels','ksio'].map(kind=>`<div class="sourcePick"><div><small>${catalogViews[kind].label}</small><b>${sourceName(kind)}</b></div>${kind==='parcels'?parcelLoadButton():geoLoadButton()}</div>`).join('')}
  <a class="btn plain" href="#refs">Открыть справочники</a></details></section>`;
@@ -1853,7 +1904,7 @@ const roleHelp={
 function roleOf(name,data=db){
  return data?.staff?.includes(name)&&Object.hasOwn(data.roles,name)&&[OPERATOR,ADMIN].includes(data.roles[name])?data.roles[name]:VIEWER;
 }
-const canEdit=(data=db)=>roleOf(data?.employee,data)===OPERATOR || (isOnlineWorkspace() && roleOf(data?.employee,data)===ADMIN && staffHasAdmin() && staffNow().name===data.employee);
+const canEdit=(data=db)=>isOnlineWorkspace()?!!data&&staffNow()?.name===data.employee&&[OPERATOR,ADMIN].includes(staffNow()?.role):roleOf(data?.employee,data)===OPERATOR;
 const canSync=(data=db)=>canEdit(data)&&!standalone(),canExport=canEdit;
 const operators=(data=db)=>data.staff.filter(n=>[OPERATOR,ADMIN].includes(roleOf(n,data)));
 const unfinished=(name,data=db)=>data.cases.filter(c=>c.employee===name&&!c.rejected&&!c.end);
@@ -1918,10 +1969,17 @@ function staffAvatar(name){
 }
 function userControl(){
  const name=db.employee,role=roleOf(name);
+ if(isOnlineWorkspace())return '<button class="profile" type="button" aria-haspopup="dialog" data-do="profile" aria-label="Учётная запись. '+esc(name)+', '+esc(role)+'">'+staffAvatar(name)+'<span class="name"><span>'+esc(name)+'</span><small>'+esc(role)+'</small></span>'+icon('down',16)+'</button>';
  return '<button class="profile" type="button" aria-haspopup="dialog" data-do="profile" aria-label="Сменить профиль. '+esc(name)+', '+role+'" title="Сменить профиль">'+staffAvatar(name)+'<span class="name"><span>'+esc(name)+'</span><small>'+role+'</small></span>'+icon('down',16)+'</button>';
 }
 const viewBadge=()=>'<span class="viewBadge">'+icon('eye',18)+'Только просмотр</span>';
 function profilePicker(){
+ if(isOnlineWorkspace()){
+  const who=staffNow();if(!who){staffBeginLogin();return}
+  modal('Учётная запись',pairs([['Пользователь',who.name],['Роль',who.role]])+'<p>'+esc(roleHelp[who.role])+'</p><p role="status" data-signout-status></p>',
+   button('Закрыть','dismiss')+'<button type="button" class="btn" data-staff-logout>Выйти из системы</button>');
+  return;
+ }
  modal('Сменить профиль',`<p>Выберите сотрудника. Ответственные по заявкам останутся прежними.</p>
  <div class="profileOptions">${db.staff.map((name,i)=>`<label class="choice profileChoice"><input type="radio" autocomplete="off" name="who" value="${i}" ${isOnlineWorkspace()&&!staffMayUseProfile(name)?'disabled':''} ${name===db.employee?'checked':''}>${staffAvatar(name)}<span>${esc(name)}<small>${roleOf(name)}</small></span></label>`).join('')}</div>
  <div id="roleHint" aria-live="polite"></div>${accessError}`,button('Отмена','dismiss')+button('Применить','setprofile','','primary'));
@@ -2007,8 +2065,8 @@ function accessAction(a){
  }
 }
 function readonlyStage(c,p){
- if(p===1)return '<section class="surface panel"><h2>Данные заявки</h2>'+values(c,['incoming','object','applicant','resource','rso','address','category','cad'])+'</section>';
- if(p===2)return '<section class="surface panel"><h2>Идентификация заявки</h2>'+identification(c,matchAt(c,geo))+'</section>';
+ if(p===1)return '<section class="surface panel"><h2>Данные заявки</h2>'+serviceNumberRow(c)+values(c,['incoming','object','applicant','resource','rso','address','category','cad'])+'</section>';
+ if(p===2)return '<section class="surface panel"><h2>Идентификация заявки</h2>'+identification(c,matchAt(c,geo))+identificationExport(c)+'</section>';
  if(p===3)return '<section class="surface panel"><h2>Сверка с КСИО</h2>'+(c.docNo?'<div class="doclink">'+button('Открыть заключение','paper-'+(isOnlineWorkspace()?c.uid:c.id),'doc','primary')+'</div>':'<p class="intro">Заключение ещё не сформировано.</p>')+decision(c)+'</section>';
  return completed(c);
 }
@@ -2521,7 +2579,7 @@ const isOnlineWorkspace=()=>typeof onlineMode==='function'&&onlineMode();
 const standalone=()=>!isOnlineWorkspace()&&(location.protocol==='file:'||!!document.documentElement.hasAttribute?.('data-preview'));
 const staffStorageKey='dgp.registry.v6.staff';
 const profileSessionKey='dgp.registry.profile';
-const firstOperator='Оператор реестра';
+const firstOperator='Моисеев Дмитрий Павлович';
 let offlinePeople=null;
 function saveDirectory({staff,roles}){
  // В постоянной памяти остаётся только справочник, выбор профиля относится к вкладке.
@@ -2704,7 +2762,12 @@ window.addEventListener('storage',e=>{
 'use strict';
 // Сервер хранит данные и проверяет каждое изменение, включая переходы по этапам.
 let operation=false, draft=null, writing=null, draftTimer, lastRuns=[];
-const ownCase=c=>canEdit() && !!c && c.employee===db.employee;
+function roleMayHandle(assigned,roles) {
+ const session=staffNow();if(!session||!assigned)return false;
+ const assignedRole=roles[assigned];
+ return assignedRole===OPERATOR&&[OPERATOR,ADMIN].includes(session.role) || assignedRole===ADMIN&&session.role===ADMIN;
+}
+const ownCase=c=>canEdit()&&!!c&&(isOnlineWorkspace()?roleMayHandle(c.employee,db.roles):c.employee===db.employee);
 async function api(path,body){
  if(isOnlineWorkspace())return onlineApi(path,body);
  if(standalone())return standaloneApi(path,body);
@@ -2729,19 +2792,20 @@ function useState(data){
  db=data;
  clockSkew=data.serverTime-Math.floor(Date.now()/1000);
  nav=[...navBase];
- if(isOnlineWorkspace())nav.push(['examples','Кейсы версии 8','folder'],['shared','Общий архив','files']);
  if(canEdit()&&!standalone())nav.push(['journal','Журнал актуализаций','clock']);
  if(!canEdit())lastRuns=[];
 }
 async function boot(){
  try{
-  if(isOnlineWorkspace()&&staffCallback&&!staffAccount.initialized)await staffRefresh();
+  if(isOnlineWorkspace()){
+   if(!staffAccount.session){staffBeginLogin();return}
+   if(!await staffRefresh()){staffBeginLogin(staffAccount.issue||'Войдите в систему.');return}
+   document.body.classList.remove('role-locked');
+   if(draft)await flushDrafts();
+  }
   if(isOnlineWorkspace())setOnlineManifest(await api('/examples'));
   useState(await api('/state'));
-  if(isOnlineWorkspace() && workOperator()){
-   if(await workMigrateMine())useState(await api('/state'));
-   archiveFlush(true);
-  }
+  if(isOnlineWorkspace() && recordEditor())void archiveLocalInspections().catch(e=>toast(e.message));
   await loadCatalog();
   draw();
  }catch(err){
@@ -2780,7 +2844,7 @@ setInterval(async()=>{
  }catch(e){if(db)toast(e.message)}finally{polling=false}
 },15000);
 function elapsedSecs(c,kind,t=now()){
- return Math.max(0,(kind==='wait'?(c.start??c.rejected??t):(c.end??c.rejected??t))-c.received);
+ return Math.max(0,(kind==='wait'?(c.start??c.rejected??t):(workStoppedAt(c)??t))-c.received);
 }
 function elapsed(c,kind){
  return `<span class="digits" data-elapsed="${c.uid}" data-kind="${kind}">${fmt(elapsedSecs(c,kind))}</span>`;
@@ -2824,7 +2888,7 @@ async function flushDrafts(){
   try{
    const row=await api('/case',{num:item.num,op:'draft',rev:item.rev,fields:editableFields(item)});
    item.rev=row.rev;
-   if(!draft)saveHint(isOnlineWorkspace()&&workOperator()?'Сохранено на этом компьютере':'Сохранено');
+   if(!draft)saveHint(isOnlineWorkspace()&&recordEditor()?'Сохранено на этом компьютере':'Сохранено');
   }catch(err){
    if(db&&!draft)draft=item;
    saveHint('Не сохранено');throw err;
@@ -2834,7 +2898,7 @@ async function flushDrafts(){
  if(draft)await flushDrafts();
 }
 window.addEventListener('beforeunload',event=>{
- if(draft||writing||(isOnlineWorkspace()&&Array.from(archiveCache.values()).some(v=>v.personal&&v.revision>v.savedRevision&&db?.cases.some(c=>c.num===v.num)))){
+ if(draft||writing||(isOnlineWorkspace()&&(archiveMutations || (recordEditor() && Array.from(archiveCache.values()).some(v=>v.revision>v.savedRevision))))){
   event.preventDefault();event.returnValue='';
  }
 });
@@ -2963,8 +3027,8 @@ function help(){
  if(isOnlineWorkspace()){onlineHelp();return}
  modal('Как работать с реестром',`<div class="guide">
  <h3>${roleOf(db.employee)}</h3><p>${roleHelp[roleOf(db.employee)]}</p>
- <h3>Выбор профиля</h3><p>Нажмите на имя сотрудника в правом верхнем углу, выберите профиль и нажмите «Применить». Для привязанных профилей и полномочий администратора используется вход через ChatGPT.</p>
- ${canEdit()?'<h3>Справочник сотрудников</h3><p>Администратор входит через ChatGPT в разделе «Сотрудники МСР» и выбирает «Добавить сотрудника». Введите ФИО. Для нового сотрудника выбрана роль «Оператор». Чтобы изменить права существующего сотрудника, нажмите кнопку назначения рядом с его ФИО и подтвердите роль. В справочнике должен остаться хотя бы один оператор.</p>':''}
+ <h3>Выбор профиля</h3><p>Нажмите на имя сотрудника в правом верхнем углу, выберите профиль и нажмите «Применить».</p>
+ ${canEdit()?'<h3>Справочник сотрудников</h3><p>В разделе «Сотрудники МСР» выберите «Добавить сотрудника». Введите ФИО. Для нового сотрудника выбрана роль «Оператор». Чтобы изменить права существующего сотрудника, нажмите кнопку назначения рядом с его ФИО и подтвердите роль. В справочнике должен остаться хотя бы один оператор.</p>':''}
  ${standalone()?'<h3>Работа с архивами</h3><p>В автономном режиме можно проверить оба GeoJSON и сохранить отдельную копию каждого справочника в браузере. Для доступа к папкам и общему реестру откройте приложение через START.bat.</p>':canEdit()?'<h3>Первый запуск</h3><p>В разделе «Папки» проверьте пути к обеим базам. Если вы ранее указали другие папки, кнопка «Подставить пути по умолчанию» заполнит поля заново. Загрузите файлы GeoJSON общей базы участков и КСИО. Результаты всех запусков доступны в журнале актуализаций.</p>':''}
  <h3>Регистрация заявок</h3><p>Кнопка «Актуализация реестра» запускает перенос архивов из ВС, ВО, ЭС и ТС. У каждого архива своя папка и сквозной номер. Дата и время появления папки определяют момент регистрации. Повторная доставка архива создаёт новую заявку.</p>
  <h3>Приём и проверка</h3><p>Оператор назначает ответственного в реестре. Для приёма нужны два загруженных справочника GeoJSON. Назначенный сотрудник выбирает «Добавить» или «Отклонить». После принятия заявки он может скачать архив из карточки. Ресурс можно изменить в карточке назначенной заявки до приёма и на этапе 1. Папка с архивом останется прежней. Номер дела присваивается при сохранении первого этапа.</p>
@@ -3141,7 +3205,7 @@ function syncField(c,el,trim=false){
 }
 function stageTimePanel(c){
  const log=visits(c);
- const until=c.end??c.rejected;
+ const until=workStoppedAt(c);
  const diffDay=day(c.start)!==day(until??now());
  const show=t=>diffDay?stamp(t):clock(t);
  const intervals=log.map((entry,i)=>({...entry,until:log[i+1]?.at??until}));
@@ -3153,7 +3217,7 @@ function stageTimePanel(c){
   return `<div class="part ${n?'':'future'}"><div><i class="c${i}"></i>${s}<b>${n?timer(c,i):'—'}</b></div><small>${detail}</small></div>`;
  });
  return `<section class="surface panel timepanel">
- <div class="timelabel">${icon('time',21)} Время работы</div><div class="bigtime">${timer(c)}</div>${c.end?meter(c):''}
+ <div class="timelabel">${icon('time',21)} Время работы</div><div class="bigtime">${timer(c)}</div>${until!=null?meter(c):''}
  ${repeated?'<small class="repeatHint">Время включает все возвраты. Ниже показана сумма по каждому этапу.</small>':''}<div class="timeparts">${parts.join('')}</div>
  ${repeated?'<details class="stageHistory"><summary>История переходов'+icon('down',17)+'</summary>'+intervals.map((v,i)=>'<div><b>'+(i&&log[i-1].stage>v.stage?'Возврат · ':'')+stages[v.stage-1]+'</b><small>'+span(v)+'</small></div>').join('')+'</details>':''}
  <div class="timefoot">${diffDay?'':day(c.start)+' · '}Московское время</div></section>`;
@@ -3289,7 +3353,7 @@ const catalogLabels={ksio:'КСИО',parcels:'Кадастровые номер�
 async function catalogRequest(path,options={}){
  const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),options.method?90000:path?25000:6500);
  try{
-  const response=await fetch(new URL('/api/catalogs'+path,window.DGP_ARCHIVE_ORIGIN),{...options,signal:abort.signal,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',redirect:'error'});
+  const response=await fetch(new URL('/api/catalogs'+path,window.DGP_ARCHIVE_ORIGIN),{...options,headers:roleHeaders(options.headers),signal:abort.signal,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',redirect:'error'});
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw Object.assign(Error(data.error||'Ошибка сервера справочников (HTTP '+response.status+').'),{status:response.status});
   return data;
@@ -3454,8 +3518,10 @@ async function onlineTransaction(keys, writable, changes) {
 }
 function onlineExampleCase(source, number, t, employee='') {
  const value=Object.fromEntries([...onlineStage1,...onlineStage3].map(key=>[key,source[key]||'']));
+ // The registry fields are entered by the operator. Example source data remains in its materials.
+ if(source.exampleId)Object.assign(value,{incoming:'',object:'',applicant:''});
  const cads=cadRows(source);
- return {...value, num:number,uid:'in'+number,number:String(number).padStart(5,'0'),
+ return {...value,serviceNumber:source.serviceNumber||'', num:number,uid:'in'+number,number:String(number).padStart(5,'0'),
   exampleId:source.exampleId||'',origin:source.origin||(source.sourceNumber?'archive':'training'),
   sourceNumber:source.sourceNumber??null,sourceReceived:source.sourceReceived??null,applicationDate:source.applicationDate||'',
   branch:source.branch,archive:source.archive||'',base:source.base||'',
@@ -3503,7 +3569,7 @@ function onlineArchiveSeeds(s,manifest) {
 function onlineReady(manifest) {
  if(onlineContext.readyRevision!==manifest.datasetRevision){onlineContext.ready=null;onlineContext.readyRevision=manifest.datasetRevision}
  if (!onlineContext.ready) onlineContext.ready=(async()=>{
-  const current=s=>s?.schema===2 && s.sourceRevision===manifest.datasetRevision &&
+  const current=s=>s?.schema===2 && s.manualRegistryFields===true && s.sourceRevision===manifest.datasetRevision &&
    manifest.cases.every(source=>s.cases.some(c=>c.exampleId===source.exampleId));
   if (await onlineTransaction(['state'],false,({state})=>current(state))) return;
   await onlineTransaction(['state'],true,({state},store)=>{
@@ -3520,6 +3586,18 @@ function onlineReady(manifest) {
    for(const source of manifest.cases) {
     if(source.resource && !s.resources.includes(source.resource)) s.resources.push(source.resource);
    }
+   if(!s.manualRegistryFields){
+    const sources=new Map(manifest.cases.map(item=>[item.exampleId,item]));
+    for(const c of s.cases){
+     const src=sources.get(c.exampleId);
+     if(!src)continue;
+     // Only unopened seed cards can safely discard their automatically supplied labels.
+     if(c.start==null&&c.end==null&&c.rejected==null&&!c.localRequestId){
+      for(const field of ['incoming','object','applicant'])if(c[field]===src[field])c[field]='';
+     }
+    }
+    s.manualRegistryFields=true;
+   }
    const added=onlineArchiveSeeds(s,manifest);
    if (added.length) onlineRun(s,added,0,'Загрузка опубликованного реестра',t);
    s.schema=2;s.version++;
@@ -3530,27 +3608,25 @@ function onlineReady(manifest) {
 }
 const onlineProfileKey=()=>'dgp.online.profile:'+onlineRoot().pathname;
 function onlineActor(s) {
- if (!onlineContext.profile) {
-  try {onlineContext.profile=sessionStorage.getItem(onlineProfileKey())} catch {}
- }
- staffOverlay(s);
- const signed=staffNow();
- if(signed) onlineContext.profile=signed.name;
- if(!s.staff.includes(onlineContext.profile)||!staffMayUseProfile(onlineContext.profile))
-  onlineContext.profile=s.staff.find(n=>s.roles[n]===OPERATOR&&staffMayUseProfile(n))||s.staff.find(staffMayUseProfile);
- return onlineContext.profile;
+ const signed=staffNow();onlineCheck(signed,'Для работы войдите в систему.',401);
+ staffOverlay(s);onlineContext.profile=signed.name;
+ return signed.name;
 }
 function onlineVisible(c, actor, s) {
  const visible={...c};
+ if(intakeExample(c))Object.assign(visible,{serviceNumber:intakeServiceNumber(c),packageId:intakePackage(c)});
+ // Apply the XML default to pre-update drafts whose basis was still the old automatic value.
+ if(!c.docNo && !c.end && !c.rejected && c.checked!=null && c._defaultBasis!==undefined &&
+    c.basis===c._defaultBasis && xmlServiceNumber(c))visible.basis=xmlServiceNumber(c);
  if (c._reviewKey) for (const key of ['act','sheets','border','result']) visible[key]='';
  delete visible.localRequestId;
  delete visible._reviewKey;
  delete visible._defaultBasis;
- if (![OPERATOR,ADMIN].includes(s.roles[actor])||actor!==c.employee||![1,2,3].includes(phase(c))) delete visible.archive;
+ if (!roleMayHandle(c.employee,s.roles)||![1,2,3].includes(phase(c))) delete visible.archive;
  return visible;
 }
 function onlineState(s,actor) {
- return {employee:actor,staff:s.staff,roles:s.roles,cases:s.cases.filter(workCanSee).map(c=>onlineVisible(c,actor,s)),
+ return {employee:actor,staff:s.staff,roles:s.roles,cases:s.cases.map(c=>onlineVisible(c,actor,s)),
   resources:s.resources,version:s.version,serverTime:onlineClock(),geo:s.catalogs.ksio,parcels:s.catalogs.parcels,
   sourceRevision:s.sourceRevision,exampleCatalogId:s.exampleCatalogId,enabledMaterialIds:s.enabledMaterialIds||[],configured:true,paths:null,defaultPaths:null,destinations:null};
 }
@@ -3610,20 +3686,31 @@ function onlineAssignFields(s,c,fields,stage,trim) {
   c.cad=c.cads.find(v=>cadKey(v))||'';
  }
 }
+function xmlServiceNumber(c){
+ // The mos.ru identifier always comes from XML; manually entered registry numbers are separate.
+ return typeof intakeServiceNumber==='function'?intakeServiceNumber(c):c.serviceNumber||'';
+}
+function serviceNumberRow(c){return pairs([['Идентификатор заявки на mos.ru',xmlServiceNumber(c)]]);}
+function defaultDocumentBasis(c){
+ const service=xmlServiceNumber(c);
+ if(!c.docNo && (!c.basis || c.basis===c._defaultBasis))c.basis=service;
+ c._defaultBasis=service;
+}
 function onlineOperate(s,actor,body,values) {
- const c=s.cases.find(row=>row.num===body.num && workCanSee(row));
+ const c=s.cases.find(row=>row.num===body.num);
  onlineCheck(c,'Заявка не найдена.',404);
+ if(intakeExample(c))Object.assign(c,{serviceNumber:intakeServiceNumber(c),packageId:intakePackage(c)});
  onlineCheck(c.rev===body.rev,'Заявка уже изменена. Обновите страницу.',409);
  const stage=phase(c),op=body.op;
  onlineCheck(stage>=0&&stage<=3,'Изменение закрытой заявки недоступно.',409);
  if (op==='assign') {
-  onlineCheck(stage===0&&(!c.employee||c.employee===actor),'Назначение недоступно на текущем этапе.',409);
+  onlineCheck(stage===0&&(!c.employee||roleMayHandle(c.employee,s.roles)),'Назначение недоступно на текущем этапе.',409);
   onlineCheck(s.staff.includes(body.employee)&&[OPERATOR,ADMIN].includes(s.roles[body.employee]),'Выберите действующего оператора.');
   c.employee=body.employee;
  } else {
   const intakeCorrection=stage===0 && op==='draft' && !c.employee &&
    body.fields && Object.keys(body.fields).length===1 && Object.hasOwn(body.fields,'resource');
-  onlineCheck(c.employee===actor||intakeCorrection,'Заявку может обрабатывать только назначенный оператор.',403);
+  onlineCheck(roleMayHandle(c.employee,s.roles)||intakeCorrection,'Для работы с этой заявкой нужна роль назначенного сотрудника.',403);
   const allowed=[['take','reject','draft'],['register','reject','draft'],['check','back','reject'],
    c.docNo?['revise','finish','reject']:['draft','issue','finish','back','reject']];
   onlineCheck(allowed[stage].includes(op),'Действие недоступно на текущем этапе.',409);
@@ -3640,8 +3727,7 @@ function onlineOperate(s,actor,body,values) {
      const year=day(t).slice(-4),next=(s.counters[year]||0)+1;
      s.counters[year]=next;c.idAt=t;c.id=year+'/'+String(next).padStart(6,'0');
     }
-    if (!c._reviewKey||!c.basis||c.basis===c._defaultBasis) c.basis=c.incoming;
-    c._defaultBasis=c.incoming;c.saved=t;break;
+    defaultDocumentBasis(c);c.saved=t;break;
    }
    case 'check': {
     onlineRequireCatalogs(s);
@@ -3652,7 +3738,7 @@ function onlineOperate(s,actor,body,values) {
     if (c._reviewKey!==onlineReviewKey(c)) {
      c.act='';c.sheets='';c.result='';c.border='';
     }
-    delete c._reviewKey;c.checked=t;break;
+    defaultDocumentBasis(c);delete c._reviewKey;c.checked=t;break;
    }
    case 'back':
     onlineCheck(!c.issuedOnce&&!c.docNo,'После формирования заключения возврат недоступен.',409);
@@ -3685,15 +3771,20 @@ function onlineOperate(s,actor,body,values) {
 function onlineCreateCase(s,actor,body) {
  const token=onlineText(body.requestId,90,true);
  onlineCheck(/^[a-zA-Z0-9_-]{12,90}$/.test(token),'Обновите форму, чтобы создать новую проверку.');
- const original=s.cases.find(c=>workCanSee(c)&&c.localRequestId===token);
+ const original=s.cases.find(c=>c.localRequestId===token);
  if(original)return original;
- const object=onlineText(body.object,320,true).trim();
+ const object=onlineText(body.object??'',320,!body.intake).trim();
  onlineCheck(s.resources.includes(body.resource),'Выберите ресурс из справочника.');
  const data={origin:'manual',object,resource:body.resource,cads:body.cads??['']};
  for(const k of ['incoming','applicant','address','rso','category'])data[k]=onlineText(body[k]??'').trim();
  onlineCheck(Array.isArray(data.cads) && data.cads.every(v=>typeof v==='string'&&v.length<=320),'Проверьте номера участков.');
  data.branch=({'Теплоснабжение':'ТС','Электроснабжение':'ЭС','Водоснабжение':'ВС','Водоотведение':'ВО'})[data.resource]||'';
  const t=onlineClock(),c=onlineExampleCase(data,onlineNextNum(s),t,actor);
+ if(body.intake){
+  onlineCheck(/^[a-f0-9]{64}$/.test(body.intake.packageId),'Комплект файлов не сохранён.');
+  c.packageId=body.intake.packageId;c.serviceNumber=onlineText(body.intake.serviceNumber||'');
+  c.applicationDate=onlineText(body.intake.applicationDate||'',30);
+ }
  c.localRequestId=token;
  s.cases.push(c);
  return c;
@@ -3708,47 +3799,42 @@ function onlineSynchronize(s,manifest,actor) {
 }
 // The public projection and its write capability never enter the local case object.
 const staffAdminName='Администратор проекта';
-const staffDefaultList=[
- {name:'Гордеев Сергей Игоревич',role:'Оператор'},
- {name:'Волошина Алена Евгеньевна',role:'Наблюдатель'},
- {name:'Хасанов Михаил Александрович',role:'Оператор'},
- {name:staffAdminName,role:'Администратор',owner:1,linked:1}
-];
-const staffAppKey='dgp.staff.v1:'+location.pathname.replace(/index\.html$/,'');
-const staffCallback=location.hash.match(/^#staff-login\/([0-9a-f]{64})\/([0-9a-f]{64})$/);
-if(staffCallback){
- const dest=staffRead(sessionStorage,'.return','');staffWrite(sessionStorage,'.return',null);
- const allowed=/^#(?:shared(?:\/check\/[a-f0-9-]{36})?|case\/in\d+|registry|refs(?:\/(?:ksio|parcels))?)$/.test(dest);
- history.replaceState(null,'',location.pathname+location.search+(allowed?dest:'#refs'));
-}
+const staffAppKey='dgp.role.v1:'+location.pathname.replace(/index\.html$/,'');
 function staffRead(storage,key,fallback) {
  try{return JSON.parse(storage.getItem(staffAppKey+key))??fallback}catch{return fallback}
 }
 function staffWrite(storage,key,value) {
  try{if(value==null)storage.removeItem(staffAppKey+key);else storage.setItem(staffAppKey+key,JSON.stringify(value))}catch{}
 }
-const staffAccount={session:staffRead(sessionStorage,'.session',null),rows:staffRead(localStorage,'.directory',staffDefaultList),
- busy:null,initialized:false,issue:'',notice:''};
-function staffNow(){return staffAccount.session&&staffAccount.session.expires>Date.now()?staffAccount.session:null}
+const staffAccount={session:staffRead(sessionStorage,'.session',null),rows:[],busy:null,initialized:false,issue:'',logout:false,expiresTimer:null,previousLogin:null};
+function staffNow(){const who=staffAccount.session;return staffAccount.initialized&&who?.expires>Date.now()?who:null}
 function staffHasAdmin(){return staffNow()?.role===ADMIN}
 function staffRow(name){return staffAccount.rows.find(v=>keyOf(v.name)===keyOf(name))}
-function staffMayUseProfile(name){
- const confirmed=staffNow();if(confirmed)return keyOf(confirmed.name)===keyOf(name);
- const entry=staffRow(name);return !entry?.owner&&!entry?.linked&&entry?.role!==ADMIN;
+function staffMayUseProfile(name){return !!name && staffNow()?.name===name}
+function staffCanonicalName(name){
+ if(!name)return name;
+ const key=keyOf(name);
+ return staffAccount.rows.find(row=>keyOf(row.name)===key||row.previousNames?.some(alias=>keyOf(alias)===key)||
+   (row.roleLogin==='operator'&&['Оператор реестра',firstOperator].some(alias=>keyOf(alias)===key)))?.name||name;
 }
 function staffOverlay(s) {
- for(const row of staffAccount.rows){
-  const n=s.staff.find(x=>keyOf(x)===keyOf(row.name))||row.name;
-  if(!s.staff.includes(n))s.staff.push(n);
-  s.roles[n]=row.role;
- }
- for(const row of staffAccount.rows){
-  if(row.role!==VIEWER||!row.replacement||![OPERATOR,ADMIN].includes(s.roles[row.replacement]))continue;
-  for(const c of s.cases)if(!c._workOwner&&c.employee===row.name&&!c.end&&!c.rejected){
+ const roles=Object.create(null);
+ for(const n of s.staff)roles[staffCanonicalName(n)]=s.roles[n];
+ for(const row of staffAccount.rows)roles[row.name]=row.role;
+ s.staff=Object.keys(roles);s.roles=roles;
+ for(const c of s.cases) {
+  for(const key of ['employee','docAuthor','_workOwner'])if(c[key])c[key]=staffCanonicalName(c[key]);
+  const row=staffRow(c.employee||'');
+  if(row?.role===VIEWER&&row.replacement&&[OPERATOR,ADMIN].includes(roles[row.replacement])&&!c.end&&!c.rejected){
    if(c.docNo&&!c.docAuthor)c.docAuthor=c.employee;
    c.employee=row.replacement;c.rev++;
   }
  }
+ for(const run of s.runs||[])if(run.actor)run.actor=staffCanonicalName(run.actor);
+}
+function roleHeaders(extra){
+ const who=staffNow();if(!who)throw Error('Для работы войдите в систему.');
+ return {...extra,Authorization:'Bearer '+who.token};
 }
 async function staffFetch(path,method='GET',body,token='') {
  const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),12000);
@@ -3764,35 +3850,62 @@ async function staffFetch(path,method='GET',body,token='') {
 }
 function staffApplyPublic(data){
  if(!Array.isArray(data?.staff))throw Error('Некорректный ответ справочника сотрудников.');
- const rows=data.staff.filter(x=>typeof x.name==='string'&&[OPERATOR,VIEWER,ADMIN].includes(x.role));
- staffAccount.rows=rows;staffWrite(localStorage,'.directory',rows);
+ staffAccount.rows=data.staff.filter(x=>typeof x.name==='string'&&[OPERATOR,VIEWER,ADMIN].includes(x.role));
 }
-function staffSaveSession(value){staffAccount.session=value;staffWrite(sessionStorage,'.session',value)}
+function staffSaveSession(value){
+ clearTimeout(staffAccount.expiresTimer);
+ if(value?.login)staffAccount.previousLogin=value.login;
+ staffAccount.session=value;staffWrite(sessionStorage,'.session',value);
+ if(value)staffAccount.expiresTimer=setTimeout(()=>{
+   staffSaveSession(null);staffBeginLogin('Время сеанса истекло. Войдите повторно.');
+ },Math.min(Math.max(0,value.expires-Date.now()),2147483647));
+}
 async function staffRefresh() {
  if(staffAccount.busy)return staffAccount.busy;
+ const initial=staffAccount.session;
+ if(!initial||initial.expires<=Date.now()){staffSaveSession(null);return false}
  staffAccount.busy=(async()=>{
   try{
-   staffApplyPublic(await staffFetch('/api/staff'));
-   if(staffCallback&&!staffAccount.initialized){
-    const state=staffRead(sessionStorage,'.state','');staffWrite(sessionStorage,'.state',null);
-    if(!state||staffCallback[1]!==state)throw Error('Вход был начат в другой вкладке. Войдите снова.');
-    staffSaveSession(await staffFetch('/api/staff/exchange','POST',{code:staffCallback[2]}));
-   }else if(staffNow()){
-    const signed=await staffFetch('/api/staff/session','GET',undefined,staffNow().token);
-    staffSaveSession({...staffNow(),...signed});
-   }
-   staffAccount.issue='';
+   const [signed,directory]=await Promise.all([
+    staffFetch('/api/staff/session','GET',undefined,initial.token),
+    staffFetch('/api/staff','GET',undefined,initial.token)]);
+   if(staffAccount.session?.token!==initial.token)return false;
+   staffApplyPublic(directory);staffSaveSession({...initial,...signed});staffAccount.initialized=true;staffAccount.issue='';
+   return true;
   }catch(e){
-   if(e.status===401||e.status===403)staffSaveSession(null);
+   if(staffAccount.session?.token!==initial.token)return false;
+   if(e.status===401||e.status===403){staffSaveSession(null);staffAccount.initialized=false}
    staffAccount.issue=e.message;
-  }finally{staffAccount.initialized=true;staffAccount.busy=null}
+   return false;
+  }finally{staffAccount.busy=null}
  })();return staffAccount.busy;
 }
-function staffBeginLogin(destination) {
- staffWrite(sessionStorage,'.return',destination||location.hash);
- const state=Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,'0')).join('');
- staffWrite(sessionStorage,'.state',state);
- location.assign(new URL('/staff/login?state='+state,window.DGP_ARCHIVE_ORIGIN));
+function staffBeginLogin(message=''){
+ if(dlg.open)dlg.close();
+ document.body.classList.add('role-locked');
+ $('#paperHost').replaceChildren();current=null;db=null;nav=[];
+ document.title='Вход — ИС ИЦМ';
+ $('#top').innerHTML='<div class="wrap head"><div class="brand">'+wordmark()+'</div></div>';
+ main.innerHTML='<div class="wrap role-entry"><section class="surface panel stack"><h1>Вход в ИС ИЦМ</h1><p>Введите логин и пароль своей роли.</p>'+
+  '<form id="roleSignIn" class="stack"><label class="field">Логин<input name="login" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" required></label>'+
+  '<label class="field">Пароль<input type="password" name="password" autocomplete="current-password" maxlength="256" required></label>'+
+  '<div class="accessError" role="alert">'+esc(message)+'</div><button class="btn primary" type="submit">Войти</button></form></section></div>';
+ const form=$('#roleSignIn');form.elements.login.focus();
+ form.onsubmit=async e=>{
+  e.preventDefault();const submit=form.querySelector('button'),error=form.querySelector('[role=alert]');
+  if(submit.disabled)return;
+  submit.disabled=true;error.textContent='';
+  try{
+   const login=form.elements.login.value.trim();
+   if(draft && staffAccount.previousLogin && login.toLowerCase()!==staffAccount.previousLogin)
+    throw Error('Для сохранения незавершённых изменений войдите с прежним логином.');
+   const session=await staffFetch('/api/staff/login','POST',{login,password:form.elements.password.value});
+   form.elements.password.value='';
+   staffSaveSession(session);staffAccount.initialized=false;
+   await boot();
+  }catch(err){error.textContent=err.message;form.elements.password.focus()}
+  finally{if(submit.isConnected)submit.disabled=false}
+ };
 }
 window.DGP_ADMIN_AUTH = {
  isAdmin:staffHasAdmin,
@@ -3812,12 +3925,12 @@ function staffOnlinePanel(){
  const rows=names.map((name,i)=>{
   const row=staffRow(name);const role=row?.role||roleOf(name);
   return '<li>'+staffAvatar(name)+'<div class="personName">'+esc(name)+'<small>'+esc(role)+(signed?.name===name?' · Вы вошли под этой учётной записью':'')+'</small></div>'+
-   (admin&&!row?.owner?'<button class="btn plain" type="button" data-staff-edit="'+esc(name)+'">Изменить роль</button>':'')+'</li>';
+   (admin&&!row?.owner?'<button class="btn plain" type="button" data-staff-edit="'+esc(name)+'">Редактировать</button>':'')+'</li>';
  });
  return '<section class="surface panel employees"><div class="flex titleline"><h2>Сотрудники МСР</h2>'+
    (admin?'<button class="btn plain" data-staff-add>Добавить сотрудника</button>':'')+'</div>'+
    '<div class="accessKey"><span><b>Администратор</b>Назначает роли и обновляет общие справочники</span><span><b>Оператор</b>Ведёт проверки</span><span><b>Наблюдатель</b>Просматривает результаты</span></div>'+
-   (signed?'<p>'+esc(signed.name)+' · '+esc(signed.role)+' <button class="btn plain" data-staff-logout>Выйти из учётной записи</button></p>':'<p>Для управления ролями и загрузки общих справочников войдите под учётной записью администратора.</p><button class="btn" data-staff-login>Войти через ChatGPT</button>')+
+   (signed?'<p>'+esc(signed.name)+' · '+esc(signed.role)+' <button class="btn plain" data-staff-logout>Выйти из системы</button></p><p role="status" data-signout-status></p>':'')+
    (staffAccount.issue?'<p role="status">'+esc(staffAccount.issue)+' <button class="btn plain" data-staff-reload>Обновить</button></p>':'')+
    '<ul class="refitems people">'+rows.join('')+'</ul></section>';
 }
@@ -3845,26 +3958,26 @@ function staffEditForm(name){
  const adding=!name,row=name?staffRow(name):null,priorRole=row?.role||(name?roleOf(name):OPERATOR);
  const available=operators().filter(n=>n!==name&&[OPERATOR,ADMIN].includes(roleOf(n)));
  modal(adding?'Новый сотрудник МСР':'Роль сотрудника МСР','<form id="staffAdminForm" class="stack" autocomplete="off">'+
-   '<label class="field">ФИО сотрудника<input name="person" maxlength="90" value="'+esc(name||'')+'" '+(adding?'required':'readonly')+'></label>'+
-   '<label class="field">Роль<select name="permission">'+opt([ADMIN,OPERATOR,VIEWER],priorRole)+'</select></label>'+
-   '<label class="field">Электронная почта для входа через ChatGPT<input type="email" name="email" maxlength="254" autocomplete="off" placeholder="'+(row?.linked?'Учётная запись привязана':'Адрес учётной записи сотрудника')+'"></label>'+
-   '<p class="muted">Адрес используется для привязки учётной записи. Его видит только администратор при вводе.</p>'+
+   '<label class="field">ФИО сотрудника<input name="person" maxlength="90" value="'+esc(name||'')+'" required></label>'+
+   '<label class="field">Роль<select name="permission" '+(row?.roleLogin?'disabled':'')+'>'+opt([ADMIN,OPERATOR,VIEWER],priorRole)+'</select></label>'+
+   '<label class="field">Электронная почта<input type="email" name="email" maxlength="254" value="'+esc(row?.email||'')+'"></label>'+
    '<label class="field" data-transfer>Передать незавершённые дела<select name="replacement">'+opt(['',...available],'')+'</select></label>'+
    '<div class="accessError" role="alert"></div><button class="btn primary" type="submit">Сохранить</button></form>');
  const f=dlg.querySelector('form'),email=f.elements.email,role=f.elements.permission,rep=f.elements.replacement,error=f.querySelector('.accessError');
- const update=()=>{const transfer=!adding&&priorRole!==VIEWER&&role.value===VIEWER;rep.closest('label').hidden=!transfer;rep.disabled=!transfer;rep.required=transfer;email.required=role.value===ADMIN&&!row?.linked};
+ const update=()=>{const transfer=!adding&&priorRole!==VIEWER&&role.value===VIEWER;rep.closest('label').hidden=!transfer;rep.disabled=!transfer;rep.required=transfer};
  role.onchange=update;update();
  f.onsubmit=async e=>{
   e.preventDefault();if(!staffHasAdmin())return;
   const person=f.elements.person.value.trim().replace(/\s+/gu,' ');
-  if(adding&&db.staff.some(n=>keyOf(n)===keyOf(person))){error.textContent='Такой сотрудник уже есть в справочнике.';return}
+  if(db.staff.some(n=>n!==name&&keyOf(n)===keyOf(person))){error.textContent='Такой сотрудник уже есть в справочнике.';return}
   const submit=f.querySelector('button[type=submit]');submit.disabled=true;
-  const body={name:person,role:role.value,expected:row?.version||0,...(email.value.trim()?{email:email.value.trim()}:{}),
+  const body={name:person,role:role.value,expected:row?.version||0,...(row?{previousName:row.name}:{}),
+   ...(email.value.trim()!==(row?.email||'')?{email:email.value.trim()}:{}),
    ...(!rep.disabled?{replacement:rep.value}:{})};
   try{
    staffApplyPublic(await staffFetch('/api/staff','PUT',body,staffNow().token));
-   if(staffNow()?.name===person)await staffRefresh();
-   await staffRepaint(f);toast('Роль сохранена в общем справочнике');
+   if(staffNow()?.name===name)await staffRefresh();
+   await staffRepaint(f);toast('Сведения о сотруднике сохранены');
   }catch(err){error.textContent=err.message;submit.disabled=false}
  };
 }
@@ -3872,114 +3985,104 @@ document.addEventListener('click',async e=>{
  const b=e.target.closest?.('[data-staff-login],[data-staff-logout],[data-staff-edit],[data-staff-add],[data-staff-reload]');
  if(!b||!onlineMode())return;
  try{
-  if(b.hasAttribute('data-staff-login')){staffBeginLogin(b.dataset.workReturn);return}
+  if(b.hasAttribute('data-staff-login')){staffBeginLogin();return}
   if(b.hasAttribute('data-staff-logout')){
-   if(staffNow()){await flushDrafts();await archiveFlush(true);await staffFetch('/api/staff/logout','POST',{},staffNow().token);}
-   staffSaveSession(null);await staffRepaint();return;
+   if(staffAccount.logout)return;
+   staffAccount.logout=true;b.disabled=true;
+   const surfaces=[main,$('#top'),dlg];surfaces.forEach(el=>{el.inert=true});
+   const preventClose=e=>e.preventDefault();dlg.addEventListener('cancel',preventClose);
+   const status=(dlg.open?dlg:main).querySelector('[data-signout-status]');
+   if(status)status.textContent='Сохраняем изменения на сервере…';
+   try{
+    await flushDrafts();await drainChecksBeforeLogout();
+    if(staffNow())await staffFetch('/api/staff/logout','POST',{},staffNow().token);
+    staffSaveSession(null);staffAccount.initialized=false;staffAccount.rows=[];staffAccount.issue='';
+    location.reload();
+   }catch(err){
+    if(status)status.textContent='Выход не выполнен. '+err.message;
+    throw err;
+   }finally{staffAccount.logout=false;b.disabled=false;surfaces.forEach(el=>{el.inert=false});dlg.removeEventListener('cancel',preventClose)}
+   return;
   }
   if(b.hasAttribute('data-staff-reload')){await staffRefresh();await staffRepaint();return}
   staffEditForm(b.dataset.staffEdit||'');
  }catch(err){toast(err.message)}
 });
 
-// Device-only IDs, capabilities and staff sessions are deliberately outside the portable case data.
-const workDataFields = ('incoming object address applicant rso category cad resource kind basis actions act sheets border result note '+
+const recordFields = ('incoming object address applicant rso category cad resource kind basis actions act sheets border result note '+
  'number exampleId origin applicationDate branch archive base employee id route docNo docDate docAuthor registered '+
- 'sourceNumber sourceReceived sourceRevision geoTitle parcelTitle _reviewKey _defaultBasis '+
+ 'serviceNumber packageId sourceNumber sourceReceived sourceRevision geoTitle parcelTitle _reviewKey _defaultBasis '+
  'received start saved checked end rejected docAt idAt matchRow parcelRow geoVersion parcelVersion rejectStage '+
  'issuedOnce cads stageLog cadChecks match parcelMatch').split(' ');
-const workOperator = () => {
+const recordEditor = () => {
  const who=staffNow();return who && [OPERATOR,ADMIN].includes(who.role) ? who : null;
 };
-function workCanSee(c) { return !c._workOwner || workOperator()?.name===c._workOwner; }
-function workCopy(c) {
- return JSON.parse(JSON.stringify(Object.fromEntries(workDataFields.filter(k=>c[k]!==undefined).map(k=>[k,c[k]]))));
-}
-function workCanSend(entry) {
- return !entry.work || (!entry.work.blocked && entry.work.actor===workOperator()?.name);
-}
-function workLocalEligible(c,entry,who){
- return !!(c && !c.end && !c.rejected && !c._workOwner && !entry?.work && (entry?.token || c.employee===who) &&
-   (c.employee===who || !c.employee || c.employee===firstOperator));
-}
-function workQueueCase(c,revision,records,store) {
- const rows=records[archiveRecordKey]||{};
- let entry=rows[c.num];
- const who=workOperator(), check=archivePublicCheck(c,revision);
- if(entry)check.localNumber=entry.check.localNumber;
- const protect=!!(who && c.employee && (c.employee===who.name ||
-   (phase(c)===0 && staffRow(c.employee) && c.employee!==firstOperator)));
- if(entry?.work && (!who || (c._workOwner!==who.name && entry.work.actor!==who.name)))throw Error('Для этой проверки требуется вход назначенного сотрудника.');
- if(!entry)entry=rows[c.num]={num:c.num,id:archiveNewId(),token:archiveRandomHex(32),revision:0,savedRevision:0};
- if(protect||entry.work){
-  if(!entry.work)entry.work={base:0,writer:archiveNewId(),actor:who.name};
-  c._workOwner=c.employee;
-  const snapshot=workCopy(c),w=entry.work;
-  if(JSON.stringify(snapshot)===JSON.stringify(w.snapshot) && JSON.stringify(check)===JSON.stringify(entry.check))return c.num;
-  Object.assign(w,{snapshot,actor:who.name});
- }else if(JSON.stringify(check)===JSON.stringify(entry.check))return c.num;
- Object.assign(entry,{check,revision:entry.revision+1,attempts:0,due:0,error:entry.work?.blocked?entry.error:null});
+function queueInspection(c,revision,values,store) {
+ const rows=values[archiveRecordKey]??={};
+ let e=rows[c.num];
+ const check=archivePublicCheck(c,revision);
+ if(e)check.localNumber=e.check.localNumber;
+ if(!e)e=rows[c.num]={num:c.num,id:archiveNewId(),token:archiveRandomHex(32),revision:0,savedRevision:0};
+ const snapshot=Object.fromEntries(recordFields.filter(k=>c[k]!==undefined).map(k=>[k,c[k]]));
+ if(e.work?.snapshot && e.revision===e.savedRevision && !e.token && JSON.stringify(snapshot)===JSON.stringify(e.work.snapshot)
+    && JSON.stringify(check)===JSON.stringify(e.check))return null;
+ if(!e.token){
+  // Legacy remote copies never held the originating browser's write key.
+  // Keep the earlier server record and retain later local edits in a separate record.
+  e=rows[c.num]={num:c.num,id:archiveNewId(),token:archiveRandomHex(32),revision:0,savedRevision:0};
+ }
+ if(e.work?.serverArchive && JSON.stringify(snapshot)===JSON.stringify(e.work.snapshot) &&
+    JSON.stringify(check)===JSON.stringify(e.check))return null;
+ const w=e.work||{base:0,writer:archiveNewId()};
+ Object.assign(w,{snapshot,serverArchive:true,blocked:null});
+ Object.assign(e,{work:w,check,revision:e.revision+1,attempts:0,due:0,error:null});
  store.put(rows,archiveRecordKey);
- return c.num;
+ return archivePublicStatus(e);
 }
-async function workMigrateMine(){
- const who=workOperator();
- if(!who)return;
- const changed=await onlineTransaction(['state',archiveRecordKey],true,(values,store)=>{
-  const s=values.state;if(!s || workOperator()?.name!==who.name)return [];
-  const nums=[];
+async function archiveLocalInspections() {
+ if(!recordEditor())return;
+ const changes=await onlineTransaction(['state',archiveRecordKey],true,(values,store)=>{
+  const s=values.state,updates=[];
+  if(!s)return updates;
+  staffOverlay(s);
   for(const c of s.cases){
-   if(c.employee!==who.name || !workLocalEligible(c,values[archiveRecordKey]?.[c.num],who.name))continue;
-   values[archiveRecordKey]??={};
-   nums.push(workQueueCase(c,s.sourceRevision,values,store));
+   const entry=values[archiveRecordKey]?.[c.num];
+   if(entry?.work?.serverArchive)continue;
+   if(!entry && !c.start && !c.rejected && !c.end && !c.localRequestId && !c.employee)continue;
+   const update=queueInspection(c,s.sourceRevision,values,store);
+   if(update)updates.push(update);
   }
-  if(nums.length){s.version++;store.put(s,'state');}
-  return nums;
+  return updates;
  });
- for(const n of changed)archiveNotifyOtherTabs(n);
- if(changed.length)archiveFlush(true);
- return changed.length;
+ for(const status of changes){archiveRemember(status);archiveNotifyOtherTabs(status.num)}
+ await archiveFlush();
 }
-async function workRequest(suffix='',options={}){
- const who=workOperator();
- if(!who)throw Object.assign(Error('Войдите под своей учётной записью оператора.'),{status:401});
+async function archiveDeliver(entry){
+ const who=recordEditor(), w=entry.work;
+ if(!who || !w?.serverArchive || w.blocked)return;
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),25000);
- try{
-  const body=options.body?JSON.stringify(options.body):null;
-  const response=await fetch(new URL('/api/workcases'+suffix,window.DGP_ARCHIVE_ORIGIN),{
-   method:options.method||'GET',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal,
-   headers:{Authorization:'Bearer '+who.token,...(options.body?{'Content-Type':'application/json'}:{})},
-   ...(body?{body,keepalive:new Blob([body]).size<58000}:{})
-  });
-  const result=await response.json();
-  if(!response.ok)throw Object.assign(Error(result.error||'Не удалось получить рабочую копию.'),{status:response.status});
-  if(workOperator()?.token!==who.token)throw Object.assign(Error('Учётная запись изменилась.'),{status:401});
-  return result;
- }finally{clearTimeout(timeout)}
-}
-async function workDeliver(entry){
- if(!workCanSend(entry))return;
  let ack=null,err=null;
- const w=entry.work;
  try{
-  const response=await workRequest('/'+entry.id,{method:'PUT',body:{
-   base:w.base,writer:w.writer,sequence:entry.revision,check:entry.check,snapshot:w.snapshot,...(!w.base?{proof:entry.token}:{})
-  }});
-  if(response.id!==entry.id || response.sequence!==entry.revision || !Number.isSafeInteger(response.version) || response.version<1)throw Error('Сервер не подтвердил версию рабочей копии.');
-  ack=response;
- }catch(error){err=error;}
- const status=await onlineTransaction([archiveRecordKey],true,(data,store)=>{
-  const rows=data[archiveRecordKey],e=rows?.[entry.num];
+  const body=JSON.stringify({base:w.base,writer:w.writer,sequence:entry.revision,proof:entry.token,check:entry.check,snapshot:w.snapshot});
+  const response=await fetch(new URL('/api/records/'+entry.id,window.DGP_ARCHIVE_ORIGIN),{
+   method:'PUT',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal,
+   headers:{Authorization:'Bearer '+who.token,'Content-Type':'application/json'},body,keepalive:new Blob([body]).size<58000});
+  const data=await response.json();
+  if(!response.ok)throw Object.assign(Error(data.error||'Сервер отклонил сохранение.'),{status:response.status});
+  if(data.id!==entry.id || data.sequence!==entry.revision || !Number.isSafeInteger(data.version) || data.version<1)
+   throw Error('Сервер не подтвердил версию проверки.');
+  ack=data;
+ }catch(error){err=error}finally{clearTimeout(timeout)}
+ const status=await onlineTransaction([archiveRecordKey],true,(values,store)=>{
+  const rows=values[archiveRecordKey],e=rows?.[entry.num];
   if(!e || e.id!==entry.id || e.work?.writer!==w.writer)return null;
   if(ack){
    e.work.base=Math.max(e.work.base,ack.version);
    e.savedRevision=Math.max(e.savedRevision,entry.revision);
    if(e.savedRevision>=e.revision){e.error=null;e.attempts=0;e.due=0;e.work.blocked=null;}
   }else if(e.savedRevision<entry.revision && e.work.base===w.base){
-   // A concurrent save must leave both the server's copy and this device's unsent changes intact.
    if(err.status===409)e.work.blocked='conflict';
-   if(err.status===403 || err.status===404)e.work.blocked='access';
-   e.error=err.status?err.message:'Нет связи с сервером. Полные данные сохранены на этом устройстве.';
+   e.error=err.status?err.message:'Нет подтверждения сервера. Изменения сохранены в этом браузере.';
    e.attempts=(e.attempts||0)+1;
    e.due=Date.now()+Math.min(300000,1000*2**Math.min(e.attempts,9));
   }
@@ -3987,212 +4090,23 @@ async function workDeliver(entry){
  });
  archiveRemember(status);archiveNotifyOtherTabs(entry.num);
 }
-async function workLocalInfo(id){
- const who=workOperator();if(!who)return null;
- return onlineTransaction(['state',archiveRecordKey],false,d=>{
-  const e=Object.values(d[archiveRecordKey]||{}).find(e=>e.id===id);
-  if(!e)return null;
-  const c=d.state.cases.find(c=>c.num===e.num);
-  if(!c||!workCanSee(c))return null;
-  return {num:c.num,id:e.id,title:c.object||'Заявка № '+c.number,eligible:workLocalEligible(c,e,who.name),
-   own:e.work?.actor===who.name,pending:e.revision>e.savedRevision,blocked:e.work?.blocked};
- });
-}
-async function workAttach(id){
- const who=workOperator();
- if(!who)throw Error('Войдите в систему.');
- const num=await onlineTransaction(['state',archiveRecordKey],true,(values,store)=>{
-  const rows=values[archiveRecordKey]||{},entry=Object.values(rows).find(v=>v.id===id);
-  const c=entry&&values.state.cases.find(c=>c.num===entry.num);
-  if(who.token!==workOperator()?.token || !workLocalEligible(c,entry,who.name))throw Error('Для переноса откройте проверку в исходном браузере.');
-  if(c.docNo&&!c.docAuthor)c.docAuthor=c.employee;
-  c.employee=who.name;c.rev++;values.state.version++;
-  workQueueCase(c,values.state.sourceRevision,values,store);store.put(values.state,'state');
-  return c.num;
- });
- archiveQueueChanged(num);
- await archiveFlush(true);
- const status=await archiveStatus(num);
- if(status.revision>status.savedRevision)throw Error(status.error||'Рабочая копия сохранена локально и ожидает передачи в архив.');
-}
-function workRememberCounter(s,id){
- const match=/^(\d{4})\/(\d{6,10})$/.exec(id||'');
- if(match)s.counters[match[1]]=Math.max(s.counters[match[1]]||0,Number(match[2]));
-}
-// The archive UUID is stable. A device retains its own routing number, even if a seed has the same number.
-async function workRestore(id,keepConflict=false){
- const who=workOperator();
- if(!who)throw Error('Войдите в систему.');
+let archiveMutations=0;
+async function drainChecksBeforeLogout(){
+ if(!isOnlineWorkspace())return;
+ const deadline=Date.now()+90000;
+ while(operation || archiveMutations){
+  if(Date.now()>deadline)throw Error('Выход приостановлен. Дождитесь завершения операции и повторите выход.');
+  await new Promise(resolve=>setTimeout(resolve,80));
+ }
  await flushDrafts();
- const local=await workLocalInfo(id);
- if(local?.pending && !local.blocked){
-  await archiveFlush(true);
-  const rest=await workLocalInfo(id);
-  if(rest?.pending)throw Error(rest.blocked?'Обнаружены изменения с другого компьютера. Обновите общую карточку.':'Дождитесь отправки изменений с этого компьютера.');
- }
- const remote=await workRequest('/'+id);
- if(remote.id!==id || !remote.snapshot || !Number.isSafeInteger(remote.version) || remote.snapshot.employee!==who.name)
-  throw Error('Не удалось подтвердить назначение проверки.');
- const num=await onlineTransaction(['state',archiveRecordKey],true,(data,store)=>{
-  if(workOperator()?.token!==who.token)throw Error('Учётная запись изменилась.');
-  const s=data.state,rows=data[archiveRecordKey]||{},prior=Object.values(rows).find(e=>e.id===id);
-  let num=prior?.num;
-  if(prior?.work?.base>remote.version)throw Error('На устройстве уже есть более свежая версия. Обновите архив.');
-  if(prior && prior.revision>prior.savedRevision && !(keepConflict && prior.work?.blocked==='conflict'))
-   throw Error('На этом компьютере есть неотправленные изменения. Обновите общую карточку.');
-  let at=num!=null?s.cases.findIndex(c=>c.num===num):-1;
-  if(at<0 && !s.cases.some(c=>c.num===remote.check.localNumber))num=remote.check.localNumber;
-  else if(at<0)num=onlineNextNum(s);
-  const old=at>=0?s.cases[at]:null,keep=prior?.work?.actor===who.name?(prior.work.recoveries||[]):[];
-  if(prior?.work?.blocked==='conflict' && old && keepConflict){
-   const key='working-check-recovery/'+archiveNewId();
-   store.put({at:Date.now(),snapshot:workCopy(old)},key);keep.push(key);
-  }
-  const c={...remote.snapshot,num,uid:'in'+num,rev:(old?.rev||0)+1,_workOwner:who.name};
-  if(old?.localRequestId)c.localRequestId=old.localRequestId;
-  if(c.end)c.outputPath='#online-document/'+num;
-  if(at<0)s.cases.push(c);else s.cases[at]=c;
-  if(c.resource&&!s.resources.includes(c.resource))s.resources.push(c.resource);
-  workRememberCounter(s,c.id);
-  const seq=Math.max(prior?.revision||0,remote.version)+1;
-  rows[num]={num,id,check:remote.check,revision:seq,savedRevision:seq,error:null,attempts:0,due:0,
-   work:{base:remote.version,writer:archiveNewId(),actor:who.name,snapshot:workCopy(c),recoveries:keep}};
-  s.version++;
-  store.put(s,'state');store.put(rows,archiveRecordKey);
-  return num;
- });
- archiveCache.delete(num);await archiveStatus(num);archiveNotifyOtherTabs(num);
- if(workOperator()?.token!==who.token)return;
- useState(await api('/state'));go('case/in'+num);
+ if(!recordEditor())return;
+ await archiveLocalInspections();
+ await archiveFlush(true);
+ const pending=await onlineTransaction([archiveRecordKey],false,d=>
+  Object.values(d[archiveRecordKey]||{}).filter(e=>e.savedRevision<e.revision));
+ if(pending.length || draft || writing || archiveMutations || operation)
+  throw Error('Выход приостановлен. '+(pending[0]?.error||'Дождитесь сохранения изменений на сервере.')+' Повторите выход после сохранения.');
 }
-
-function workButton(action,id,label,primary=false){
- return '<button type="button" class="btn'+(primary?' primary':'')+'" data-work-action="'+action+'" data-check-id="'+esc(id)+'">'+esc(label)+'</button>';
-}
-function workLoginLink(){
- return '<button type="button" class="btn" data-staff-login>Войти как сотрудник</button>';
-}
-function workSyncLine(state){
- if(!state?.personal)return '';
- if(state.blocked==='conflict')return 'С другого компьютера сохранена более свежая версия. Введённые здесь данные сохранены на этом устройстве. <a href="'+archiveHref(state.id)+'">Сравнить версии</a>';
- if(state.blocked==='access')return esc(state.error||'Доступ к рабочей копии изменился.')+' <a href="'+archiveHref(state.id)+'">Открыть архив</a>';
- const waiting=state.revision>state.savedRevision;
- const msg=waiting?(state.error||'Сохраняем полную рабочую копию…'):'Сохранено в общем архиве. Все поля и этап доступны назначенному сотруднику.';
- return '<span>'+esc(msg)+'</span> <a href="'+archiveHref(state.id)+'">Открыть общую запись</a>'+
-   (state.recoveries?' '+workButton('backup',state.id,'Данные до обновления'):'');
-}
-function workConflictMessage(id){
- return '<p>На другом компьютере сохранены изменения. Можно посмотреть поля обеих версий. При открытии актуальной версии локальные данные останутся в разделе «Данные до обновления» этой карточки.</p><div class="actpair">'+
-  workButton('compare',id,'Сравнить данные')+workButton('resolve',id,'Открыть актуальную версию',true)+'</div>';
-}
-async function workDetailTools(node,id,open){
- if(!node)return;
- const who=workOperator();
- if(!who){
-  if(!open)return;
-  node.innerHTML=staffNow()?'<p>Продолжать работу могут назначенные операторы.</p>':'<p>Для продолжения своей проверки войдите под учётной записью сотрудника.</p>'+workLoginLink();return;
- }
- node.textContent='Проверяем доступ к рабочей копии…';
- try{
-  const local=await workLocalInfo(id);
-  if(!node.isConnected || workOperator()?.token!==who.token)return;
-  if(local?.blocked==='conflict'){node.innerHTML=workConflictMessage(id);return;}
-  if(local?.eligible){node.innerHTML='<p>На этом компьютере есть полные данные ранее начатой проверки. Сохраните их в своём профиле для продолжения на других устройствах.</p>'+workButton('attach',id,'Перенести в мои проверки',true);return;}
-  const entry=await workRequest('/'+id+'?summary=1');
-  if(node.isConnected)node.innerHTML=workButton('continue',id,entry.open?'Продолжить проверку':'Открыть итоговую карточку',true);
- }catch(e){
-  if(node.isConnected&&workOperator()?.token===who.token)node.innerHTML=e.status===404?
-   !open?'':'<p>Для вашей учётной записи здесь нет рабочей копии. Для переноса прежнего дела откройте архив на исходном компьютере.</p>':
-   '<p role="status">'+esc(e.message)+'</p>';
- }
-}
-function workRow(r){
- return '<tr><td><a href="'+archiveHref(r.id)+'">'+esc(r.title||'Заявка № '+r.number)+'</a><small>№ '+esc(r.caseNumber||r.number)+'</small></td><td>'+
- esc(r.resource)+'</td><td>'+esc(archivePhases[r.phase])+'</td><td>'+esc(archiveDate(r.updatedAt))+'</td><td>'+workButton('continue',r.id,'Продолжить проверку')+'</td></tr>';
-}
-async function workMine(node){
- if(!node)return;
- node.innerHTML='<div class="flex titleline"><h2>Мои незавершённые проверки</h2></div><div data-work-list></div><div data-old-cases></div>';
- const list=node.querySelector('[data-work-list]'),who=workOperator();
- if(!who){
-  list.innerHTML=staffNow()?'<p>Просмотр общих результатов доступен ниже.</p>':'<p>Войдите под своей учётной записью, чтобы открыть полную карточку и продолжить с сохранённого этапа.</p>'+workLoginLink();return;
- }
- const current=()=>list.isConnected && workOperator()?.token===who.token;
- const reload=document.createElement('button');reload.className='btn';reload.textContent='Обновить список';node.firstElementChild.append(reload);
- let cursor=null,items=[],loading=false;
- async function render(append=false){
-  if(loading || !current())return;loading=true;reload.disabled=true;
-  const more=list.querySelector('[data-work-more]');if(more)more.disabled=true;
-  if(!append && !items.length)list.textContent='Загрузка проверок сотрудника…';
-  try{
-   const saved=await workRequest(append?'?cursor='+encodeURIComponent(cursor):'');
-   if(!current())return;
-   items=append?[...items,...saved.items]:saved.items;cursor=saved.nextCursor;
-   list.innerHTML=(items.length?'<div class="scroller"><table class="v8-table"><thead><tr><th>Заявка</th><th>Ресурс</th><th>Этап</th><th>Сохранено</th><th>Действие</th></tr></thead><tbody>'+
-    items.map(workRow).join('')+'</tbody></table></div>':'<p>У вас пока нет сохранённых незавершённых проверок.</p>')+
-    (cursor?'<button class="btn" data-work-more>Показать ещё</button>':'');
-   const next=list.querySelector('[data-work-more]');if(next)next.onclick=()=>render(true);
-  }catch(e){if(current())archiveError(list,e.message,()=>render());}
-  finally{loading=false;reload.disabled=false;}
- }
- reload.onclick=()=>render();node.refreshWorkList=()=>{if(!cursor||items.length<=30)void render();};
- await Promise.all([render(),(async()=>{
-  const existing=await onlineTransaction(['state',archiveRecordKey],false,d=>{
-   const rows=d[archiveRecordKey]||{};
-   return d.state.cases.filter(c=>workLocalEligible(c,rows[c.num],who.name)&&rows[c.num]).map(c=>({id:rows[c.num].id,label:c.object||'Заявка № '+c.number}));
-  });
-  if(current()&&existing.length)node.querySelector('[data-old-cases]').innerHTML='<h3>Прежние проверки на этом компьютере</h3>'+
-   '<p>Выберите свою проверку, чтобы сохранить полную карточку под текущей учётной записью.</p>'+existing.map(c=>'<div class="flex titleline"><span>'+esc(c.label)+'</span>'+workButton('attach',c.id,'Перенести в мои проверки')+'</div>').join('');
- })()]);
-}
-const workFieldNames={incoming:'Входящий номер',object:'Объект',address:'Адрес',applicant:'Заявитель',rso:'РСО',category:'Категория',cads:'Кадастровые номера',
- resource:'Ресурс',kind:'Вид проверки',basis:'Основание',actions:'Мероприятия',act:'Акт КСИО',sheets:'Листы',border:'Границы КСИО',result:'Результат',
- note:'Примечание',employee:'Сотрудник',docNo:'Заключение',route:'Маршрут',sourceRevision:'Редакция справочников',cadChecks:'Результаты сверки',stageLog:'История этапов'};
-function workDescribe(v){
- if(v==null||v==='')return '—';
- return typeof v==='object'?JSON.stringify(v,null,2):String(v);
-}
-function workDifferences(local,remote){
- const keys=[...new Set([...Object.keys(workFieldNames),...Object.keys(local),...Object.keys(remote)])].filter(k=>JSON.stringify(local[k])!==JSON.stringify(remote[k]));
- return keys.length?'<div class="scroller"><table class="v8-table"><thead><tr><th>Поле</th><th>На этом компьютере</th><th>В архиве</th></tr></thead><tbody>'+
- keys.map(k=>'<tr><th>'+esc(workFieldNames[k]||k)+'</th><td>'+esc(workDescribe(local[k]))+'</td><td>'+esc(workDescribe(remote[k]))+'</td></tr>').join('')+'</tbody></table></div>':'<p>Введённые значения совпадают.</p>';
-}
-async function workShowCopies(id,backups){
- const who=workOperator();if(!who)throw Error('Для просмотра войдите под своей учётной записью.');
- const local=await onlineTransaction(['state',archiveRecordKey],false,d=>{
-  const e=Object.values(d[archiveRecordKey]||{}).find(e=>e.id===id);
-  if(!e?.work || e.work.actor!==who.name)throw Error('Рабочая копия отсутствует.');
-  return {keys:e.work.recoveries||[],value:workCopy(d.state.cases.find(c=>c.num===e.num))};
- });
- let html;
- if(backups){
-  if(!local.keys.length)return;
-  const copies=await onlineTransaction(local.keys,false,values=>local.keys.map(k=>values[k]).filter(Boolean));
-  html=copies.map(c=>'<details open><summary>'+esc(archiveDate(c.at))+'</summary>'+workDifferences(c.snapshot,local.value)+'</details>').join('');
- }else{
-  const latest=await workRequest('/'+id);
-  html=workDifferences(local.value,latest.snapshot);
- }
- if(workOperator()?.token===who.token)modal(backups?'Данные до обновления':'Сравнение версий проверки',html,button('Закрыть','dismiss'),true);
-}
-document.addEventListener('click',async event=>{
- const button=event.target.closest?.('[data-work-action]');if(!button || button.disabled)return;
- const id=button.dataset.checkId,action=button.dataset.workAction;
- if(!archiveIdPattern.test(id))return;
- button.disabled=true;
- try{
-  if(action==='attach'){
-   await workAttach(id);
-   useState(await api('/state'));draw();toast('Полная рабочая копия сохранена для вашей учётной записи.');
-  }else if(action==='compare'||action==='backup')await workShowCopies(id,action==='backup');
-  else if(action==='continue'||action==='resolve'){
-   const local=await workLocalInfo(id);
-   if(local?.blocked==='conflict' && action!=='resolve'){go('shared/check/'+id);return;}
-   await workRestore(id,action==='resolve');
-  }
- }catch(e){toast(e.message||'Не удалось открыть рабочую копию.');}
- finally{button.disabled=false;}
-});
 
 const archiveRecordKey = 'common-archive-outbox-v1';
 const archiveCache = new Map();
@@ -4266,11 +4180,6 @@ async function archiveStatus(num) {
 function archiveNotifyOtherTabs(num) {
  try { archiveChannel?.postMessage({num}); } catch {}
 }
-function archiveQueueChanged(num) {
- archiveStatus(num).catch(() => {});
- archiveNotifyOtherTabs(num);
- archiveFlush();
-}
 function archiveSchedule(ms) {
  const when = Date.now()+ms;
  if (archiveTimer && archiveTimerAt <= when) return;
@@ -4281,55 +4190,8 @@ function archiveSchedule(ms) {
   archiveFlush();
  }, Math.max(0,ms));
 }
-function archiveFailureMessage(status) {
- if (status === 413) return 'Объём сведений превышает допустимый размер архивной записи.';
- if (status === 400 || status === 422) return 'Сервис общего архива не принял формат сведений.';
- if (status === 401 || status === 403 || status === 409) return 'Сервис не подтвердил версию записи или право изменения.';
- if (status === 429) return 'Сервис принимает слишком много запросов. Отправка будет повторена.';
- return 'Нет подтверждения от общего архива. Отправка будет повторена.';
-}
-async function archiveDeliver(entry) {
- if(entry.work)return workDeliver(entry);
- const control = new AbortController();
- const timeout = setTimeout(() => control.abort(), 15000);
- let savedRevision = 0, message = null;
- try {
-  if (!window.DGP_ARCHIVE_ORIGIN) throw Error();
-  const url = new URL('/api/checks/'+entry.id, window.DGP_ARCHIVE_ORIGIN);
-  const body = JSON.stringify({revision:entry.revision, check:entry.check});
-  const response = await fetch(url, {
-   method:'PUT', credentials:'omit', redirect:'error', referrerPolicy:'no-referrer',
-   headers:{'Content-Type':'application/json', Authorization:'Bearer '+entry.token},
-   body, signal:control.signal, keepalive:new Blob([body]).size < 60000
-  });
-  if (!response.ok) message = archiveFailureMessage(response.status);
-  else {
-   const ack = await response.json();
-   if (ack.id === entry.id && Number.isSafeInteger(ack.revision) && ack.revision >= entry.revision)
-    savedRevision = entry.revision;
-  }
- } catch {
-  // The committed outbox remains authoritative on timeout, offline or aborted navigation.
- } finally { clearTimeout(timeout); }
- const status = await onlineTransaction([archiveRecordKey], true, (data, store) => {
-  const rows = data[archiveRecordKey] || {}, current = rows[entry.num];
-  if (!current || current.work || current.id !== entry.id) return null;
-  if (savedRevision) {
-   current.savedRevision = Math.max(current.savedRevision, savedRevision);
-   if (current.savedRevision >= current.revision) Object.assign(current, {error:null, attempts:0, due:0});
-  } else if (current.revision === entry.revision && current.savedRevision < entry.revision) {
-   current.attempts++;
-   const backoff = Math.min(300000, 1000 * 2 ** Math.min(current.attempts, 9));
-   current.due = Date.now() + backoff + Math.floor(Math.random()*500);
-   current.error = message || archiveFailureMessage(0);
-  }
-  store.put(rows, archiveRecordKey);
-  return archivePublicStatus(current);
- });
- archiveRemember(status);
- archiveNotifyOtherTabs(entry.num);
-}
 async function archiveDrain(force) {
+ if(!recordEditor())return;
  const entries = await onlineTransaction([archiveRecordKey], false, data => Object.values(data[archiveRecordKey] || {}));
  for (const entry of entries) archiveRemember(archivePublicStatus(entry));
  if (navigator.onLine === false) {
@@ -4337,10 +4199,10 @@ async function archiveDrain(force) {
   return;
  }
  for (const entry of entries) {
-  if (workCanSend(entry) && entry.savedRevision < entry.revision && (force || entry.due <= Date.now())) await archiveDeliver(entry);
+  if (entry.work?.serverArchive && !entry.work.blocked && entry.savedRevision < entry.revision && (force || entry.due <= Date.now())) await archiveDeliver(entry);
  }
  const due = await onlineTransaction([archiveRecordKey], false, data => {
-  const pending = Object.values(data[archiveRecordKey] || {}).filter(e => workCanSend(e) && e.savedRevision < e.revision);
+  const pending = Object.values(data[archiveRecordKey] || {}).filter(e => e.work?.serverArchive && !e.work.blocked && e.savedRevision < e.revision);
   return pending.reduce((next,e) => Math.min(next,e.due), Infinity);
  });
  if (Number.isFinite(due)) archiveSchedule(Math.max(0, due-Date.now()));
@@ -4375,24 +4237,31 @@ if (onlineMode()) {
  window.addEventListener('online', () => archiveFlush(true));
  window.addEventListener('pageshow', () => archiveSchedule(0));
  document.addEventListener('visibilitychange',()=>{
-  if(document.hidden&&db&&workOperator())flushDrafts().then(()=>archiveFlush(true)).catch(()=>{});
+  if(document.hidden&&db&&recordEditor())flushDrafts().then(()=>archiveFlush(true)).catch(()=>{});
  });
  document.addEventListener('visibilitychange', () => {if (!document.hidden) archiveSchedule(0)});
  archiveSchedule(0);
 }
 
-async function onlineApi(path, body) {
+async function onlineApi(path,body) {
+ const tracks=body!==undefined && archiveWritePaths.has(path);
+ if(tracks)archiveMutations++;
+ try{return await runOnlineApi(path,body)}
+ finally{if(tracks)archiveMutations--}
+}
+async function runOnlineApi(path, body) {
+ onlineCheck(staffNow(),'Для работы войдите в систему.',401);
  if (path==='/examples' && body===undefined) return onlineManifest();
  const submittedBy=onlineContext.profile;
  if(path==='/case'&&['take','check','reject'].includes(body?.op)&&navigator.onLine!==false){
   try{await catalogHeadState(true)}catch{/* An unreachable service retains the last cached edition for offline work. */}
  }
  const manifest=await onlineManifest();
- await onlineReady(manifest);
+ await Promise.all([onlineReady(manifest),intakeExampleMap()]);
  const writable=body!==undefined&&path!=='/profile', keys=['state'];
  const tracksCheck=writable && archiveWritePaths.has(path);
  if(tracksCheck)keys.push(archiveRecordKey);
- let changedArchiveNum;
+ let archiveChange;
  const kind=path==='/parcels'?'parcels':path==='/catalog'?'ksio':null;
  const sources={};
  if ((kind && writable)||['/reset-examples','/examples/catalogs'].includes(path))
@@ -4405,7 +4274,7 @@ async function onlineApi(path, body) {
  const response=await onlineTransaction(keys,writable,(values,store)=>{
   const s=values.state,actor=onlineActor(s);
   onlineCheck(s.schema===2 && s.sourceRevision===manifest.datasetRevision,'Изменилась редакция реестра. Обновите страницу.',409);
-  const canWrite=s.roles[actor]===OPERATOR||(s.roles[actor]===ADMIN&&staffHasAdmin()&&staffNow().name===actor);
+  const canWrite=staffNow()?.name===actor&&[OPERATOR,ADMIN].includes(staffNow().role);
   if (path==='/profile') {
    onlineCheck(body && s.staff.includes(body.name),'Сотрудник не найден.',404);
    onlineCheck(staffMayUseProfile(body.name),'Войдите под своей учётной записью для этого профиля.',403);
@@ -4446,7 +4315,7 @@ async function onlineApi(path, body) {
    case '/examples/repeat': {
     const source=manifest.cases.find(item=>item.exampleId===body.exampleId);
     onlineCheck(source,'Учебный пример не найден.',404);
-    let active=s.cases.find(c=>workCanSee(c) && c.exampleId===body.exampleId && !c.rejected && !c.end);
+    let active=s.cases.find(c=>c.exampleId===body.exampleId && !c.rejected && !c.end);
     if (!active) {
      active=onlineExampleCase(source,onlineNextNum(s),t,actor);
      s.cases.push(active);
@@ -4460,7 +4329,7 @@ async function onlineApi(path, body) {
   }
   if (tracksCheck) {
    const c=nextUid?s.cases.find(item=>item.uid===nextUid):s.cases.find(item=>item.num===body.num);
-   if (c) changedArchiveNum=workQueueCase(c,s.sourceRevision,values,store);
+   if (c) archiveChange=queueInspection(c,s.sourceRevision,values,store);
   }
   s.version++;
   store.put(s,'state');
@@ -4468,7 +4337,7 @@ async function onlineApi(path, body) {
   if (nextUid) return {state:onlineState(s,actor),uid:nextUid};
   return result??onlineState(s,actor);
  });
- if (changedArchiveNum) archiveQueueChanged(changedArchiveNum);
+ if(archiveChange){archiveRemember(archiveChange);archiveNotifyOtherTabs(archiveChange.num);archiveFlush()}
  if (path==='/profile') {
   onlineContext.profile=body.name;
   try {sessionStorage.setItem(onlineProfileKey(),body.name)} catch {}
@@ -4591,8 +4460,9 @@ async function archiveRead(path) {
   const timeout = setTimeout(() => controller.abort(), 15000);
   try {
     const response = await fetch(new URL(path, window.DGP_ARCHIVE_ORIGIN), {
-      credentials:'omit', cache:'no-store', signal:controller.signal
+      credentials:'omit', cache:'no-store', signal:controller.signal,headers:{Authorization:'Bearer '+(staffNow()?.token||'')}
     });
+    if (response.status === 401) throw Error('Для просмотра результатов войдите в систему.');
     if (response.status === 404) throw Error('Такой записи в общем архиве нет.');
     if (!response.ok) throw Error('Сервис архива временно недоступен (HTTP ' + response.status + ').');
     if (!(response.headers.get('Content-Type') || '').toLowerCase().includes('json')) {
@@ -4635,11 +4505,16 @@ function archiveDetail(record) {
   if (check.border) facts.push(['Положение относительно границ КСИО',check.border]);
   if (check.catalog) facts.push(['Справочники', check.catalog==='updated'?'Обновлённые справочники':check.catalog==='v8-original'?'Рабочая пара версии 8':'Снимок предыдущей проверки']);
   const evidence = check.evidence.length ? '<div class="scroller"><table class="v8-table"><thead><tr><th>Кадастровый номер</th><th>В кадастре</th><th>В КСИО</th></tr></thead><tbody>'+
-    check.evidence.map(v => '<tr><td>'+esc(v.cad || 'Номер не определён')+'</td><td>'+sharedMatch(v.parcel)+'</td><td>'+sharedMatch(v.ksio)+'</td></tr>').join('')+'</tbody></table></div>'
+    check.evidence.map(v => '<tr><td>'+esc(v.cad || 'Номер не определён')+'</td><td>'+sharedMatch(v.parcel)+'</td><td>'+sharedMatch(v.ksio)+(record.result?.cadChecks?.find(r=>r.cad===v.cad)?.act?' · '+esc(record.result.cadChecks.find(r=>r.cad===v.cad).act):'')+'</td></tr>').join('')+'</tbody></table></div>'
     : '<p>Сведения по кадастровым номерам пока отсутствуют.</p>';
   const source = onlineExamplesData?.cases?.find(c => c.exampleId===check.source);
+  const material={...record.result,exampleId:check.source};
+  const files=intakePackage(material)?'<h2>Материалы заявки</h2>'+intakeDownloadButton(material):'';
   return '<section class="surface panel"><div class="pagehead"><div><h1>'+esc(archiveTitle(check))+'</h1><p>Проверка '+esc(id.slice(0,8))+'</p></div><button class="btn" data-reload>Обновить</button></div>'+
-    '<div class="work-detail-actions" data-personal-tools></div>'+pairs(facts)+'<h2>Сверка участков</h2>'+evidence+
+    pairs(facts)+files+(record.result?'<h2>Данные проверки</h2>'+pairs([
+      ['Идентификатор заявки на mos.ru',record.result.serviceNumber],...['incoming','object','address','applicant','employee','rso','category','kind','basis','actions','act','sheets','border','result','note'].map(k=>[k,k==='employee'?staffCanonicalName(record.result[k]):record.result[k]]),
+      ['Автор документа',staffCanonicalName(record.result.docAuthor)]
+    ].filter(([,v])=>v!==undefined && v!=='')):'')+'<h2>Сверка участков</h2>'+evidence+
     (source?'<p><a href="#examples/case/'+encodeURIComponent(source.exampleId)+'">Открыть исходный кейс</a></p>':'')+'</section>';
 }
 function archiveSeeds(seed) {
@@ -4649,17 +4524,14 @@ function archiveSeeds(seed) {
 }
 function archiveStatusBox(state) {
   if (!state || !archiveIdPattern.test(state.id)) return '';
-  if(state.personal)return workSyncLine(state);
   const pending = state.revision > state.savedRevision;
-  const message = !pending ? 'Сохранено в общем архиве' : state.error
+  const message = !pending ? 'Сохранено на сервере' : state.error
     ? 'Ожидает синхронизации. '+state.error
     : navigator.onLine === false ? 'Нет сети. Изменения сохранены в браузере и будут отправлены при подключении.'
     : 'Сохраняем изменения в общем архиве…';
   const link = state.savedRevision > 0
     ? '<a href="'+archiveHref(state.id)+'">'+(pending?'Открыть сохранённую версию':'Открыть общую запись')+'</a>' : '';
-  const transferable=workOperator()&&current&&!current.end&&!current.rejected&&(!current.employee||current.employee===firstOperator||current.employee===workOperator().name);
-  const localTip=transferable?' '+workButton('attach',state.id,'Перенести в мои проверки'):!staffNow()&&current&&!current.end&&!current.rejected?' <span>Для работы с другого компьютера войдите как сотрудник.</span> '+workLoginLink():'';
-  return '<span>'+esc(message)+'</span> '+link+localTip;
+  return '<span>'+esc(message)+'</span> '+link;
 }
 let archiveViewUpdated = null;
 function archiveCurrentStatus() {
@@ -4823,7 +4695,6 @@ async function renderSharedResults() {
         if (!active()) return;
         area.innerHTML=archiveDetail(row);
         area.querySelector('[data-reload]').onclick=show;
-        void workDetailTools(area.querySelector('[data-personal-tools]'),id,!row.check.completedAt);
       } catch(err) { if(active()) archiveError(area,err.message,show); }
       finally { loading=false; }
     };
@@ -4832,7 +4703,6 @@ async function renderSharedResults() {
     return;
   }
   el.innerHTML='<div class="pagehead"><div><h1>Общий архив проверок</h1><p>Откройте проверку, чтобы посмотреть её этап, результат и сверку участков. Ссылку на карточку можно отправить коллегам.</p></div></div>'+
-    '<section class="surface panel" data-personal-archive></section>'+
     '<section class="surface panel"><div class="flex titleline"><h2>Новые проверки</h2><button class="btn" data-reload>Обновить</button></div>'+
     '<div data-queue aria-live="polite"></div><div data-check-list></div><p data-message role="status">Загрузка проверок…</p><button hidden class="btn" data-more>Показать ещё</button></section>'+
     '<section class="surface panel history-panel"><h2><a href="#shared/video">Проверки 18 декабря 2026</a></h2><p>Два завершённых дела, одно выпущенное заключение и действия сотрудников по записи предыдущей версии.</p><a class="btn" href="#shared/video">Посмотреть дела</a></section>'+
@@ -4840,8 +4710,6 @@ async function renderSharedResults() {
     '<section class="surface panel"><a href="#shared/legacy">Ранее опубликованные записи GitHub</a></section>';
   const list=el.querySelector('[data-check-list]'), msg=el.querySelector('[data-message]'), more=el.querySelector('[data-more]'),
     reload=el.querySelector('[data-reload]'), queue=el.querySelector('[data-queue]'), seeds=el.querySelector('[data-seeds]');
-  const mine=el.querySelector('[data-personal-archive]');
-  void workMine(mine);
   const drawQueue=()=>{queue.innerHTML=archiveQueueList()};
   drawQueue();
   const drawSeeds=async()=>{
@@ -4879,7 +4747,6 @@ async function renderSharedResults() {
     if (!active()) return;
     drawQueue();
     const state=detail?.num!=null?window.dgpArchiveSync?.peek(detail.num):null;
-    if(state?.personal && state.savedRevision===state.revision)mine.refreshWorkList?.();
     if (paged) return;
     if ((reason==='visibility'&&Date.now()-refreshedAt>10000) || (state&&state.savedRevision>0&&state.savedRevision===state.revision)) void load(false);
   };
@@ -5188,20 +5055,203 @@ function onlineFileList(files){
  }).join('')+'</ul>';
 }
 function onlineStartButton(id,c,label){
- if(!canEdit()||c?.employee&&c.employee!==db.employee&&!c.end&&!c.rejected)return c?`<a class="btn" href="${esc(caseLink(c))}">${icon('eye',17)}Открыть заявку</a>`:'';
+ if(!canEdit()||c?.employee&&!ownCase(c)&&!c.end&&!c.rejected)return c?`<a class="btn" href="${esc(caseLink(c))}">${icon('eye',17)}Открыть заявку</a>`:'';
  return `<button type="button" class="btn primary" data-online-start="${esc(id)}">${icon('right',17)}${esc(label)}</button>`;
 }
 function onlineCurrentCase(id){
  const related=db.cases.filter(c=>c.exampleId===id);
  return [...related].reverse().find(c=>!c.end&&!c.rejected)||related[related.length-1];
 }
+const intakeChunkSize=4*1024*1024, intakeLimit=24*intakeChunkSize;
+const intakeBranches={ТС:'Теплоснабжение',ВС:'Водоснабжение',ВО:'Водоотведение',ЭС:'Электроснабжение'};
+const intakeServiceCodes={'057002':'ТС','061201':'ВС','068601':'ВО','057101':'ЭС'};
+const intakeExamples={token:'',until:0,items:new Map(),loading:null};
+function intakeExample(c){return c?.exampleId && intakeExamples.items.get(c.exampleId)}
+function intakeServiceNumber(c){return c?.serviceNumber || intakeExample(c)?.serviceNumber || ''}
+function intakePackage(c){return c?.packageId || intakeExample(c)?.packageId || ''}
+async function intakeExampleMap(){
+ const token=staffNow()?.token;
+ if(!token)return;
+ if(intakeExamples.token!==token)Object.assign(intakeExamples,{token,items:new Map(),until:0,loading:null});
+ if(Date.now()<intakeExamples.until)return;
+ if(!intakeExamples.loading)intakeExamples.loading=staffFetch('/api/application-packages/examples','GET',undefined,token)
+  .then(({items})=>{if(intakeExamples.token===token){intakeExamples.items=new Map(items.map(item=>[item.exampleId,item]));intakeExamples.until=Date.now()+60000;}})
+  .catch(()=>{if(intakeExamples.token===token)intakeExamples.until=Date.now()+5000;})
+  .finally(()=>{if(intakeExamples.token===token)intakeExamples.loading=null;});
+ await intakeExamples.loading;
+}
+async function intakeRequest(path,method='GET',body){
+ const token=staffNow()?.token;if(!token)throw Error('Для работы с файлами войдите в систему.');
+ const headers={Authorization:'Bearer '+token};
+ if(body)headers['Content-Type']=typeof body==='string'?'application/json':'application/octet-stream';
+ const result=await fetch(new URL('/api/application-packages/'+path,window.DGP_ARCHIVE_ORIGIN),{method,body,headers,cache:'no-store',credentials:'omit'});
+ if(!result.ok){let msg;try{msg=(await result.json()).error}catch{}throw Error(msg||'Не удалось получить подтверждение от хранилища файлов.');}
+ return result;
+}
+async function intakeHash(bytes){
+ const hash=await crypto.subtle.digest('SHA-256',bytes);
+ return Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
+}
+async function intakeParts(blob){
+ onlineCheck(blob.size>0&&blob.size<=intakeLimit,'Размер ZIP одной заявки должен быть не более 96 МБ.');
+ const parts=[];
+ for(let at=0;at<blob.size;at+=intakeChunkSize){
+  const chunk=blob.slice(at,at+intakeChunkSize);
+  parts.push({size:chunk.size,hash:await intakeHash(await chunk.arrayBuffer())});
+ }
+ const id=await intakeHash(new TextEncoder().encode(parts.map(p=>p.size+':'+p.hash).join('\n')));
+ return {parts,id};
+}
+async function intakeUpload(bundle){
+ let at=0;
+ for(const p of bundle.parts){await intakeRequest('chunks/'+p.hash,'PUT',bundle.zip.slice(at,at+p.size));at+=p.size;}
+ await intakeRequest('manifests/'+bundle.id,'PUT',JSON.stringify({parts:bundle.parts}));
+}
+function intakePath(raw){
+ const path=String(raw).replaceAll('\\','/');
+ onlineCheck(path&&path.length<=1100&&!/[\x00-\x1f]/.test(path)&&!path.startsWith('/')&&
+  !/^[a-z]:/i.test(path)&&path.split('/').every(k=>!['..','__proto__','constructor','prototype'].includes(k)),'В архиве указан неподдерживаемый путь.');
+ return path;
+}
+function intakeFileSet(entries){
+ onlineCheck(entries.length>0&&entries.length<=4000,'Выберите от 1 до 4000 файлов.');
+ const unique=new Set();let size=0;
+ for(const e of entries){
+  intakePath(e.path);onlineCheck(!unique.has(e.path),'В пакете несколько файлов с одним путём: '+e.path);
+  unique.add(e.path);size+=e.size;
+  onlineCheck(Number.isSafeInteger(e.size)&&e.size>=0&&size<=384*1024*1024,'Распакованный комплект превышает 384 МБ. Разделите его по заявкам.');
+ }
+}
+async function intakeXml(blob){
+ const bytes=new Uint8Array(await blob.arrayBuffer());
+ const declaration=new TextDecoder('ascii').decode(bytes.slice(0,200));
+ const enc=bytes[0]===255&&bytes[1]===254||bytes[1]===0?'utf-16le':bytes[0]===254&&bytes[1]===255||bytes[0]===0?'utf-16be':(declaration.match(/encoding\s*=\s*["']([^"']+)/i)?.[1]||'utf-8');
+ const xml=new TextDecoder(enc).decode(bytes);
+ if(/<!DOCTYPE\s/i.test(xml))throw Error('XML с внешним описанием документа не поддерживается.');
+ const doc=new DOMParser().parseFromString(xml,'application/xml'),root=doc.documentElement;
+ if(!root||root.localName!=='ServiceApplication')return null;
+ const value=key=>([...root.children].find(n=>n.localName===key)||root.getElementsByTagNameNS('*',key)[0])?.textContent?.trim()||'';
+ const serviceNumber=value('ServiceNumber');
+ onlineCheck(serviceNumber.length<=320,'Слишком длинное значение ServiceNumber.');
+ return {serviceNumber,branch:intakeServiceCodes[value('ServiceCode')]||'',applicationDate:value('RegDate').slice(0,10)};
+}
+async function intakeOpenZip(blob){
+ const Zip=await schemeZipLibrary();
+ const zip=await Zip.loadAsync(await blob.arrayBuffer(),{decodeFileName:bytes=>new TextDecoder('ibm866').decode(bytes)});
+ const entries=Object.values(zip.files).filter(f=>!f.dir).map(f=>({
+  path:intakePath(f.unsafeOriginalName||f.name),size:f._data.uncompressedSize,read:()=>f.async('blob')
+ }));
+ intakeFileSet(entries);return entries;
+}
+async function intakePack(entries){
+ const Zip=await schemeZipLibrary(),zip=new Zip();
+ for(const entry of entries)zip.file(entry.path,await (await entry.read()).arrayBuffer(),{date:new Date(2000,0,1),createFolders:false});
+ return zip.generateAsync({type:'blob',compression:'STORE'});
+}
+async function intakeReadEntries(entries,outerName,zipBlob,depth,onBundle){
+ intakeFileSet(entries);
+ const apps=[];
+ for(const e of entries.filter(e=>/\.xml$/i.test(e.path))){
+  onlineCheck(e.size<=40*1024*1024,'XML превышает 40 МБ.');
+  const attrs=await intakeXml(await e.read());if(attrs)apps.push({entry:e,attrs});
+ }
+ if(apps.length){
+  const groups=new Map();
+  for(const a of apps){
+   const dir=a.entry.path.slice(0,a.entry.path.lastIndexOf('/')+1),prev=groups.get(dir);
+   onlineCheck(!prev||prev.attrs.serviceNumber===a.attrs.serviceNumber,'В одной папке несколько разных заявок. Разделите их по папкам.');
+   groups.set(dir,a);
+  }
+  if(groups.size>1)for(const e of entries)onlineCheck([...groups.keys()].some(d=>e.path.startsWith(d)),'В общей папке есть файлы, для которых нельзя определить заявку. Разложите их по пакетам.');
+  const dirs=[...groups.keys()].sort((a,b)=>b.length-a.length);
+  for(const [dir,a] of groups){
+   const selected=groups.size===1?entries:entries.filter(e=>dirs.find(d=>e.path.startsWith(d))===dir);
+   const archive=groups.size===1&&zipBlob?zipBlob:await intakePack(selected);
+   const path=(outerName+'/'+a.entry.path).replaceAll('\\','/');
+   const branch=path.match(/(?:^|\/)(ТС|ВС|ВО|ЭС)(?=\/|_)/i)?.[1]?.toUpperCase()||a.attrs.branch;
+   await onBundle({...a.attrs,resource:intakeBranches[branch]||'',zip:archive,files:selected.length});
+  }
+  return;
+ }
+ const inner=entries.filter(e=>/\.(?:zip|7z)$/i.test(e.path));
+ onlineCheck(inner.length&&depth<3,'Не найден XML заявки с корневым элементом ServiceApplication. '+outerName);
+ for(const item of inner)await intakeReadContainer(await item.read(),outerName+'/'+item.path,depth+1,onBundle);
+}
+async function intakeReadContainer(blob,name,depth,onBundle){
+ onlineCheck(blob.size>0&&blob.size<=384*1024*1024,'Размер выбранного архива превышает 384 МБ.');
+ if(!/\.7z$/i.test(name))return intakeReadEntries(await intakeOpenZip(blob),name,blob,depth,onBundle);
+ const {Archive}=await import(new URL('assets/vendor/libarchive/libarchive.js',onlineRoot()).href);
+ const archive=await Archive.open(new File([blob],'applications.7z'));
+ try{
+  const list=(await archive.client.listFiles()).filter(f=>f.type==='FILE');
+  const entries=list.map(f=>({path:intakePath(f.path),size:Number(f.size),read:()=>archive.extractSingleFile(f.path)}));
+  await intakeReadEntries(entries,name,null,depth,onBundle);
+ }finally{await archive.close();}
+}
+function intakeOpenForm(){
+ if(!canEdit())return;
+ modal('Загрузить заявки',`<form id="intakeForm" class="stack"><p>Выберите ZIP или 7z с заявками. Можно также выбрать XML заявки вместе с файлами или папку с материалами. Каждый комплект будет сохранён целиком.</p>
+ <label class="field">Файлы<input type="file" id="intakeInput" multiple></label>
+ <label class="field">Папка с заявками<input type="file" id="intakeFolder" webkitdirectory multiple></label>
+ <label class="field">Ресурс<select name="resource">${opt(db.resources,'','Определить по папке или XML')}</select></label>
+ <p role="status" id="intakeProgress" aria-live="polite"></p><button class="btn primary" type="submit">Загрузить в реестр</button></form>`);
+ const form=$('#intakeForm'),info=$('#intakeProgress');
+ form.onsubmit=async ev=>{
+  ev.preventDefault();if(operation)return;
+  const files=[...$('#intakeInput').files,...$('#intakeFolder').files],override=form.elements.resource.value;
+  if(!files.length){info.textContent='Выберите файлы или папку.';return;}
+  const added=new Set(),duplicates=new Set();
+  operation=true;archiveMutations++;const submit=form.querySelector('button[type="submit"]');submit.disabled=true;
+  const prevent=e=>e.preventDefault();dlg.addEventListener('cancel',prevent);const close=dlg.querySelector('header button');if(close)close.disabled=true;
+  try{
+   info.textContent='Читаем файлы заявок…';
+   const accept=async bundle=>{
+    const resource=override||bundle.resource;onlineCheck(resource,'Ресурс не определён по папке или XML. Выберите его в списке.');
+    Object.assign(bundle,await intakeParts(bundle.zip));
+    if(added.has(bundle.id)||duplicates.has(bundle.id)){duplicates.add(bundle.id);return;}
+    info.textContent='Сохраняем файлы заявки '+(bundle.serviceNumber||'без номера')+'…';
+    await intakeUpload(bundle);
+    const response=await api('/cases/new',{requestId:'upload-'+bundle.id,object:'',resource,
+     intake:{packageId:bundle.id,serviceNumber:bundle.serviceNumber,applicationDate:bundle.applicationDate}});
+    useState(response.state);added.add(bundle.id);
+   };
+   const entries=files.map(f=>({path:intakePath(f.webkitRelativePath||f.name),size:f.size,read:async()=>f}));
+   await intakeReadEntries(entries,'Выбранные файлы',null,0,accept);
+   await archiveFlush(true);
+   dlg.close();go('registry');draw();toast('Обработано заявок: '+added.size+(duplicates.size?' · повторные пакеты пропущены':''));
+  }catch(err){info.textContent=(added.size?'Уже обработано: '+added.size+'. ':'')+(err.message||'Ошибка загрузки. Повторите операцию.');}
+  finally{operation=false;archiveMutations--;submit.disabled=false;if(close)close.disabled=false;dlg.removeEventListener('cancel',prevent);}
+ };
+}
+async function intakeDownload(button){
+ const c=db?.cases?.find(row=>row.num===Number(button.dataset.intakeDownload));
+ const id=button.dataset.packageId || intakePackage(c);
+ const label=(c&&intakeServiceNumber(c)||button.dataset.fileLabel||c?.number||'заявка').replace(/[^\p{L}\p{N}_.-]+/gu,'_');
+ if(id){const result=await intakeRequest('files/'+id);schemeSaveBlob(await result.blob(),'Заявка_'+label+'.zip');return;}
+ const a=onlineExamplesData?.applications.find(item=>item.exampleId===c?.exampleId);
+ onlineCheck(a,'К этой заявке не прикреплены файлы.');
+ const archive=a.archives?.[0];
+ if(archive){const response=await onlineSource(archive.url);schemeSaveBlob(await response.blob(),'Заявка_'+label+'.zip');return;}
+ onlineCheck(!a.exampleId.startsWith('archive-'),'Сервер пока не предоставил исходный комплект. Обновите карточку.');
+ const entries=await Promise.all((a.files||[]).map(async f=>{const blob=await(await onlineSource(f.url)).blob();return {path:intakePath(f.name||f.url.split('/').pop()),size:blob.size,read:async()=>blob};}));
+ onlineCheck(entries.length,'К этой заявке не прикреплены файлы.');schemeSaveBlob(await intakePack(entries),'Заявка_'+label+'.zip');
+}
+function intakeDownloadButton(c){
+ const id=intakePackage(c);
+ return '<button type="button" class="btn" data-intake-download="'+esc(c.num||'')+'" data-package-id="'+esc(id)+'" data-file-label="'+esc(intakeServiceNumber(c)||c.number||'')+'">'+icon('export',17)+'Скачать все файлы заявки</button>';
+}
+document.addEventListener('click',async e=>{
+ const btn=e.target.closest('[data-intake-open],[data-intake-download]');if(!btn||btn.disabled)return;
+ if(btn.hasAttribute('data-intake-open')){intakeOpenForm();return;}
+ btn.disabled=true;try{await intakeDownload(btn)}catch(err){toast(err.message)}finally{btn.disabled=false}
+});
 function onlineCaseFiles(c){
  const a=onlineExamplesData?.applications.find(item=>item.exampleId===c.exampleId);
- if(!a)return '';
- return `<section class="surface online-case-files"><div><h2>Материалы заявки</h2><p>${esc(a.title)}</p></div><div class="actpair"><button type="button" class="btn" data-online-group="${esc(a.exampleId)}">${icon('folder',18)}Открыть файлы</button>${isWaiting(c)&&canEdit()&&!c.employee?onlineStartButton(a.exampleId,c,'Взять в работу'):''}</div></section>`+onlineRecordedWalkthrough(c.exampleId);
+ const available=!!(a || intakePackage(c));
+ return `<section class="surface online-case-files"><div><h2>Материалы заявки</h2>${serviceNumberRow(c)}<p>${esc(a?.title || (available?'Комплект загружен в реестр':'Файлы не прикреплены'))}</p></div><div class="actpair">${available?intakeDownloadButton(c):''}${a?`<button type="button" class="btn" data-online-group="${esc(a.exampleId)}">${icon('folder',18)}Открыть файлы</button>`:''}${a&&isWaiting(c)&&canEdit()&&!c.employee?onlineStartButton(a.exampleId,c,'Взять в работу'):''}</div></section>`+onlineRecordedWalkthrough(c.exampleId);
 }
 function onlineRegistryNote(){
- return '<div class="online-reg-note">'+icon('info',17)+'<span>Для сверки подключены обе исходные базы версии 8. Этапы новых проверок и их результаты сохраняются автоматически. <a href="#shared">Мои незавершённые проверки в общем архиве</a>.</span>'+(!staffNow()?'<button type="button" class="btn" data-staff-login data-work-return="#shared">Войти как сотрудник</button>':'')+'</div>';
+ return '<div class="online-reg-note">'+icon('info',17)+'<span>Данные проверок сохраняются на сервере. Итоги доступны в общем архиве после входа.</span></div>';
 }
 function onlineCatalogLink(){
  return '<p class="online-reg-note">'+icon('folder',18)+'<span>Для проверки используется исходная пара баз из архива версии 8.</span></p>';
@@ -5220,7 +5270,7 @@ function schemeZipLibrary(){
  return schemeZipLoader;
 }
 async function schemeRequest(path,options){
- const response=await fetch(new URL('/api/materials/'+path,window.DGP_ARCHIVE_ORIGIN),{credentials:'omit',cache:'no-store',...options});
+ const response=await fetch(new URL('/api/materials/'+path,window.DGP_ARCHIVE_ORIGIN),{credentials:'omit',cache:'no-store',...options,headers:roleHeaders(options?.headers)});
  if(!response.ok){
   const msg=await response.json().catch(()=>({}));
   throw Error(msg.error||'Не удалось получить материалы КСИО (HTTP '+response.status+').');
@@ -5280,8 +5330,8 @@ function schemeSaveBlob(blob,name){
  link.href=url;link.download=name;document.body.append(link);link.click();link.remove();
  setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
-async function schemeDownloadDocs(name,report){
- const Zip=await schemeZipLibrary(),zip=new Zip(),set=await schemeFiles(name),folder=schemeFolder(name);
+async function schemeDownloadDocs(name,report,knownSet){
+ const Zip=await schemeZipLibrary(),zip=new Zip(),set=knownSet||await schemeFiles(name),folder=schemeFolder(name);
  let files;
  if(set.files.length){
   files=set.files.map((f,i)=>({path:f.path,load:()=>schemeRequest('files/'+i+'?scheme='+encodeURIComponent(name)+'&revision='+set.revision)}));
@@ -5369,15 +5419,15 @@ async function schemeManager(name){
  const files=set.files.length?set.files:local?.files?.map(f=>({path:f.title}))||[];
  modal('Папка материалов КСИО','<div class="stack"><h3>'+esc(name)+'</h3>'+
   (files.length?'<p>'+(!set.files.length?'Учебный комплект. ':'')+'Состав папки</p><ul>'+files.map(f=>'<li>'+esc(f.path)+'</li>').join('')+'</ul><button class="btn" id="schemeManagerDownload">Скачать архив материалов КСИО</button>':'<p>Папка документов пока пуста.</p>')+
-  '<p id="schemeManagerStatus" role="status"></p><button class="btn" id="schemeManageFiles">Загрузить комплект документов</button></div>',button('Закрыть','dismiss'),true);
+  '<p id="schemeManagerStatus" role="status"></p>'+(staffHasAdmin()?'<button class="btn" id="schemeManageFiles">Загрузить комплект документов</button>':'')+'</div>',button('Закрыть','dismiss'),true);
  const download=$('#schemeManagerDownload');
  if(download)download.onclick=async()=>{download.disabled=true;const label=$('#schemeManagerStatus');try{const f=await schemeDownloadDocs(name,t=>label.textContent=t);schemeSaveBlob(f.blob,f.name);label.textContent='Архив готов.';}catch(err){label.textContent=err.message;}finally{download.disabled=false;}};
- $('#schemeManageFiles').onclick=async()=>{try{if(await window.DGP_ADMIN_AUTH.ensure())schemeUpload(name,set.revision);}catch(err){toast(err.message||'Требуется роль администратора.');}};
+ const upload=$('#schemeManageFiles');if(upload)upload.onclick=async()=>{try{if(await window.DGP_ADMIN_AUTH.ensure())schemeUpload(name,set.revision);}catch(err){toast(err.message||'Требуется роль администратора.');}};
 }
 function schemeUpload(name,baseRevision){
- modal('Загрузить комплект документов','<form id="schemeUploadForm" class="stack"><h3>'+esc(name)+'</h3><p>Выберите технические PDF/TXT или ZIP с этими файлами. Выбранные документы заменят общий комплект по этому идентификатору и будут доступны всем посетителям. До 32 МБ на файл, до 128 МБ на комплект.</p>'+
+ modal('Загрузить комплект документов','<form id="schemeUploadForm" class="stack"><h3>'+esc(name)+'</h3><p>Выберите технические PDF/TXT или ZIP с этими файлами. Выбранные документы заменят общий комплект по этому идентификатору и будут доступны после входа в систему. До 32 МБ на файл, до 128 МБ на комплект.</p>'+
  '<label class="field">Документы КСИО<input type="file" name="files" required multiple accept=".zip,.txt,.pdf"></label><div id="schemeReview"></div>'+
- '<label><input type="checkbox" name="approved" required> Я проверил(а) каждый документ и разрешаю открытый доступ. Комплект не содержит заявок, персональных данных, переписки или исходных Excel.</label>'+
+ '<label><input type="checkbox" name="approved" required> Я проверил(а) каждый документ и разрешаю доступ пользователям системы. Комплект не содержит заявок, персональных данных, переписки или исходных Excel.</label>'+
  '<p role="status" id="schemeUploadStatus"></p><button type="submit" class="btn primary" disabled>Сохранить общий комплект</button></form>',button('Закрыть','dismiss'),true);
  const form=$('#schemeUploadForm'),panel=$('#schemeReview'),status=$('#schemeUploadStatus'),save=form.querySelector('button[type=submit]');
  let list=[],reviewed=new Set(),selection=0;
@@ -5660,6 +5710,7 @@ function catalogCleanFeature(feature,kind,seen){
 }
 
 function catalogUploadButton(kind){
+ if(!staffHasAdmin())return '';
  const label=kind==='ksio'?'Загрузить КСИО из geojson':'Загрузить кадастровые номера';
  return '<button class="btn" type="button" data-catalog-upload="'+kind+'">'+icon('files',17)+esc(label)+'</button>';
 }
@@ -5844,7 +5895,13 @@ document.addEventListener('click',event=>{
 
 function onlineExamplesPage(){return v8CasesPage()}
 function onlineHelp(){
- if(isOnlineWorkspace()){modal('Как провести проверку',`<div class="guide"><h3>Продолжить на другом компьютере</h3><p>Войдите под своей учётной записью и откройте «Общий архив → Мои незавершённые проверки». Нажмите «Продолжить проверку». Для переноса прежнего дела сначала откройте архив в исходном браузере.</p><h3>Открыть кейс</h3><p>В разделе «Кейсы версии 8» выберите исходную заявку и нажмите «Начать проверку». Для собственной заявки нажмите «Новая проверка» в реестре.</p><h3>Сверить участки</h3><p>Проверьте реквизиты объекта и кадастровые номера. На этапе идентификации программа сопоставит их с двумя исходными справочниками. По каждой базе доступны поиск и просмотр исходной геометрии.</p><h3>Зафиксировать результат</h3><p>Выберите вывод и маршрут. В «Общем архиве» автоматически обновляются этап, сверка кадастровых номеров, реквизиты документа и итог проверки. Откройте сохранённую запись и скопируйте адрес страницы, чтобы поделиться с коллегами. Для вошедшего сотрудника поля заявки и примечания сохраняются в его закрытой рабочей копии. В общей карточке видны только сведения о ходе и результате проверки.</p></div>`,button('Закрыть','dismiss','','primary'));return}
+ if(isOnlineWorkspace()){
+  const guide=`<div class="guide"><h3>Принять заявку</h3><p>В «Реестре заявок» нажмите «Загрузить заявки» и выберите пакет. Откройте карточку, заполните входящий идентификатор, объект и заявителя. Номер с mos.ru указан в материалах заявки.</p>
+  <h3>Проверить участки</h3><p>Сохраните реквизиты и кадастровые номера. На этапе «Идентификация» откройте результаты сравнения по каждому участку. Если схема найдена, её можно скачать кнопкой «Выгрузить КСИО».</p>
+  <h3>Зафиксировать результат</h3><p>Укажите вывод по границам и соответствию КСИО, сформируйте заключение и выберите маршрут. Сохранённый результат доступен после входа по ссылке «Общий архив» внизу страницы.</p>
+  <p class="guideDownload"><a href="docs/is-icm-online-guide.pdf" download>Скачать подробную инструкцию по работе с системой (PDF)</a></p></div>`;
+  modal('Как провести проверку',guide,button('Закрыть','dismiss','','primary'));return;
+ }
  modal('Как провести проверку онлайн',`<div class="guide"><h3>1. Выберите заявку</h3><p>Откройте раздел «Примеры» и нажмите «Начать проверку». Исходные GeoJSON уже подключены. В карточке доступны материалы учебной заявки.</p><h3>2. Сверьте участки</h3><p>Проверьте реквизиты и кадастровые номера, сохраните заявку и изучите совпадения по общей базе и по КСИО. Откройте материалы для подходящего идентификатора.</p><h3>3. Зафиксируйте решение</h3><p>На этапе сверки укажите основание и оба результата проверки. Сформируйте заключение, выберите получателя и подтвердите решение. Готовый документ можно прочитать в карточке дела.</p><h3>Повторная проверка</h3><p>После окончания откройте «Примеры» и нажмите «Пройти ещё раз». Предыдущее дело сохранится. Учебный реестр и изменения доступны в этом браузере.</p></div>`,button('Закрыть','dismiss','','primary'));
 }
 function onlineOpenApplication(id,edition){
@@ -5862,7 +5919,7 @@ async function startOnlineExample(id){
   try{const response=await api('/examples/repeat',{exampleId:id});useState(response.state);c=getCase(response.uid)}finally{operation=false}
  }
  if(!c)throw Error('Заявка отсутствует в учебном реестре.');
- if(!isWaiting(c)||c.employee&&c.employee!==db.employee){go('case/'+c.uid);return}
+ if(!isWaiting(c)||c.employee&&!ownCase(c)){go('case/'+c.uid);return}
  if(!catalogsLoaded())throw Error('Рабочие справочники ещё не загружены. Обновите страницу для повторной загрузки.');
  if(!c.employee)await updateCase(c,'assign',{employee:db.employee});
  await updateCase(c,'take');go('case/'+c.uid);
@@ -5962,6 +6019,7 @@ const blankFilters=()=>({q:'',status:'',res:'',employee:'',by:'',dir:1,scope:''}
 let filters=blankFilters();
 function go(hash){if(location.hash==='#'+hash)draw();else location.hash=hash}
 function draw(){
+ if(isOnlineWorkspace()&&!staffNow()){staffBeginLogin();return}
  if(!db)return;
  if(dlg.open)dlg.close();
  const route=location.hash.slice(1), old=page;
@@ -5999,7 +6057,7 @@ function tick(){
  const t=now();
   if(page==='analytics'&&board.tab==='team')$$('[data-ongoing]').forEach(el=>{const p=board.people[+el.dataset.ongoing];if(p)el.textContent=fmt(activeTotal(p,t))});
  $$('[data-elapsed]').forEach(el=>{const c=getCase(el.dataset.elapsed);if(c)el.textContent=fmt(elapsedSecs(c,el.dataset.kind,t))});
- $$('[data-t]').forEach(el=>{const c=getCase(el.dataset.t);if(!c||!openCase(c))return;const m=times(c,t),n=+el.dataset.index;el.textContent=fmt(n<0?m.total:m.parts[n]);if(n<0&&el.nextElementSibling?.classList.contains('meter'))el.nextElementSibling.outerHTML=meter(c)})
+ $$('[data-t]').forEach(el=>{const c=getCase(el.dataset.t);if(!c||!openCase(c)||workStoppedAt(c)!=null)return;const m=times(c,t),n=+el.dataset.index;el.textContent=fmt(n<0?m.total:m.parts[n]);if(n<0&&el.nextElementSibling?.classList.contains('meter'))el.nextElementSibling.outerHTML=meter(c)})
 }
 setInterval(tick,1000);
 function stat(title,value,ic,col,act=''){
@@ -6043,14 +6101,14 @@ function field(c,k,req=false,list=null,ph='',full=false){
 }
 const back=(where='registry',title='Реестр заявок')=>where==='registry'&&page==='case'&&fromAnalytics?'<a class="back" href="#analytics">'+icon('back',17)+'К аналитике</a>':'<a class="back" href="#'+where+'">'+icon('back',17)+title+'</a>';
 const callout=(msg,cls='',ic='info')=>'<div class="notice '+cls+'">'+icon(ic,19)+'<div>'+msg+'</div></div>';
-const dataPanel=c=>'<details class="surface details"><summary>Данные заявки'+icon('down')+'</summary>'+pairs([['Номер дела',c.id],['Дата присвоения номера',day(c.idAt??c.saved)],['Регистрация заявки',stamp(c.received)]])+values(c,['incoming','object','address','applicant','resource','rso','category','cad','employee'])+'</details>';
+const dataPanel=c=>'<details class="surface details"><summary>Данные заявки'+icon('down')+'</summary>'+serviceNumberRow(c)+pairs([['Номер дела',c.id],['Дата присвоения номера',day(c.idAt??c.saved)],['Регистрация заявки',stamp(c.received)]])+values(c,['incoming','object','address','applicant','resource','rso','category','cad','employee'])+'</details>';
 function stepper(c){
  const p=phase(c);
  return '<div class="steps surface">'+['Приём заявки',...stages].map((s,i)=>`<div class="step ${p>i?'past':p===i?'present':''}"><span>${p>i?icon('check',18):i}</span><div>${s}<small>${p>i?'Завершено':p===i?'Текущий этап':visits(c).some(v=>v.stage===i)?'Пройти повторно':'Впереди'}</small></div></div>`).join('')+'</div>'
 }
 function regForm(c){
  return `<form id="form" class="surface panel" autocomplete="off"><h2>${c.id?"Исправление данных заявки":"Данные заявки"}</h2><p class="intro">${c.id?'Скорректируйте данные и снова перейдите к идентификации. Номер дела сохранится.':'Заполните поля со звёздочкой. Номер дела будет присвоен при сохранении.'}</p>
- <div class="facts"><div><small>Регистрация заявки</small><b>${stamp(c.received)}</b></div><div><small>Начало ввода данных</small><b>${stamp(c.start)}</b></div><div><small>Сотрудник МСР</small><b>${esc(c.employee)}</b></div></div>
+ ${serviceNumberRow(c)}<div class="facts"><div><small>Регистрация заявки</small><b>${stamp(c.received)}</b></div><div><small>Начало ввода данных</small><b>${stamp(c.start)}</b></div><div><small>Сотрудник МСР</small><b>${esc(c.employee)}</b></div></div>
  <div class="grid">
  ${isOnlineWorkspace()?onlineResourceField(c):field(c,'resource',true,db.resources)}${field(c,'rso',false,null,'Например, МОЭК')}
  ${field(c,'incoming',true,null,'Например, 0003-9000120-057002-00000687/26',true)}
@@ -6198,10 +6256,11 @@ if(onlineMode()){
   if(!db||operation||draft||writing||dlg.open)return;
   const before=JSON.stringify([staffAccount.rows,staffNow()?.name,staffNow()?.role,staffAccount.issue]);
   await staffRefresh();
+  if(!staffNow()){staffBeginLogin(staffAccount.issue||'Войдите повторно.');return}
   const after=JSON.stringify([staffAccount.rows,staffNow()?.name,staffNow()?.role,staffAccount.issue]);
   if(before!==after&&!operation&&!draft&&!writing&&!dlg.open) await staffRepaint();
  }
- if(!staffCallback) staffRefresh().then(()=>{if(db && !operation && !draft && !writing && !dlg.open)staffRepaint().catch(()=>{})});
+
  window.addEventListener('focus',()=>updateOnlineStaff().catch(()=>{}));
  setInterval(()=>{if(!document.hidden&&(location.hash.startsWith('#refs')||staffNow()))updateOnlineStaff().catch(()=>{})},60000);
 }
