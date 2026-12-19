@@ -1064,6 +1064,7 @@ dialog.exampleReaderDialog{width:min(980px,96vw)}
 @media (max-width:650px){.v8-tabs{flex-wrap:nowrap;overflow-x:auto;margin-inline:-4px}.v8-tabs a{white-space:nowrap}.v8-filters .btn{font-size:.84rem}.v8-table th,.v8-table td{padding:8px}.v8-geonav .btn{padding-inline:7px}.v8-keyline{font-size:.8rem}}
 
 </style>
+<style>#shared-view button[hidden]{display:none!important}</style>
 </head>
 <body>
 <header id="top"></header>
@@ -1500,7 +1501,7 @@ function askFinish(c,route){
  if(route===routes[1]&&!c.docNo)throw Error('Для проектного офиса требуется заключение.');
  pending=route;
  const target=db.destinations?.[route];
- const action=isOnlineWorkspace()?(c.docNo?'Заключение будет доступно для просмотра в этом браузере.':'В браузере сохранится уведомление о возврате.'):(c.docNo?'Система сохранит заключение в формате HTML.':'Система сохранит уведомление о возврате. Заключение не формируется.');
+ const action=isOnlineWorkspace()?'Результат и реквизиты документа автоматически сохранятся в общем архиве. Полный текст документа останется в этом браузере.':(c.docNo?'Система сохранит заключение в формате HTML.':'Система сохранит уведомление о возврате. Заключение не формируется.');
  modal('Завершить проверку?',pairs([['Дело',c.id],['object',c.object],['border',c.border],['result',c.result],['Заключение',c.docNo||'Не формируется'],['route',route]])+callout(action+' После сохранения дело будет доступно только для чтения.')+(isOnlineWorkspace()?'':pathBox('Папка получателя',target)),button('Назад','dismiss')+button('Подтвердить','yesFinish','check','primary'));
 }
 
@@ -3954,7 +3955,7 @@ function archiveTable(records) {
 function archiveDetail(record) {
   const {check, id, updatedAt} = record;
   const facts = [['Номер проверки в браузере',String(check.localNumber)],['Ресурс',check.resource],
-    ['Этап',archivePhases[check.phase]],['Зарегистрирована',archiveDate(check.registeredAt)],['Обновлена в архиве',archiveDate(updatedAt)]];
+    ['Этап',archivePhases[check.phase]],['Регистрация заявки',archiveDate(check.registeredAt)],['Создана в архиве',archiveDate(record.createdAt)],['Обновлена в архиве',archiveDate(updatedAt)]];
   if (check.caseNumber) facts.push(['Номер дела',check.caseNumber]);
   if (check.completedAt) facts.push(['Завершена',archiveDate(check.completedAt)]);
   if (check.workflow) facts.push(['Маршрут',check.workflow]);
