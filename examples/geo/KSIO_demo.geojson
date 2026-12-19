@@ -1,0 +1,21 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "cadnumber": "77:01:0001001:102",
+        "shortNameKsio": "11/ВПР/0020-пер-2019"
+      },
+      "geometry": null
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "cadnumber": "77:01:0001001:103",
+        "shortNameKsio": "58/ВПж/0078-фвр-2023"
+      },
+      "geometry": null
+    }
+  ]
+}

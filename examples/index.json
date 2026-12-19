@@ -1,0 +1,414 @@
+{
+  "version": 1,
+  "catalogs": {
+    "ksio": [
+      {
+        "title": "KSIO_81.geojson",
+        "url": "examples/geo/KSIO_81.geojson",
+        "type": "application/geo+json",
+        "edition": "8.1",
+        "features": 3
+      },
+      {
+        "title": "KSIO_demo.geojson",
+        "url": "examples/geo/KSIO_demo.geojson",
+        "type": "application/geo+json",
+        "edition": "8",
+        "features": 2
+      }
+    ],
+    "parcels": [
+      {
+        "title": "Parcels_81.geojson",
+        "url": "examples/geo/Parcels_81.geojson",
+        "type": "application/geo+json",
+        "edition": "8.1",
+        "features": 5
+      },
+      {
+        "title": "Parcels_demo.geojson",
+        "url": "examples/geo/Parcels_demo.geojson",
+        "type": "application/geo+json",
+        "edition": "8",
+        "features": 4
+      }
+    ]
+  },
+  "cases": [
+    {
+      "incoming": "ТС-18/26",
+      "object": "Школа (учебный пример)",
+      "address": "ул. Учебная, уч. 1",
+      "applicant": "Учебный центр",
+      "rso": "Учебная теплоснабжающая организация",
+      "category": "",
+      "cad": "77:01:0001001:101",
+      "resource": "Теплоснабжение",
+      "kind": "Ручной",
+      "basis": "",
+      "actions": "",
+      "act": "",
+      "sheets": "",
+      "border": "",
+      "result": "",
+      "note": "",
+      "employee": "",
+      "id": "",
+      "route": "",
+      "docNo": "",
+      "docDate": "",
+      "num": 1,
+      "uid": "in1",
+      "number": "00001",
+      "base": "ЭС_19.12.2026_10-00-00_00001",
+      "branch": "ЭС",
+      "archive": "01_Школа.zip",
+      "registered": "19.12.2026",
+      "received": 1797663600,
+      "start": null,
+      "saved": null,
+      "checked": null,
+      "match": null,
+      "end": null,
+      "rejected": null,
+      "docAt": null,
+      "stageLog": [],
+      "cads": [
+        "77:01:0001001:101",
+        "77:01:0001001:102",
+        "77:01:0001001:103"
+      ],
+      "idAt": null,
+      "issuedOnce": false,
+      "exampleId": "school",
+      "rev": 1
+    },
+    {
+      "incoming": "ТС-19/26",
+      "object": "Библиотека (учебный пример)",
+      "address": "ул. Учебная, уч. 2",
+      "applicant": "Учебная библиотечная сеть",
+      "rso": "Учебная теплоснабжающая организация",
+      "category": "",
+      "cad": "77:01:0001001:105",
+      "resource": "Теплоснабжение",
+      "kind": "Ручной",
+      "basis": "",
+      "actions": "",
+      "act": "",
+      "sheets": "",
+      "border": "",
+      "result": "",
+      "note": "",
+      "employee": "",
+      "id": "",
+      "route": "",
+      "docNo": "",
+      "docDate": "",
+      "num": 2,
+      "uid": "in2",
+      "number": "00002",
+      "base": "ТС_19.12.2026_10-00-00_00002",
+      "branch": "ТС",
+      "archive": "02_Библиотека.zip",
+      "registered": "19.12.2026",
+      "received": 1797663600,
+      "start": null,
+      "saved": null,
+      "checked": null,
+      "match": null,
+      "end": null,
+      "rejected": null,
+      "docAt": null,
+      "stageLog": [],
+      "cads": [
+        "77:01:0001001:105"
+      ],
+      "idAt": null,
+      "issuedOnce": false,
+      "exampleId": "library",
+      "rev": 1
+    }
+  ],
+  "applications": [
+    {
+      "exampleId": "school",
+      "title": "Школа (учебный пример)",
+      "files": [
+        {
+          "title": "Заявка.pdf",
+          "url": "examples/applications/school/request.pdf",
+          "type": "application/pdf",
+          "edition": "8.1",
+          "previewPages": [
+            "examples/applications/school/request-p1.webp"
+          ]
+        },
+        {
+          "title": "Заявка.txt",
+          "url": "examples/applications/school/request.txt",
+          "type": "text/plain",
+          "edition": "8.1"
+        },
+        {
+          "title": "Заявка.txt",
+          "url": "examples/applications/school/request.txt",
+          "type": "text/plain",
+          "edition": "8"
+        }
+      ],
+      "archives": [
+        {
+          "title": "01_Школа.zip",
+          "url": "examples/applications/school/original.zip",
+          "type": "application/zip",
+          "edition": "8.1",
+          "files": [
+            "examples/applications/school/request.pdf",
+            "examples/applications/school/request.txt"
+          ]
+        },
+        {
+          "title": "Учебная_заявка.zip",
+          "url": "examples/applications/school/original-v8.zip",
+          "type": "application/zip",
+          "edition": "8",
+          "files": [
+            "examples/applications/school/request.txt"
+          ]
+        }
+      ],
+      "facts": {
+        "Объект": "Школа (учебный пример)",
+        "Кадастровые номера": "77:01:0001001:101; 77:01:0001001:102; 77:01:0001001:103",
+        "Адрес": "ул. Учебная, уч. 1",
+        "Ресурс": "Теплоснабжение",
+        "Нагрузка": "0,850 Гкал/ч",
+        "Точка подключения": "ТК-Ш/1"
+      }
+    },
+    {
+      "exampleId": "library",
+      "title": "Библиотека (учебный пример)",
+      "files": [
+        {
+          "title": "Заявка.pdf",
+          "url": "examples/applications/library/request.pdf",
+          "type": "application/pdf",
+          "edition": "8.1",
+          "previewPages": [
+            "examples/applications/library/request-p1.webp"
+          ]
+        },
+        {
+          "title": "Заявка.txt",
+          "url": "examples/applications/library/request.txt",
+          "type": "text/plain",
+          "edition": "8.1"
+        }
+      ],
+      "archives": [
+        {
+          "title": "02_Библиотека.zip",
+          "url": "examples/applications/library/original.zip",
+          "type": "application/zip",
+          "edition": "8.1",
+          "files": [
+            "examples/applications/library/request.pdf",
+            "examples/applications/library/request.txt"
+          ]
+        }
+      ],
+      "facts": {
+        "Объект": "Библиотека (учебный пример)",
+        "Кадастровые номера": "77:01:0001001:105",
+        "Адрес": "ул. Учебная, уч. 2",
+        "Ресурс": "Теплоснабжение",
+        "Нагрузка": "0,420 Гкал/ч",
+        "Точка подключения": "ТК-Б/2"
+      }
+    }
+  ],
+  "materials": [
+    {
+      "title": "11/ВПР/0020-пер-2019",
+      "shortName": "11/ВПР/0020-пер-2019",
+      "reserve": false,
+      "files": [
+        {
+          "title": "Листы/Выписка.pdf",
+          "url": "examples/materials/1/extract.pdf",
+          "type": "application/pdf",
+          "edition": "8.1",
+          "previewPages": [
+            "examples/materials/1/extract-p1.webp"
+          ]
+        },
+        {
+          "title": "Учебная карточка.txt",
+          "url": "examples/materials/1/card.txt",
+          "type": "text/plain",
+          "edition": "8.1",
+          "editions": [
+            "8.1",
+            "8"
+          ]
+        }
+      ],
+      "facts": {
+        "Объект": "Школа (учебный пример)",
+        "Участок": "77:01:0001001:102",
+        "Адрес": "ул. Учебная, уч. 1",
+        "Ресурс": "Теплоснабжение",
+        "Нагрузка": "0,850 Гкал/ч",
+        "Точка подключения": "ТК-Ш/1"
+      }
+    },
+    {
+      "title": "58/ВПж/0078-фвр-2023",
+      "shortName": "58/ВПж/0078-фвр-2023",
+      "reserve": false,
+      "files": [
+        {
+          "title": "Листы/Выписка.pdf",
+          "url": "examples/materials/2/extract.pdf",
+          "type": "application/pdf",
+          "edition": "8.1",
+          "previewPages": [
+            "examples/materials/2/extract-p1.webp"
+          ]
+        },
+        {
+          "title": "Учебная карточка.txt",
+          "url": "examples/materials/2/card.txt",
+          "type": "text/plain",
+          "edition": "8.1",
+          "editions": [
+            "8.1",
+            "8"
+          ]
+        }
+      ],
+      "facts": {
+        "Объект": "Школа (учебный пример)",
+        "Участок": "77:01:0001001:103",
+        "Адрес": "ул. Учебная, уч. 1",
+        "Ресурс": "Теплоснабжение",
+        "Нагрузка": "0,850 Гкал/ч",
+        "Точка подключения": "ТК-Ш/1"
+      }
+    },
+    {
+      "title": "УЧ/ТС/0081",
+      "shortName": "УЧ/ТС/0081",
+      "reserve": true,
+      "files": [
+        {
+          "title": "Листы/Выписка.pdf",
+          "url": "examples/materials/3/extract.pdf",
+          "type": "application/pdf",
+          "edition": "8.1",
+          "previewPages": [
+            "examples/materials/3/extract-p1.webp"
+          ]
+        },
+        {
+          "title": "Учебная карточка.txt",
+          "url": "examples/materials/3/card.txt",
+          "type": "text/plain",
+          "edition": "8.1"
+        }
+      ],
+      "facts": {
+        "Объект": "Библиотека (учебный пример)",
+        "Участок": "77:01:0001001:105",
+        "Адрес": "ул. Учебная, уч. 2",
+        "Ресурс": "Теплоснабжение",
+        "Нагрузка": "0,350 Гкал/ч",
+        "Точка подключения": "ТК-Б/2"
+      }
+    }
+  ],
+  "references": [
+    {
+      "title": "Заключение о возврате в РСО · ТС-19/26",
+      "url": "examples/outcomes/v81/rso.html",
+      "type": "text/html",
+      "edition": "8.1",
+      "exampleId": "library",
+      "filename": "Заключение_2026-000002_00002.html"
+    },
+    {
+      "title": "Уведомление о возврате в РСО · ТС-19/26",
+      "url": "examples/outcomes/v81/notice.html",
+      "type": "text/html",
+      "edition": "8.1",
+      "exampleId": "library",
+      "filename": "Уведомление_2026-000003_00003.html"
+    },
+    {
+      "title": "Заключение в Проектный офис · ТС-18/26",
+      "url": "examples/outcomes/v81/office.html",
+      "type": "text/html",
+      "edition": "8.1",
+      "exampleId": "school",
+      "filename": "Заключение_2026-000001_00001.html"
+    },
+    {
+      "title": "Заключение о возврате в РСО · ТС-19/26",
+      "url": "examples/outcomes/v8/rso.html",
+      "type": "text/html",
+      "edition": "8",
+      "exampleId": "school",
+      "filename": "Заключение_2026-000002_00002.html"
+    },
+    {
+      "title": "Уведомление о возврате в РСО · ТС-20/26",
+      "url": "examples/outcomes/v8/notice.html",
+      "type": "text/html",
+      "edition": "8",
+      "exampleId": "school",
+      "filename": "Уведомление_2026-000003_00003.html"
+    },
+    {
+      "title": "Заключение в Проектный офис · ТС-18/26",
+      "url": "examples/outcomes/v8/office.html",
+      "type": "text/html",
+      "edition": "8",
+      "exampleId": "school",
+      "filename": "Заключение_2026-000001_00001.html"
+    }
+  ],
+  "guides": [
+    {
+      "title": "Как проверить · инструкция исходного стенда",
+      "url": "examples/guides/steps-v81.txt",
+      "type": "text/plain",
+      "edition": "8.1"
+    },
+    {
+      "title": "Как проверить · инструкция исходного стенда",
+      "url": "examples/guides/steps-v8.txt",
+      "type": "text/plain",
+      "edition": "8"
+    },
+    {
+      "title": "Учебный стенд Windows · инструкция со снимками экрана",
+      "url": "examples/guides/windows.pdf",
+      "type": "application/pdf",
+      "edition": "8.1",
+      "previewPages": [
+        "examples/guides/windows-p1.webp",
+        "examples/guides/windows-p2.webp",
+        "examples/guides/windows-p3.webp",
+        "examples/guides/windows-p4.webp",
+        "examples/guides/windows-p5.webp",
+        "examples/guides/windows-p6.webp",
+        "examples/guides/windows-p7.webp",
+        "examples/guides/windows-p8.webp",
+        "examples/guides/windows-p9.webp",
+        "examples/guides/windows-p10.webp"
+      ]
+    }
+  ]
+}
