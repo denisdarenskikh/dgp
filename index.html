@@ -1060,7 +1060,22 @@ dialog.exampleReaderDialog{width:min(980px,96vw)}
 
 
 .v8-work .pagehead{margin-bottom:0}.v8-work h2,.v8-work h3{margin:0 0 12px}.v8-tabs,.v8-filters,.v8-geonav,.v8-keyline,.v8-pager{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.v8-tabs{border-bottom:1px solid var(--line);gap:14px}.v8-tabs a{padding:10px 3px;color:var(--muted);border-bottom:2px solid transparent}.v8-tabs a[aria-current]{color:var(--blue);border-color:currentColor;font-weight:650}.v8-filters{margin-bottom:2px}.v8-filters b{font-variant-numeric:tabular-nums}.v8-case-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:16px}.v8-case{display:grid;align-content:space-between;gap:10px}.v8-case h3{font-size:1.04rem;line-height:1.45;margin:0}.v8-case small,.v8-source small{color:var(--muted)}.v8-keyline{align-items:flex-start;flex-direction:column;overflow-wrap:anywhere;font-size:.86rem;color:var(--muted)}.v8-work .actpair{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.v8-sources{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr));gap:12px;margin:6px 0 16px}.v8-source{display:flex;align-items:center;gap:12px;padding:18px;border:1px solid var(--line);border-radius:11px;background:var(--surface)}.v8-source span{flex:1}.v8-source small{display:block;margin-top:3px}.v8-table{width:100%;text-align:left}.v8-table th,.v8-table td{padding:12px 10px}.v8-work .field{margin:12px 0}.v8-work .field input{width:min(100%,570px)}.v8-map{width:100%;height:auto;max-height:340px;color:var(--blue);background:var(--surface);border:1px solid var(--line);border-radius:9px;margin:14px 0}.v8-rawtext{max-height:40vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}.v8-geonav{justify-content:space-between}.v8-pager{margin:12px 0}.v8-work select{max-width:100%}.v8-case h3 a,.v8-table a{overflow-wrap:anywhere}
-@media (min-width:951px){html[data-online] #top .head{gap:12px}html[data-online] #top .head nav{gap:clamp(7px,1vw,17px);min-width:0;overflow-x:auto;scrollbar-width:thin}html[data-online] #top nav em{display:none}html[data-online] #top .head nav a{flex-shrink:0}}
+@media (min-width:741px){
+ html[data-online] #top .head nav{align-self:center;flex-wrap:wrap;height:auto;min-width:0;gap:8px clamp(4px,.75vw,12px);padding-block:3px 6px;border-bottom:0;overflow:visible}
+ html[data-online] #top .head nav a{height:auto;min-height:2.25rem;padding:3px 5px 5px;border-bottom:1px solid var(--line)}
+}
+@media (min-width:951px){
+ html[data-online] #top .head{height:auto;min-height:4rem;gap:12px;padding-block:6px}
+ html[data-online] #top nav em{display:none}
+}
+@media (max-width:740px){
+ html[data-online] #top .head nav{gap:4px;padding-block:4px 1px}
+ html[data-online] #top .head nav a{height:auto;min-height:2rem;padding-block:4px}
+}
+.catalog-card{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:16px;border:1px solid var(--line);border-radius:11px;background:var(--surface)}
+.catalog-card .v8-source{width:100%;padding:0;border:0;border-radius:0}
+.btn[data-catalog-upload]{white-space:normal;text-align:left}
+.btn[data-catalog-upload]:disabled{cursor:not-allowed}
 @media (max-width:650px){.v8-tabs{flex-wrap:nowrap;overflow-x:auto;margin-inline:-4px}.v8-tabs a{white-space:nowrap}.v8-filters .btn{font-size:.84rem}.v8-table th,.v8-table td{padding:8px}.v8-geonav .btn{padding-inline:7px}.v8-keyline{font-size:.8rem}}
 
 </style>
@@ -1964,12 +1979,12 @@ function selectProfile(){
  if(name===db.employee){dlg.close();return}
  return updateStaffState('/profile',{name},()=>db.employee+' · '+roleOf(db.employee)+(canEdit()?'':' · Только просмотр'));
 }
-function staffAvatar(name){
- return '<span class="ava '+(roleOf(name)===VIEWER?'observerAva':'')+'">'+(roleOf(name)===VIEWER?icon('eye',20):esc(initials(name)))+'</span>';
+function staffAvatar(name,role=roleOf(name)){
+ return '<span class="ava '+(role===VIEWER?'observerAva':'')+'">'+(role===VIEWER?icon('eye',20):esc(initials(name)))+'</span>';
 }
 function userControl(){
- const name=db.employee,role=roleOf(name);
- if(isOnlineWorkspace())return '<button class="profile" type="button" aria-haspopup="dialog" data-do="profile" aria-label="Учётная запись. '+esc(name)+', '+esc(role)+'">'+staffAvatar(name)+'<span class="name"><span>'+esc(name)+'</span><small>'+esc(role)+'</small></span>'+icon('down',16)+'</button>';
+ const name=db.employee,role=isOnlineWorkspace()?staffNow()?.role:roleOf(name);
+ if(isOnlineWorkspace())return '<button class="profile" type="button" aria-haspopup="dialog" data-do="profile" aria-label="Учётная запись. '+esc(name)+', '+esc(role)+'">'+staffAvatar(name,role)+'<span class="name"><span>'+esc(name)+'</span><small>'+esc(role)+'</small></span>'+icon('down',16)+'</button>';
  return '<button class="profile" type="button" aria-haspopup="dialog" data-do="profile" aria-label="Сменить профиль. '+esc(name)+', '+role+'" title="Сменить профиль">'+staffAvatar(name)+'<span class="name"><span>'+esc(name)+'</span><small>'+role+'</small></span>'+icon('down',16)+'</button>';
 }
 const viewBadge=()=>'<span class="viewBadge">'+icon('eye',18)+'Только просмотр</span>';
@@ -2833,7 +2848,7 @@ setInterval(async()=>{
   const v=await api('/version');
   if(!db||v.employee!==db.employee){location.reload();return}
   if(draft||writing||operation)return;
-  if(v.role!==roleOf(db.employee)){await refreshState();toast('Роль текущего сотрудника изменена');return}
+  if(v.role!==(isOnlineWorkspace()?staffNow()?.role:roleOf(db.employee))){await refreshState();toast('Роль текущего сотрудника изменена');return}
   if(v.version===db.version||dlg.open||document.activeElement?.matches('input,textarea,select'))return;
   if(current&&ownCase(current)&&openCase(current))return;
   const old=page, pos=scrollY, data=await api('/state');
@@ -3779,7 +3794,7 @@ function onlineCreateCase(s,actor,body) {
  for(const k of ['incoming','applicant','address','rso','category'])data[k]=onlineText(body[k]??'').trim();
  onlineCheck(Array.isArray(data.cads) && data.cads.every(v=>typeof v==='string'&&v.length<=320),'Проверьте номера участков.');
  data.branch=({'Теплоснабжение':'ТС','Электроснабжение':'ЭС','Водоснабжение':'ВС','Водоотведение':'ВО'})[data.resource]||'';
- const t=onlineClock(),c=onlineExampleCase(data,onlineNextNum(s),t,actor);
+ const t=onlineClock(),c=onlineExampleCase(data,onlineNextNum(s),t,s.staff.includes(actor)?actor:'');
  if(body.intake){
   onlineCheck(/^[a-f0-9]{64}$/.test(body.intake.packageId),'Комплект файлов не сохранён.');
   c.packageId=body.intake.packageId;c.serviceNumber=onlineText(body.intake.serviceNumber||'');
@@ -3959,7 +3974,7 @@ function staffEditForm(name){
  const available=operators().filter(n=>n!==name&&[OPERATOR,ADMIN].includes(roleOf(n)));
  modal(adding?'Новый сотрудник МСР':'Роль сотрудника МСР','<form id="staffAdminForm" class="stack" autocomplete="off">'+
    '<label class="field">ФИО сотрудника<input name="person" maxlength="90" value="'+esc(name||'')+'" required></label>'+
-   '<label class="field">Роль<select name="permission" '+(row?.roleLogin?'disabled':'')+'>'+opt([ADMIN,OPERATOR,VIEWER],priorRole)+'</select></label>'+
+   '<label class="field">Роль<select name="permission" '+(row?.roleLogin&&row.roleLogin!=='operator'?'disabled':'')+'>'+opt([ADMIN,OPERATOR,VIEWER],priorRole)+'</select></label>'+
    '<label class="field">Электронная почта<input type="email" name="email" maxlength="254" value="'+esc(row?.email||'')+'"></label>'+
    '<label class="field" data-transfer>Передать незавершённые дела<select name="replacement">'+opt(['',...available],'')+'</select></label>'+
    '<div class="accessError" role="alert"></div><button class="btn primary" type="submit">Сохранить</button></form>');
@@ -4283,7 +4298,7 @@ async function runOnlineApi(path, body) {
   if (!writable) {
    switch(path) {
     case '/state':return onlineState(s,actor);
-    case '/version':return {version:s.version,employee:actor,role:s.roles[actor]};
+    case '/version':return {version:s.version,employee:actor,role:staffNow().role};
     case '/journal':onlineCheck(canWrite,'Журнал доступен оператору.',403);return {runs:s.runs,archiveEvents:manifest.archiveEvents};
     case '/catalog':
     case '/parcels':return {...sources[kind],meta:s.catalogs[kind]};
@@ -4317,7 +4332,7 @@ async function runOnlineApi(path, body) {
     onlineCheck(source,'Учебный пример не найден.',404);
     let active=s.cases.find(c=>c.exampleId===body.exampleId && !c.rejected && !c.end);
     if (!active) {
-     active=onlineExampleCase(source,onlineNextNum(s),t,actor);
+     active=onlineExampleCase(source,onlineNextNum(s),t,s.staff.includes(actor)?actor:'');
      s.cases.push(active);
      onlineRun(s,[active],0,actor,t);
     }
@@ -5595,10 +5610,11 @@ function v8RunAction(c){
 function v8Tabs(active){
  return '<div class="v8-tabs" role="navigation" aria-label="Разделы кейсов">'+[['cases','Кейсы'],['events','Регистрации'],['results','История результатов'],['materials','Учебные материалы']].map(([key,title])=>`<a href="#examples${key==='cases'?'':'/'+key}" ${key===active?'aria-current="page"':''}>${title}</a>`).join('')+'</div>';
 }
-function v8SourcesLinks(){
+function v8SourcesLinks(withUploads=false){
  return `<div class="v8-sources">${[['ksio','База КСИО'],['parcels','База кадастровых номеров']].map(([kind,title])=>{
   const ref=catalogOf(kind);const count=catalogCurrent(kind)?ref.rows.length.toLocaleString('ru-RU'):'…';
-  return `<a class="v8-source" href="#refs/${kind}">${icon('book',19)}<span><strong>${title}</strong><small>${count} уникальных номеров</small></span>${icon('right',17)}</a>`;
+  const link=`<a class="v8-source" href="#refs/${kind}">${icon('book',19)}<span><strong>${title}</strong><small>${count} уникальных номеров</small></span>${icon('right',17)}</a>`;
+  return withUploads?`<div class="catalog-card">${link}${catalogUploadButton(kind)}</div>`:link;
  }).join('')}</div>`;
 }
 function v8SummaryTiles(cases){
@@ -5783,9 +5799,12 @@ function catalogCleanFeature(feature,kind,seen){
 }
 
 function catalogUploadButton(kind){
- if(!staffHasAdmin())return '';
+ const allowed=staffHasAdmin();
  const label=kind==='ksio'?'Загрузить КСИО из geojson':'Загрузить кадастровые номера';
- return '<button class="btn" type="button" data-catalog-upload="'+kind+'">'+icon('files',17)+esc(label)+'</button>';
+ return `<button class="btn${allowed?' primary':''}" type="button" data-catalog-upload="${kind}" aria-haspopup="dialog"${allowed?'':' disabled aria-describedby="catalogRoleHint"'}>${icon('files',17)}${esc(label)}</button>`;
+}
+function catalogRoleHint(){
+ return staffHasAdmin()?'':'<p class="muted" id="catalogRoleHint">Обновлять справочники из GeoJSON может администратор.</p>';
 }
 let catalogUploadSession=null;
 async function catalogUploadDialog(kind){
@@ -5880,7 +5899,7 @@ function v8CatalogView(kind){
  const title=full?'База кадастровых номеров':'База КСИО',stats=file?.geometry;
  const normalizedCount=data.rows.length.toLocaleString('ru-RU');
  const featureCount=Number.isInteger(stats?.features)?`${stats.features.toLocaleString('ru-RU')} исходных объектов · `:'';
- main.innerHTML=`<div class="wrap online-library v8-work"><a class="back" href="#refs">${icon('back',17)}Справочники</a><section class="surface panel catalog"><div class="pagehead"><div><h1>${title}</h1><p>${esc(file?.title||data.title)} · ${featureCount}${normalizedCount} уникальных номеров</p></div><div class="actpair">${catalogUploadButton(kind)}${v8CatalogAnchor(full?'ksio':'parcels')}</div></div><label class="field"><span>${full?'Поиск по кадастровому номеру':'Поиск по кадастровому номеру или идентификатору КСИО'}</span><input id="${id}" type="search" value="${esc(v8Ui.queries[kind])}" placeholder="${full?'Кадастровый номер':'Номер участка или КСИО'}" autocomplete="off"></label><div id="v8Rows"></div></section>${stats?.chunks?.length?v8RawPanel(kind,stats):''}</div>`;
+ main.innerHTML=`<div class="wrap online-library v8-work"><a class="back" href="#refs">${icon('back',17)}Справочники</a><section class="surface panel catalog"><div class="pagehead"><div><h1>${title}</h1><p>${esc(file?.title||data.title)} · ${featureCount}${normalizedCount} уникальных номеров</p></div><div class="actpair">${catalogUploadButton(kind)}${v8CatalogAnchor(full?'ksio':'parcels')}</div></div>${catalogRoleHint()}<label class="field"><span>${full?'Поиск по кадастровому номеру':'Поиск по кадастровому номеру или идентификатору КСИО'}</span><input id="${id}" type="search" value="${esc(v8Ui.queries[kind])}" placeholder="${full?'Кадастровый номер':'Номер участка или КСИО'}" autocomplete="off"></label><div id="v8Rows"></div></section>${stats?.chunks?.length?v8RawPanel(kind,stats):''}</div>`;
  const input=document.getElementById(id);input.oninput=()=>{v8Ui.queries[kind]=input.value;v8Ui.offsets[kind]=0;clearTimeout(v8Ui.searchTimer);v8Ui.searchTimer=setTimeout(()=>{if(input.isConnected)v8CatalogRows(kind)},120)};
  v8CatalogRows(kind);
 }
@@ -5994,7 +6013,12 @@ async function startOnlineExample(id){
  if(!c)throw Error('Заявка отсутствует в учебном реестре.');
  if(!isWaiting(c)||c.employee&&!ownCase(c)){go('case/'+c.uid);return}
  if(!catalogsLoaded())throw Error('Рабочие справочники ещё не загружены. Обновите страницу для повторной загрузки.');
- if(!c.employee)await updateCase(c,'assign',{employee:db.employee});
+ if(!c.employee){
+  if(!db.staff.includes(db.employee)){
+   go('registry');toast('Назначьте ответственного для заявки № '+c.number+' в реестре.');return;
+  }
+  await updateCase(c,'assign',{employee:db.employee});
+ }
  await updateCase(c,'take');go('case/'+c.uid);
 }
 async function syncOnlineExamples(){
@@ -6277,8 +6301,8 @@ function printDoc(c){
 
 function refsPage(){
 
- main.innerHTML=`<div class="wrap"><div class="pagehead refshead"><div><h1>Справочники</h1><p>Сотрудники, ресурсы, общая база участков и КСИО</p></div><div class="catalogUploads">${isOnlineWorkspace()?catalogUploadButton('ksio')+catalogUploadButton('parcels')+(typeof schemeMaterialsManageButton==='function'?schemeMaterialsManageButton():''):geoLoadButton()+parcelLoadButton()}</div></div>
- ${isOnlineWorkspace()?'<h2>Рабочие справочники</h2>'+(catalogDataOffline?'<p role="status">Связь с сервером недоступна. Показаны сохранённые в браузере справочники.</p>':'')+v8SourcesLinks():standalone()?offlineNote():''}
+ main.innerHTML=`<div class="wrap"><div class="pagehead refshead"><div><h1>Справочники</h1><p>Сотрудники, ресурсы, общая база участков и КСИО</p></div><div class="catalogUploads">${isOnlineWorkspace()?schemeMaterialsManageButton():geoLoadButton()+parcelLoadButton()}</div></div>
+ ${isOnlineWorkspace()?'<h2>Рабочие справочники</h2>'+(catalogDataOffline?'<p role="status">Связь с сервером недоступна. Показаны сохранённые в браузере справочники.</p>':'')+catalogRoleHint()+v8SourcesLinks(true):standalone()?offlineNote():''}
  <div class="twocol refsrow">${employeeList()}<section class="surface panel"><div class="flex titleline"><h2>Ресурсы</h2>${standalone()?'':button('Добавить ресурс','add-resources','plus','plain')}</div><ul class="refitems">${db.resources.map(s=>'<li>'+esc(s)+'</li>').join('')}</ul></section></div>
  ${isOnlineWorkspace()?'':catalogSection()}
  ${db.cases.some(c=>phase(c)===2)?'<section class="surface panel section"><h2>Заявки на этапе идентификации</h2><div class="stack">'+db.cases.filter(c=>phase(c)===2).map(c=>'<a href="#case/'+c.id+'">'+c.id+' · '+esc(c.object)+'</a>').join('')+'</div></section>':''}

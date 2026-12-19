@@ -175,6 +175,13 @@ const roleAccounts = new Map([
   ['operator', {role:'Оператор', secret:'DGP_OPERATOR_PASSWORD'}],
   ['observer', {role:'Наблюдатель', secret:'DGP_OBSERVER_PASSWORD'}]
 ]);
+function roleIdentity(login, employee) {
+  const account=roleAccounts.get(login);
+  if (!account || !employee) return null;
+  if (employee.role===account.role) return {login,name:employee.name,role:account.role};
+  // The shared operator credential retains its own permissions when the employee changes role.
+  return login==='operator'?{login,name:'Оператор · общий вход',role:account.role}:null;
+}
 function staffSecret() {
   return Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2,'0')).join('');
 }
@@ -225,11 +232,12 @@ async function staffSession(request, env) {
   if (!token) throw new ApiError(401,'Введите логин и пароль для входа в ИС ИЦМ.');
   const db=staffDb(env);
   await prepareStaffDirectory(env,db);
-  const row=await db.prepare(`SELECT s.name, s.role, s.owner, s.role_login AS login, a.subject
+  const row=await db.prepare(`SELECT s.name, s.role, s.role_login AS login
     FROM dgp_staff_logins a JOIN dgp_staff_roles s ON a.subject=('role/v1/' || s.role_login)
     WHERE a.digest=? AND a.purpose='session' AND a.expires>?`).bind(await hash(token), Date.now()).first();
-  if (!row || roleAccounts.get(row.login)?.role!==row.role) throw new ApiError(401,'Сеанс истёк. Войдите снова.');
-  return row;
+  const who=roleIdentity(row?.login,row);
+  if (!who) throw new ApiError(401,'Сеанс истёк. Войдите снова.');
+  return who;
 }
 async function requireCatalogAdmin(request, env) {
   const who=await staffSession(request,env);
@@ -264,7 +272,8 @@ async function staffLogin(request, env, db) {
   if (!match||!account) throw new ApiError(401,'Неверный логин или пароль.');
   await prepareStaffDirectory(env,db);
   const row=await db.prepare('SELECT name,role FROM dgp_staff_roles WHERE role_login=?').bind(id).first();
-  if (!row||row.role!==account.role) throw new ApiError(503,'Профиль роли временно недоступен.');
+  const who=roleIdentity(id,row);
+  if (!who) throw new ApiError(503,'Профиль роли временно недоступен.');
   const token=staffSecret(), expires=now+8*60*60*1000;
   await db.batch([
     db.prepare('UPDATE dgp_login_attempts SET attempts=MAX(0,attempts-1) WHERE network_bucket=?').bind(network),
@@ -272,7 +281,7 @@ async function staffLogin(request, env, db) {
     db.prepare("INSERT INTO dgp_staff_logins(digest,subject,purpose,expires) VALUES(?,?,'session',?)")
       .bind(await hash(token),'role/v1/'+id,expires)
   ]);
-  return {login:id,...row,token,expires};
+  return {...who,token,expires};
 }
 async function staffPublic(db,showEmail=false) {
   const result=await db.prepare(`SELECT r.name,r.role,r.owner,r.version,r.replacement,r.role_login AS roleLogin,
@@ -302,7 +311,7 @@ async function updateStaff(request, db) {
     throw new ApiError(409,'Запись изменилась. Обновите справочник сотрудников.');
   if (current?.owner && (name!==staffOwnerName||v.role!==staffAdmin))
     throw new ApiError(409,'Для учётной записи администратора проекта закреплены имя и роль.');
-  if (current?.role_login && roleAccounts.get(current.role_login)?.role!==v.role)
+  if (current?.role_login && current.role_login!=='operator' && roleAccounts.get(current.role_login)?.role!==v.role)
     throw new ApiError(409,'Роль закреплена за этим логином.');
   const alias=await db.prepare('SELECT employee_id FROM dgp_staff_names WHERE name_key=?').bind(key).first();
   if (alias && alias.employee_id!==current?.name_key) throw new ApiError(409,'Такое ФИО уже используется в справочнике.');
