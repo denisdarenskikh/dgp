@@ -1,0 +1,138 @@
+{
+  "schema": "dgp-source-checks/1",
+  "date": "19.12.2026",
+  "sourceRevision": "5d24b7caa9373a0bfb230363dee4d2af2cd2585be6b5cff0a6376ec820731b37",
+  "checks": [
+    {
+      "caseId": "archive-ws-01",
+      "title": "Жилой дом",
+      "resource": "Водоснабжение",
+      "rows": [],
+      "summary": "В источниках нет подтверждённого кадастрового номера"
+    },
+    {
+      "caseId": "archive-ws-02",
+      "title": "Торгово-выставочный комплекс",
+      "resource": "Водоснабжение",
+      "rows": [
+        {
+          "cad": "77:01:0003038:16",
+          "parcel": true,
+          "ksio": false,
+          "acts": []
+        }
+      ],
+      "summary": "Номеров: 1 · в кадастре: 1 · в КСИО: 0"
+    },
+    {
+      "caseId": "archive-dr-03",
+      "title": "Реставрация и приспособление объекта культурного наследия",
+      "resource": "Водоотведение",
+      "rows": [
+        {
+          "cad": "77:01:0001071:51",
+          "parcel": true,
+          "ksio": false,
+          "acts": []
+        },
+        {
+          "cad": "77:01:0001071:3100",
+          "parcel": true,
+          "ksio": false,
+          "acts": []
+        },
+        {
+          "cad": "77:01:0001071:3150",
+          "parcel": true,
+          "ksio": false,
+          "acts": []
+        }
+      ],
+      "summary": "Номеров: 3 · в кадастре: 3 · в КСИО: 0"
+    },
+    {
+      "caseId": "archive-dr-04",
+      "title": "Здание образовательной организации",
+      "resource": "Водоотведение",
+      "rows": [
+        {
+          "cad": "77:04:0002013:14850",
+          "parcel": true,
+          "ksio": false,
+          "acts": []
+        }
+      ],
+      "summary": "Номеров: 1 · в кадастре: 1 · в КСИО: 0"
+    },
+    {
+      "caseId": "archive-el-05",
+      "title": "Производственный комплекс",
+      "resource": "Электроснабжение",
+      "rows": [
+        {
+          "cad": "77:06:0012003:8844",
+          "parcel": true,
+          "ksio": false,
+          "acts": []
+        }
+      ],
+      "summary": "Номеров: 1 · в кадастре: 1 · в КСИО: 0"
+    },
+    {
+      "caseId": "archive-el-06",
+      "title": "Кассовый модуль на причале",
+      "resource": "Электроснабжение",
+      "rows": [],
+      "summary": "В источниках нет подтверждённого кадастрового номера"
+    },
+    {
+      "caseId": "archive-ht-07",
+      "title": "Школьное здание",
+      "resource": "Теплоснабжение",
+      "rows": [
+        {
+          "cad": "77:01:0003041:14",
+          "parcel": true,
+          "ksio": false,
+          "acts": []
+        }
+      ],
+      "summary": "Номеров: 1 · в кадастре: 1 · в КСИО: 0"
+    },
+    {
+      "caseId": "archive-ht-08",
+      "title": "Капитальный ремонт административного здания",
+      "resource": "Теплоснабжение",
+      "rows": [
+        {
+          "cad": "77:01:0001044:4157",
+          "parcel": true,
+          "ksio": false,
+          "acts": []
+        }
+      ],
+      "summary": "Номеров: 1 · в кадастре: 1 · в КСИО: 0"
+    },
+    {
+      "caseId": "archive-ht-09",
+      "title": "Тестовый объект из XML",
+      "resource": "Теплоснабжение",
+      "rows": [],
+      "summary": "В источниках нет подтверждённого кадастрового номера"
+    }
+  ],
+  "training": [
+    {
+      "url": "examples/outcomes/v8/rso.html",
+      "title": "Заключение о возврате в РСО · ТС-19/26"
+    },
+    {
+      "url": "examples/outcomes/v8/notice.html",
+      "title": "Уведомление о возврате в РСО · ТС-20/26"
+    },
+    {
+      "url": "examples/outcomes/v8/office.html",
+      "title": "Заключение в Проектный офис · ТС-18/26"
+    }
+  ]
+}

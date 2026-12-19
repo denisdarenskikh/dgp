@@ -1,0 +1,16 @@
+Архивный кейс ЭС-00005 · обезличенная выписка
+
+Объект: Производственный комплекс
+Дата заявления: 2026-08-10
+Ресурс папки: Электроснабжение (ЭС)
+Вид обращения: Энергопринимающие устройства
+
+Параметры заявления
+Плановый ввод: 08.2027 [megaform_common/options_object_info/entry_deadline]
+Максимальная мощность: 150 кВт [megaforma_oeklist/megaforma_oek/connection_settingslist/connection_settings/max_power]
+Количество точек подключения: 1 [megaforma_oeklist/megaforma_oek/connection_settingslist/connection_settings/num_points]
+Категория надёжности: II категория [megaforma_oeklist/megaforma_oek/connection_settingslist/connection_settings/category_reliability/name]
+Характер нагрузки: производственная деятельность [megaforma_oeklist/megaforma_oek/connection_settingslist/connection_settings/form_load/name]
+
+Кадастровые номера земельных участков для сверки: 77:06:0012003:8844.
+Выписка ЕГРН, раздел 1: вид объекта «земельный участок», кадастровый номер 77:06:0012003:8844. Номера расположенных на участке объектов и смежных участков в сверку не включены.

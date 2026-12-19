@@ -3,134 +3,2146 @@
   "catalogs": {
     "ksio": [
       {
-        "title": "KSIO_81.geojson",
-        "url": "examples/geo/KSIO_81.geojson",
-        "type": "application/geo+json",
-        "edition": "8.1",
-        "features": 3
-      },
-      {
-        "title": "KSIO_demo.geojson",
-        "url": "examples/geo/KSIO_demo.geojson",
-        "type": "application/geo+json",
-        "edition": "8",
-        "features": 2
+        "title": "cadnumber.geojson",
+        "sourceSha256": "08bfef36e365fec74ac43017e1549b9693a25f424095c5816b62da9ef56552ae",
+        "stats": {
+          "features": 26402,
+          "unique": 21495,
+          "missingCad": 4907,
+          "duplicates": 0,
+          "conflicts": 0,
+          "emptyNames": 0,
+          "geometries": {
+            "MultiPolygon": 26402
+          },
+          "distinctNames": 140
+        },
+        "url": "examples/catalogs/ksio.json.gz",
+        "edition": "v8-original",
+        "type": "application/json",
+        "schema": "dgp-rows-v1",
+        "features": 26402,
+        "size": 935023,
+        "sha256": "11b6af14630eb8d615f49a960e790245aeda6db85ad11b9aeea83a0f3753b7c4",
+        "gzipUrl": "examples/catalogs/ksio.json.gz",
+        "gzipBytes": 62812,
+        "geometry": {
+          "format": "geojson-gzip-ranges-v1",
+          "crs": "urn:ogc:def:crs:OGC:1.3:CRS84",
+          "features": 26402,
+          "chunks": [
+            {
+              "url": "examples/catalogs/geometry/ksio-001.geojson.gz",
+              "minCad": null,
+              "maxCad": null,
+              "features": 2231,
+              "bytes": 2238793,
+              "sha256": "0a38daae3ac01f7f17a5b4b8c8204ebc5d8ed97fd23bde203018d74ab98151c9"
+            },
+            {
+              "url": "examples/catalogs/geometry/ksio-002.geojson.gz",
+              "minCad": null,
+              "maxCad": null,
+              "features": 2268,
+              "bytes": 2244397,
+              "sha256": "1f3b2751eebb34284ac729c0f15d05b19a955cb37d9984c4086e3539d1a7efa0"
+            },
+            {
+              "url": "examples/catalogs/geometry/ksio-003.geojson.gz",
+              "minCad": null,
+              "maxCad": null,
+              "features": 259,
+              "bytes": 2331386,
+              "sha256": "e0448907aa44b359176ff1c15c43bfdd3904368f8de4aad7152d31b373fbad4d"
+            },
+            {
+              "url": "examples/catalogs/geometry/ksio-004.geojson.gz",
+              "minCad": null,
+              "maxCad": null,
+              "features": 149,
+              "bytes": 1203870,
+              "sha256": "308eca1e7d58bb603c37931b8011586dac82fa0ff9cc1213640306ec0bab5329"
+            },
+            {
+              "url": "examples/catalogs/geometry/ksio-005.geojson.gz",
+              "minCad": "5009007051178",
+              "maxCad": "7703000401260",
+              "features": 8728,
+              "bytes": 1623793,
+              "sha256": "5010b5c6e32ac808f22cdcf41806e1fb1ef23ac0fbb6ae66728e826d4877ae36"
+            },
+            {
+              "url": "examples/catalogs/geometry/ksio-006.geojson.gz",
+              "minCad": "770300040127",
+              "maxCad": "770700120111001",
+              "features": 6303,
+              "bytes": 1833467,
+              "sha256": "4d595808e459092fe330cb886bc34bef64f74867004bc7ce2276c796dc1ce205"
+            },
+            {
+              "url": "examples/catalogs/geometry/ksio-007.geojson.gz",
+              "minCad": "770700120111002",
+              "maxCad": "7722003031398",
+              "features": 6464,
+              "bytes": 1778818,
+              "sha256": "fa042bd9dc9d5231f56a4c4230e9696963ca7f6e9da26099d4b3bd82cc37d6b6"
+            }
+          ]
+        }
       }
     ],
     "parcels": [
       {
-        "title": "Parcels_81.geojson",
-        "url": "examples/geo/Parcels_81.geojson",
-        "type": "application/geo+json",
-        "edition": "8.1",
-        "features": 5
-      },
-      {
-        "title": "Parcels_demo.geojson",
-        "url": "examples/geo/Parcels_demo.geojson",
-        "type": "application/geo+json",
-        "edition": "8",
-        "features": 4
+        "title": "cadnumber_all2.geojson",
+        "sourceSha256": "0f4d7a12e06e234b32c14e6968512211f806ad026f31cb0eeb7fe0e19b81bef4",
+        "stats": {
+          "features": 322247,
+          "unique": 297266,
+          "missingCad": 24974,
+          "duplicates": 7,
+          "conflicts": 0,
+          "emptyNames": 0,
+          "geometries": {
+            "MultiPolygon": 322247
+          }
+        },
+        "url": "examples/catalogs/parcels.json.gz",
+        "edition": "v8-original",
+        "type": "application/json",
+        "schema": "dgp-rows-v1",
+        "features": 322247,
+        "size": 7396886,
+        "sha256": "eee1fe47d73eb6ce71e4ef2f8847813ee5a293abb6fbda9a2719188f9ec66b61",
+        "gzipUrl": "examples/catalogs/parcels.json.gz",
+        "gzipBytes": 710428,
+        "geometry": {
+          "format": "geojson-gzip-ranges-v1",
+          "crs": "urn:ogc:def:crs:OGC:1.3:CRS84",
+          "features": 322247,
+          "chunks": [
+            {
+              "url": "examples/catalogs/geometry/parcels-001.geojson.gz",
+              "minCad": null,
+              "maxCad": null,
+              "features": 3774,
+              "bytes": 2232612,
+              "sha256": "8c89ed6602fb923bfaa7e47cda5f7a8301848c204ae3b1fcdb03a5fbc17fdbe4"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-002.geojson.gz",
+              "minCad": null,
+              "maxCad": null,
+              "features": 4131,
+              "bytes": 2193429,
+              "sha256": "3395625e67635c6121fb21df80561b1a8eaae15d3519aa8f83f52f3905ddcd7e"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-003.geojson.gz",
+              "minCad": null,
+              "maxCad": null,
+              "features": 3609,
+              "bytes": 2221242,
+              "sha256": "446e3f59cd040a61060ea265e7f216428390cf9a3afd1a7780c154007f3e47e8"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-004.geojson.gz",
+              "minCad": null,
+              "maxCad": null,
+              "features": 4118,
+              "bytes": 2190405,
+              "sha256": "d39d0dd7a6314284d45058a6982524455349242ae7ef17fc3d5f5b20ff5f8db9"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-005.geojson.gz",
+              "minCad": null,
+              "maxCad": null,
+              "features": 3570,
+              "bytes": 2205364,
+              "sha256": "c16f41fa842a9f8886f698c6d3f5e1ecf95bfb0574cd406d15f934a5a8c8ac16"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-006.geojson.gz",
+              "minCad": null,
+              "maxCad": null,
+              "features": 2955,
+              "bytes": 2233483,
+              "sha256": "1d72bb92939dbd7ff8ce2fdaf29a71e6cb9eede2cee9735667b66ee0f4d0ec05"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-007.geojson.gz",
+              "minCad": null,
+              "maxCad": null,
+              "features": 246,
+              "bytes": 2338721,
+              "sha256": "55a3d8a23bf4f21f6d796079e5a4657b6d03a4238c97b0cd89e6e4753ba742a3"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-008.geojson.gz",
+              "minCad": null,
+              "maxCad": null,
+              "features": 390,
+              "bytes": 2346844,
+              "sha256": "6f138571da3f7f691ffcbe8e6ee89fa871fd24e48e2bcf68cd239d0f854ae316"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-009.geojson.gz",
+              "minCad": null,
+              "maxCad": null,
+              "features": 250,
+              "bytes": 2329143,
+              "sha256": "49224ec141856b91fe9f6eadae27537c1dc3cb022830773536f8df0466ee5b51"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-010.geojson.gz",
+              "minCad": null,
+              "maxCad": null,
+              "features": 282,
+              "bytes": 2334727,
+              "sha256": "48ed7c2f88858fe705ad6c7e114566a037e1471ce26352d884b3a4d897535b47"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-011.geojson.gz",
+              "minCad": null,
+              "maxCad": null,
+              "features": 304,
+              "bytes": 2328647,
+              "sha256": "48cfce77f19b7e717830c00480b82972a1cde30fd34c1aa5d0a24ef082513fbf"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-012.geojson.gz",
+              "minCad": null,
+              "maxCad": null,
+              "features": 304,
+              "bytes": 2315948,
+              "sha256": "8e23369f9fe2e0cc0623e2e78944d48bc5fc1f1550cea3fce1e50ef3ad68236d"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-013.geojson.gz",
+              "minCad": null,
+              "maxCad": null,
+              "features": 240,
+              "bytes": 2337508,
+              "sha256": "f36004faa21af1ccdc2f39a086427d6c87ee438eba9a06281f346f7e3a8d698a"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-014.geojson.gz",
+              "minCad": null,
+              "maxCad": null,
+              "features": 317,
+              "bytes": 2323531,
+              "sha256": "e5900dcc34242aeb8e224bdd8ba870eb58d7e9c483483273357719c552bac971"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-015.geojson.gz",
+              "minCad": null,
+              "maxCad": null,
+              "features": 484,
+              "bytes": 1444509,
+              "sha256": "5fa74f632f66ab3e3430682125b0d97cb4f66ac6e686168dce3792ecfb7b60f6"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-016.geojson.gz",
+              "minCad": "5000000000011",
+              "maxCad": "50210120107618",
+              "features": 12191,
+              "bytes": 1584778,
+              "sha256": "4b5db882d4c3754c9c9ebdc9a2b748f53313eb8e9eb189f14079cabf9d399988"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-017.geojson.gz",
+              "minCad": "50210120107619",
+              "maxCad": "50210140106966",
+              "features": 12529,
+              "bytes": 1516323,
+              "sha256": "62b72659790815ef7b7c08719cb901b55a239033538d7a8dd97b657aaf0df649"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-018.geojson.gz",
+              "minCad": "50210140106967",
+              "maxCad": "502601404222",
+              "features": 13645,
+              "bytes": 1484964,
+              "sha256": "0e40ebd9b251a5ce2a4225523ff68d5bd629ff42bfbd4c3add28a17c37ad498f"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-019.geojson.gz",
+              "minCad": "5026014042222",
+              "maxCad": "5026017090683",
+              "features": 14753,
+              "bytes": 1474372,
+              "sha256": "8cb9c8dab6f31a05ff9e871cfaa7c55d883c36a759253e79418b1a241c5e06ae"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-020.geojson.gz",
+              "minCad": "502601709069",
+              "maxCad": "50260191401324",
+              "features": 14116,
+              "bytes": 1458377,
+              "sha256": "11a321e32bbfec98de3829489fc1da60d4f8eb157fb5d9f539af61f2c9e07eb0"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-021.geojson.gz",
+              "minCad": "50260191401325",
+              "maxCad": "50270020405459",
+              "features": 12718,
+              "bytes": 1490723,
+              "sha256": "b596f81e0283789d9e02e70b27e24a5910cdc1515db23c54556d7dfe0e522925"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-022.geojson.gz",
+              "minCad": "50270020405461",
+              "maxCad": "50270030201301",
+              "features": 13533,
+              "bytes": 1429667,
+              "sha256": "4945d07a954034433712f3df2bf88e8d8869363d4a4ccd8aee69883b72735836"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-023.geojson.gz",
+              "minCad": "50270030201302",
+              "maxCad": "5027003050418",
+              "features": 13672,
+              "bytes": 1419660,
+              "sha256": "5c079e22c329b4bfece81679ffc23a641099bc64e01e3c84ffd5eec894f55ff6"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-024.geojson.gz",
+              "minCad": "5027003050419",
+              "maxCad": "50270040311168",
+              "features": 14348,
+              "bytes": 1318781,
+              "sha256": "b012abff9257ffcaaa20a4e504b97c1487ea2b2c457a98943744b6fab8b227c9"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-025.geojson.gz",
+              "minCad": "50270040311169",
+              "maxCad": "7701000103453",
+              "features": 9879,
+              "bytes": 1573305,
+              "sha256": "3d5cba283dcd52ee2784f6407feb1424c9b1a2cd7274173cd0af482aba9e9497"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-026.geojson.gz",
+              "minCad": "7701000103455",
+              "maxCad": "7701000301354",
+              "features": 7036,
+              "bytes": 1724331,
+              "sha256": "d9fc35cff2e06a7d4031a9fd721dd09c43516e3a6612088614ef4d142600a7c4"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-027.geojson.gz",
+              "minCad": "7701000301355",
+              "maxCad": "770100050197",
+              "features": 6804,
+              "bytes": 1761943,
+              "sha256": "fdad95988bcac6dedcc8986c167d89b6cb4dd6d2a70614f820433e698977306f"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-028.geojson.gz",
+              "minCad": "7701000502010",
+              "maxCad": "770200120011037",
+              "features": 7033,
+              "bytes": 1819256,
+              "sha256": "59fcfb502a4ffd947e9ad5004a61f7950769de8141b5b20cf2460a39eae1c6e4"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-029.geojson.gz",
+              "minCad": "770200120011038",
+              "maxCad": "770200250145127",
+              "features": 7391,
+              "bytes": 1747542,
+              "sha256": "fc4700be8af4d04bdfc7b11b4950f0727bae95a52188d03594265c27bac2ff52"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-030.geojson.gz",
+              "minCad": "770200250145128",
+              "maxCad": "7703000502392",
+              "features": 6650,
+              "bytes": 1844866,
+              "sha256": "211c56a991669e73db4c596f9202519d1edaffcdedda5c0e654fe9a838147201"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-031.geojson.gz",
+              "minCad": "7703000502393",
+              "maxCad": "77040001019201",
+              "features": 6710,
+              "bytes": 1861758,
+              "sha256": "ed18bd6b64b2145f6ff1ab063cfd4d4c3880810cf84d41970613c2b9005766cc"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-032.geojson.gz",
+              "minCad": "77040001019203",
+              "maxCad": "7704000402712919",
+              "features": 6470,
+              "bytes": 1914042,
+              "sha256": "2e6eb9e72acc68b10c2b0063329899e1e13c7a2248ba02108b091578b17fa8e3"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-033.geojson.gz",
+              "minCad": "7704000402712921",
+              "maxCad": "7705000501075",
+              "features": 6613,
+              "bytes": 1856521,
+              "sha256": "a7e7f4c0b395e17e99ea1adcb84975d816ad9841eeacd533abe25feb5364da33"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-034.geojson.gz",
+              "minCad": "7705000501076",
+              "maxCad": "770600020175598",
+              "features": 6909,
+              "bytes": 1907428,
+              "sha256": "1ff6f62e150c94b712d925d463b651c99b4a4e42d27c86f04b06ff8599c6682e"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-035.geojson.gz",
+              "minCad": "770600020175599",
+              "maxCad": "770600120157455",
+              "features": 7451,
+              "bytes": 1851310,
+              "sha256": "3f39e6a05fab70adbca3eb9136ab11cb3fe7857d156faa4c12f43b921049b116"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-036.geojson.gz",
+              "minCad": "770600120157456",
+              "maxCad": "7707001200630",
+              "features": 6157,
+              "bytes": 1868983,
+              "sha256": "df06aafb891c803cbfe7819e47aa6b1f3fc4bb1fe6b70125554e8f9bf32bc0b8"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-037.geojson.gz",
+              "minCad": "7707001200631",
+              "maxCad": "770700170013738",
+              "features": 6707,
+              "bytes": 1904747,
+              "sha256": "6f971f881b124ebcb170ee14dcb3e1324c7038651160ffc0bb76e26ca2fd4e9a"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-038.geojson.gz",
+              "minCad": "770700170013740",
+              "maxCad": "7708000900242",
+              "features": 6924,
+              "bytes": 1836383,
+              "sha256": "2d6878adfc4416ab64c7a968cd97656f207603251c0438aa4e4d9b44e490231e"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-039.geojson.gz",
+              "minCad": "7708000900243",
+              "maxCad": "7709000200996",
+              "features": 6348,
+              "bytes": 1825022,
+              "sha256": "99c82a0f4b79ffd83e45e6d67357b380743062e1491dcd94d7fa1b0a91a6f468"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-040.geojson.gz",
+              "minCad": "7709000200997",
+              "maxCad": "770900060041410",
+              "features": 7080,
+              "bytes": 1800316,
+              "sha256": "037859fdad692d157d2058d1382d20446116398c6a943ab94f1aecf136658a55"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-041.geojson.gz",
+              "minCad": "770900060041411",
+              "maxCad": "7717000000018033",
+              "features": 6630,
+              "bytes": 1829608,
+              "sha256": "91d98f9d289882449d257298e047498c231224ca639028f3a5de5315f1370d0d"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-042.geojson.gz",
+              "minCad": "7717000000018034",
+              "maxCad": "7717012030315518",
+              "features": 7901,
+              "bytes": 1785389,
+              "sha256": "8ba8833233010e4ffff524d9fbc0cd76b59281bd6ea51a09658659a62821608d"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-043.geojson.gz",
+              "minCad": "7717012030315549",
+              "maxCad": "77180170408405",
+              "features": 10475,
+              "bytes": 1622592,
+              "sha256": "3bbb4d5281c52f3b42199c6840ac18918b86017e4d9c2d177e3e452613a2bf00"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-044.geojson.gz",
+              "minCad": "77180170408406",
+              "maxCad": "77200000000242",
+              "features": 12411,
+              "bytes": 1374579,
+              "sha256": "0dc6ad1123b402087522c3da328b42d0304c9723334331b886083677b65b4b5b"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-045.geojson.gz",
+              "minCad": "77200000000244",
+              "maxCad": "772200201013555",
+              "features": 9970,
+              "bytes": 1724738,
+              "sha256": "6b992f699ec7ac4919a107af193e9a3320d19aab0960473433386e0cfb54e639"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-046.geojson.gz",
+              "minCad": "772200201013556",
+              "maxCad": "772200304262853",
+              "features": 11359,
+              "bytes": 1574044,
+              "sha256": "11f20c291209aa63e2b2e39522fecb7b3d8e5510870ee66cb92f9d4a6e5e8ae8"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-047.geojson.gz",
+              "minCad": "772200304262854",
+              "maxCad": "777701034545",
+              "features": 4860,
+              "bytes": 624256,
+              "sha256": "ae534857c593ba73c0a5348351a17cb5c9c123328d6288bd0baab59b62ecd7f6"
+            }
+          ]
+        }
       }
     ]
   },
   "cases": [
     {
-      "incoming": "ТС-18/26",
-      "object": "Школа (учебный пример)",
-      "address": "ул. Учебная, уч. 1",
-      "applicant": "Учебный центр",
-      "rso": "Учебная теплоснабжающая организация",
+      "id": "archive-ws-01",
+      "exampleId": "archive-ws-01",
+      "num": 101,
+      "uid": "in101",
+      "number": "00101",
+      "sourceNumber": "00001",
+      "sourceGroup": "archive",
+      "branch": "ВС",
+      "resource": "Водоснабжение",
+      "declaredResource": "Водоснабжение",
+      "title": "Жилой дом",
+      "object": "Жилой дом",
+      "incoming": "ВС-00001",
+      "publicIdentifier": "ВС-00001",
+      "applicationDate": "2026-11-17",
       "category": "",
-      "cad": "77:01:0001001:101",
-      "resource": "Теплоснабжение",
-      "kind": "Ручной",
-      "basis": "",
-      "actions": "",
-      "act": "",
-      "sheets": "",
-      "border": "",
-      "result": "",
-      "note": "",
-      "employee": "",
-      "id": "",
-      "route": "",
-      "docNo": "",
-      "docDate": "",
-      "num": 1,
-      "uid": "in1",
-      "number": "00001",
-      "base": "ЭС_19.12.2026_10-00-00_00001",
-      "branch": "ЭС",
-      "archive": "01_Школа.zip",
-      "registered": "19.12.2026",
-      "received": 1797663600,
-      "start": null,
-      "saved": null,
-      "checked": null,
-      "match": null,
-      "end": null,
-      "rejected": null,
-      "docAt": null,
-      "stageLog": [],
-      "cads": [
-        "77:01:0001001:101",
-        "77:01:0001001:102",
-        "77:01:0001001:103"
+      "cad": "",
+      "cads": [],
+      "applicant": "Заявитель (обезличено)",
+      "address": "",
+      "rso": "АО «Мосводоканал»",
+      "facts": [
+        {
+          "field": "megaform_common/options_object_info/height",
+          "label": "Высота объекта",
+          "value": "75",
+          "unit": "м"
+        },
+        {
+          "field": "megaform_common/options_object_info/floors",
+          "label": "Этажность",
+          "value": "25"
+        },
+        {
+          "field": "megaform_common/options_object_info/entry_deadline",
+          "label": "Плановый ввод",
+          "value": "12.2027"
+        },
+        {
+          "field": "megaform_vodokanallist/megaform_vodokanal/water_supply_connected_power/household_load_m",
+          "label": "Хозяйственно-бытовая нагрузка",
+          "value": "94.356",
+          "unit": "м³/сут"
+        },
+        {
+          "field": "megaform_vodokanallist/megaform_vodokanal/water_supply_connected_power/household_load_l",
+          "label": "Секундный расход на хозяйственно-бытовые нужды",
+          "value": "4.04",
+          "unit": "л/с"
+        },
+        {
+          "field": "megaform_vodokanallist/megaform_vodokanal/water_supply_connected_power/firefighting_external_l",
+          "label": "Расход на наружное пожаротушение",
+          "value": "110",
+          "unit": "л/с"
+        },
+        {
+          "field": "megaform_vodokanallist/megaform_vodokanal/water_supply_connected_power/firefighting_internal_l",
+          "label": "Расход на внутреннее пожаротушение",
+          "value": "55.4",
+          "unit": "л/с"
+        },
+        {
+          "field": "megaform_vodokanallist/megaform_vodokanal/appeal/name",
+          "label": "Характер обращения",
+          "value": "Первичное"
+        },
+        {
+          "field": "attachment.pdf/technical_parameters/1",
+          "label": "Хозяйственно-бытовые нужды, договор",
+          "value": "94,356",
+          "unit": "м³/сут"
+        },
+        {
+          "field": "attachment.pdf/technical_parameters/2",
+          "label": "Секундный расход, договор",
+          "value": "4,04",
+          "unit": "л/с"
+        }
       ],
-      "idAt": null,
-      "issuedOnce": false,
-      "exampleId": "school",
-      "rev": 1
+      "sourceCards": [
+        {
+          "title": "Поля исходной заявки (XML)",
+          "url": "examples/archive/source-cards/archive-ws-01-application.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        },
+        {
+          "title": "Параметры из приложенных документов",
+          "url": "examples/archive/source-cards/archive-ws-01-documents.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        },
+        {
+          "title": "Статусы передачи сведений в РСО",
+          "url": "examples/archive/source-cards/archive-ws-01-statuses.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        }
+      ],
+      "registrations": [
+        1,
+        10
+      ],
+      "registered": "2026-12-18",
+      "received": 1797604018,
+      "evidenceNotes": [],
+      "landEvidence": "Кадастровый номер участка не подтверждён в проверенных структурированных полях XML и доступном текстовом слое документов.",
+      "sourceStatuses": [
+        {
+          "code": "8011",
+          "at": "2026-11-25T10:24:05+03:00",
+          "label": "Сведения от заявителя переданы в АО «Мосводоканал»"
+        },
+        {
+          "code": "8011",
+          "at": "2026-12-08T18:12:01+03:00",
+          "label": "Сведения от заявителя переданы в АО «Мосводоканал»"
+        }
+      ]
     },
     {
-      "incoming": "ТС-19/26",
-      "object": "Библиотека (учебный пример)",
-      "address": "ул. Учебная, уч. 2",
-      "applicant": "Учебная библиотечная сеть",
-      "rso": "Учебная теплоснабжающая организация",
+      "id": "archive-ws-02",
+      "exampleId": "archive-ws-02",
+      "num": 102,
+      "uid": "in102",
+      "number": "00102",
+      "sourceNumber": "00002",
+      "sourceGroup": "archive",
+      "branch": "ВС",
+      "resource": "Водоснабжение",
+      "declaredResource": "Водоотведение",
+      "title": "Торгово-выставочный комплекс",
+      "object": "Торгово-выставочный комплекс",
+      "incoming": "ВС-00002",
+      "publicIdentifier": "ВС-00002",
+      "applicationDate": "2026-11-17",
       "category": "",
-      "cad": "77:01:0001001:105",
-      "resource": "Теплоснабжение",
-      "kind": "Ручной",
-      "basis": "",
-      "actions": "",
-      "act": "",
-      "sheets": "",
-      "border": "",
-      "result": "",
-      "note": "",
-      "employee": "",
-      "id": "",
-      "route": "",
-      "docNo": "",
-      "docDate": "",
-      "num": 2,
-      "uid": "in2",
-      "number": "00002",
-      "base": "ТС_19.12.2026_10-00-00_00002",
-      "branch": "ТС",
-      "archive": "02_Библиотека.zip",
-      "registered": "19.12.2026",
-      "received": 1797663600,
-      "start": null,
-      "saved": null,
-      "checked": null,
-      "match": null,
-      "end": null,
-      "rejected": null,
-      "docAt": null,
-      "stageLog": [],
+      "cad": "77:01:0003038:16",
       "cads": [
-        "77:01:0001001:105"
+        "77:01:0003038:16"
       ],
-      "idAt": null,
-      "issuedOnce": false,
-      "exampleId": "library",
-      "rev": 1
+      "applicant": "Заявитель (обезличено)",
+      "address": "",
+      "rso": "АО «Мосводоканал»",
+      "facts": [
+        {
+          "field": "megaform_common/options_object_info/height",
+          "label": "Высота объекта",
+          "value": "30",
+          "unit": "м"
+        },
+        {
+          "field": "megaform_common/options_object_info/floors",
+          "label": "Этажность",
+          "value": "9"
+        },
+        {
+          "field": "megaform_common/options_object_info/entry_deadline",
+          "label": "Плановый ввод",
+          "value": "07.2028"
+        },
+        {
+          "field": "megaform_common/options_object_info/construction_start_date",
+          "label": "Плановое начало строительства",
+          "value": "11.2026"
+        },
+        {
+          "field": "megaform_common/options_object_info/construction_end_date",
+          "label": "Плановое окончание строительства",
+          "value": "07.2028"
+        },
+        {
+          "field": "megaform_vodokanallist/megaform_vodokanal/drainage_connected_power/household_load_m",
+          "label": "Хозяйственно-бытовые сточные воды",
+          "value": "77.091",
+          "unit": "м³/сут"
+        },
+        {
+          "field": "megaform_vodokanallist/megaform_vodokanal/drainage_connected_power/household_load_l",
+          "label": "Секундный расход сточных вод",
+          "value": "7.52",
+          "unit": "л/с"
+        },
+        {
+          "field": "megaform_vodokanallist/megaform_vodokanal/appeal/name",
+          "label": "Характер обращения",
+          "value": "Первичное"
+        },
+        {
+          "field": "attachment.pdf/technical_parameters/1",
+          "label": "Хозяйственно-бытовые сточные воды, приложение к договору",
+          "value": "77,091",
+          "unit": "м³/сут"
+        },
+        {
+          "field": "megaform_vodokanallist/megaform_vodokanal/water_disposal",
+          "label": "Вид работ по XML",
+          "value": "Водоотведение"
+        }
+      ],
+      "sourceCards": [
+        {
+          "title": "Поля исходной заявки (XML)",
+          "url": "examples/archive/source-cards/archive-ws-02-application.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        },
+        {
+          "title": "Параметры из приложенных документов",
+          "url": "examples/archive/source-cards/archive-ws-02-documents.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        },
+        {
+          "title": "Статусы передачи сведений в РСО",
+          "url": "examples/archive/source-cards/archive-ws-02-statuses.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        }
+      ],
+      "registrations": [
+        2,
+        11
+      ],
+      "registered": "2026-12-18",
+      "received": 1797604018,
+      "evidenceNotes": [
+        "В исходном реестре пакет отнесён к ВС. В XML выбрано водоотведение (water_disposal=true), заполнены нагрузки drainage_connected_power. При проверке уточните вид ресурса."
+      ],
+      "landEvidence": "Договор подключения, приложение с характеристиками объекта: номер указан как номер земельного участка.",
+      "sourceStatuses": [
+        {
+          "code": "8011",
+          "at": "2026-12-14T10:41:27+03:00",
+          "label": "Сведения от заявителя переданы в АО «Мосводоканал»"
+        }
+      ]
+    },
+    {
+      "id": "archive-dr-03",
+      "exampleId": "archive-dr-03",
+      "num": 103,
+      "uid": "in103",
+      "number": "00103",
+      "sourceNumber": "00003",
+      "sourceGroup": "archive",
+      "branch": "ВО",
+      "resource": "Водоотведение",
+      "declaredResource": "Водоотведение",
+      "title": "Реставрация и приспособление объекта культурного наследия",
+      "object": "Реставрация и приспособление объекта культурного наследия",
+      "incoming": "ВО-00003",
+      "publicIdentifier": "ВО-00003",
+      "applicationDate": "2026-10-23",
+      "category": "",
+      "cad": "77:01:0001071:51",
+      "cads": [
+        "77:01:0001071:51",
+        "77:01:0001071:3100",
+        "77:01:0001071:3150"
+      ],
+      "applicant": "Заявитель (обезличено)",
+      "address": "",
+      "rso": "ГУП «Мосводосток»",
+      "facts": [
+        {
+          "field": "megaform_common/options_object_info/height",
+          "label": "Высота объекта",
+          "value": "31.93",
+          "unit": "м"
+        },
+        {
+          "field": "megaform_common/options_object_info/floors",
+          "label": "Этажность",
+          "value": "7"
+        },
+        {
+          "field": "megaform_common/options_object_info/entry_deadline",
+          "label": "Плановый ввод",
+          "value": "05.2030"
+        },
+        {
+          "field": "megaform_common/options_object_info/construction_start_date",
+          "label": "Плановое начало строительства",
+          "value": "05.2027"
+        },
+        {
+          "field": "megaform_vodostoklist/megaform_vodostok/drainage_system_info/household_load_l",
+          "label": "Секундный расход сточных вод",
+          "value": "34.34",
+          "unit": "л/с"
+        },
+        {
+          "field": "megaform_vodostoklist/megaform_vodostok/drainage_system_info/household_load_m",
+          "label": "Показатель расхода household_load_m (единица в XML не указана)",
+          "value": "2941.06"
+        },
+        {
+          "field": "megaform_vodostoklist/megaform_vodostok/capital_constructions_planned_info/total_area",
+          "label": "Площадь покрытия, всего (единица в XML не указана)",
+          "value": "0.18"
+        },
+        {
+          "field": "megaform_vodostoklist/megaform_vodostok/appeal/name",
+          "label": "Характер обращения",
+          "value": "Первичное"
+        },
+        {
+          "field": "attachment.pdf/technical_parameters/1",
+          "label": "Приём сточных вод, договор",
+          "value": "8,4",
+          "unit": "м³/сут"
+        },
+        {
+          "field": "attachment.pdf/technical_parameters/2",
+          "label": "Нагрузка в точке присоединения, договор",
+          "value": "34,34",
+          "unit": "л/с"
+        }
+      ],
+      "sourceCards": [
+        {
+          "title": "Поля исходной заявки (XML)",
+          "url": "examples/archive/source-cards/archive-dr-03-application.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        },
+        {
+          "title": "Параметры из приложенных документов",
+          "url": "examples/archive/source-cards/archive-dr-03-documents.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        },
+        {
+          "title": "Статусы передачи сведений в РСО",
+          "url": "examples/archive/source-cards/archive-dr-03-statuses.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        }
+      ],
+      "registrations": [
+        3,
+        12
+      ],
+      "registered": "2026-12-18",
+      "received": 1797604018,
+      "evidenceNotes": [],
+      "landEvidence": "В приложении к договору приведены три номера участков; для последнего представление со всеми разделителями сверено по второму приложенному документу. В поле XML cap_object/object_number указан отдельный номер объекта капитального строительства: 77:01:0001071:1065.",
+      "sourceStatuses": [
+        {
+          "code": "8011",
+          "at": "2026-10-26T16:29:06+03:00",
+          "label": "Сведения от заявителя переданы ГУП «Мосводосток»"
+        },
+        {
+          "code": "8011",
+          "at": "2026-10-29T10:36:23+03:00",
+          "label": "Сведения от заявителя переданы ГУП «Мосводосток»"
+        },
+        {
+          "code": "8011",
+          "at": "2026-11-25T15:07:53+03:00",
+          "label": "Сведения от заявителя переданы ГУП «Мосводосток»"
+        }
+      ]
+    },
+    {
+      "id": "archive-dr-04",
+      "exampleId": "archive-dr-04",
+      "num": 104,
+      "uid": "in104",
+      "number": "00104",
+      "sourceNumber": "00004",
+      "sourceGroup": "archive",
+      "branch": "ВО",
+      "resource": "Водоотведение",
+      "declaredResource": "Водоотведение",
+      "title": "Здание образовательной организации",
+      "object": "Здание образовательной организации",
+      "incoming": "ВО-00004",
+      "publicIdentifier": "ВО-00004",
+      "applicationDate": "2026-11-11",
+      "category": "",
+      "cad": "77:04:0002013:14850",
+      "cads": [
+        "77:04:0002013:14850"
+      ],
+      "applicant": "Заявитель (обезличено)",
+      "address": "",
+      "rso": "ГУП «Мосводосток»",
+      "facts": [
+        {
+          "field": "megaform_common/options_object_info/height",
+          "label": "Высота объекта",
+          "value": "17.95",
+          "unit": "м"
+        },
+        {
+          "field": "megaform_common/options_object_info/floors",
+          "label": "Этажность",
+          "value": "5"
+        },
+        {
+          "field": "megaform_common/options_object_info/entry_deadline",
+          "label": "Плановый ввод",
+          "value": "01.2027"
+        },
+        {
+          "field": "megaform_common/options_object_info/construction_start_date",
+          "label": "Плановое начало строительства",
+          "value": "08.2024"
+        },
+        {
+          "field": "megaform_common/options_object_info/construction_end_date",
+          "label": "Плановое окончание строительства",
+          "value": "12.2026"
+        },
+        {
+          "field": "megaform_vodostoklist/megaform_vodostok/appeal/name",
+          "label": "Характер обращения",
+          "value": "Повторное"
+        },
+        {
+          "field": "attachment.pdf/technical_parameters/1",
+          "label": "Приём сточных вод, договор по заявленному участку",
+          "value": "39,49",
+          "unit": "м³/сут"
+        },
+        {
+          "field": "attachment.pdf/technical_parameters/2",
+          "label": "Расход по заявленному участку, договор",
+          "value": "149,2",
+          "unit": "л/с"
+        },
+        {
+          "field": "attachment.pdf/technical_parameters/3",
+          "label": "Приём сточных вод, другой участок :14858",
+          "value": "18,3",
+          "unit": "м³/сут"
+        },
+        {
+          "field": "attachment.pdf/technical_parameters/4",
+          "label": "Расход по другому участку :14858",
+          "value": "59,5",
+          "unit": "л/с"
+        }
+      ],
+      "sourceCards": [
+        {
+          "title": "Поля исходной заявки (XML)",
+          "url": "examples/archive/source-cards/archive-dr-04-application.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        },
+        {
+          "title": "Параметры из приложенных документов",
+          "url": "examples/archive/source-cards/archive-dr-04-documents.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        },
+        {
+          "title": "Статусы передачи сведений в РСО",
+          "url": "examples/archive/source-cards/archive-dr-04-statuses.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        }
+      ],
+      "registrations": [
+        4,
+        13
+      ],
+      "registered": "2026-12-18",
+      "received": 1797604020,
+      "evidenceNotes": [
+        "Параметры приложения к договору различаются по участкам. Для заявленного участка :14850 используйте документ, где указан этот номер."
+      ],
+      "landEvidence": "Описание участка в XML и ситуационный план. В пакете есть также документ для другого участка (77:04:0002013:14858); он не включён в номера заявленного участка.",
+      "sourceStatuses": [
+        {
+          "code": "8011",
+          "at": "2026-11-17T15:49:32+03:00",
+          "label": "Сведения от заявителя переданы ГУП «Мосводосток»"
+        },
+        {
+          "code": "8011",
+          "at": "2026-11-20T14:28:49+03:00",
+          "label": "Сведения от заявителя переданы ГУП «Мосводосток»"
+        },
+        {
+          "code": "8011",
+          "at": "2026-12-01T09:51:05+03:00",
+          "label": "Сведения от заявителя переданы ГУП «Мосводосток»"
+        }
+      ]
+    },
+    {
+      "id": "archive-el-05",
+      "exampleId": "archive-el-05",
+      "num": 105,
+      "uid": "in105",
+      "number": "00105",
+      "sourceNumber": "00005",
+      "sourceGroup": "archive",
+      "branch": "ЭС",
+      "resource": "Электроснабжение",
+      "declaredResource": "Электроснабжение",
+      "title": "Производственный комплекс",
+      "object": "Производственный комплекс",
+      "incoming": "ЭС-00005",
+      "publicIdentifier": "ЭС-00005",
+      "applicationDate": "2026-08-10",
+      "category": "",
+      "cad": "77:06:0012003:8844",
+      "cads": [
+        "77:06:0012003:8844"
+      ],
+      "applicant": "Заявитель (обезличено)",
+      "address": "",
+      "rso": "АО «ОЭК»",
+      "facts": [
+        {
+          "field": "megaform_common/options_object_info/entry_deadline",
+          "label": "Плановый ввод",
+          "value": "08.2027"
+        },
+        {
+          "field": "megaforma_oeklist/megaforma_oek/connection_settingslist/connection_settings/max_power",
+          "label": "Максимальная мощность",
+          "value": "150",
+          "unit": "кВт"
+        },
+        {
+          "field": "megaforma_oeklist/megaforma_oek/connection_settingslist/connection_settings/num_points",
+          "label": "Количество точек подключения",
+          "value": "1"
+        },
+        {
+          "field": "megaforma_oeklist/megaforma_oek/connection_settingslist/connection_settings/category_reliability/name",
+          "label": "Категория надёжности",
+          "value": "II категория"
+        },
+        {
+          "field": "megaforma_oeklist/megaforma_oek/connection_settingslist/connection_settings/form_load/name",
+          "label": "Характер нагрузки",
+          "value": "производственная деятельность"
+        },
+        {
+          "field": "attachment.pdf/technical_parameters/1",
+          "label": "Мощность передвижных энергопринимающих устройств, договор",
+          "value": "150",
+          "unit": "кВт"
+        }
+      ],
+      "sourceCards": [
+        {
+          "title": "Поля исходной заявки (XML)",
+          "url": "examples/archive/source-cards/archive-el-05-application.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        },
+        {
+          "title": "Параметры из приложенных документов",
+          "url": "examples/archive/source-cards/archive-el-05-documents.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        },
+        {
+          "title": "Статусы передачи сведений в РСО",
+          "url": "examples/archive/source-cards/archive-el-05-statuses.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        }
+      ],
+      "registrations": [
+        5,
+        14
+      ],
+      "registered": "2026-12-18",
+      "received": 1797604021,
+      "evidenceNotes": [],
+      "landEvidence": "Выписка ЕГРН, раздел 1: вид объекта «земельный участок», кадастровый номер 77:06:0012003:8844. Номера расположенных на участке объектов и смежных участков в сверку не включены.",
+      "sourceStatuses": [
+        {
+          "code": "8011",
+          "at": "2026-08-18T15:30:27+03:00",
+          "label": "Сведения от заявителя переданы в АО «ОЭК»"
+        },
+        {
+          "code": "8011",
+          "at": "2026-08-20T11:53:58+03:00",
+          "label": "Сведения от заявителя переданы в АО «ОЭК»"
+        },
+        {
+          "code": "8011",
+          "at": "2026-08-28T11:17:24+03:00",
+          "label": "Сведения от заявителя переданы в АО «ОЭК»"
+        },
+        {
+          "code": "8011",
+          "at": "2026-09-14T13:40:00+03:00",
+          "label": "Сведения от заявителя переданы в АО «ОЭК»"
+        }
+      ]
+    },
+    {
+      "id": "archive-el-06",
+      "exampleId": "archive-el-06",
+      "num": 106,
+      "uid": "in106",
+      "number": "00106",
+      "sourceNumber": "00006",
+      "sourceGroup": "archive",
+      "branch": "ЭС",
+      "resource": "Электроснабжение",
+      "declaredResource": "Электроснабжение",
+      "title": "Кассовый модуль на причале",
+      "object": "Кассовый модуль на причале",
+      "incoming": "ЭС-00006",
+      "publicIdentifier": "ЭС-00006",
+      "applicationDate": "2026-08-20",
+      "category": "",
+      "cad": "",
+      "cads": [],
+      "applicant": "Заявитель (обезличено)",
+      "address": "",
+      "rso": "",
+      "facts": [
+        {
+          "field": "megaform_common/options_object_info/entry_deadline",
+          "label": "Плановый ввод",
+          "value": "09.2026"
+        },
+        {
+          "field": "megaforma_oeklist/megaforma_oek/connection_settingslist/connection_settings/max_power",
+          "label": "Максимальная мощность",
+          "value": "4",
+          "unit": "кВт"
+        },
+        {
+          "field": "megaforma_oeklist/megaforma_oek/connection_settingslist/connection_settings/num_points",
+          "label": "Количество точек подключения",
+          "value": "1"
+        },
+        {
+          "field": "megaforma_oeklist/megaforma_oek/connection_settingslist/connection_settings/category_reliability/name",
+          "label": "Категория надёжности",
+          "value": "III категория"
+        },
+        {
+          "field": "megaforma_oeklist/megaforma_oek/connection_settingslist/connection_settings/level_voltage/name",
+          "label": "Уровень напряжения",
+          "value": "0.23 кВ"
+        },
+        {
+          "field": "megaforma_oeklist/megaforma_oek/connection_settingslist/connection_settings/form_load/name",
+          "label": "Характер нагрузки",
+          "value": "коммунально-бытовая"
+        },
+        {
+          "field": "megaforma_oeklist/megaforma_oek/connection_settingslist/connection_settings/time_electro_supply_expired",
+          "label": "Окончание временного электроснабжения",
+          "value": "2027-08-19"
+        },
+        {
+          "field": "attachment.pdf/technical_parameters/1",
+          "label": "Мощность передвижных энергопринимающих устройств, договор",
+          "value": "4",
+          "unit": "кВт"
+        }
+      ],
+      "sourceCards": [
+        {
+          "title": "Поля исходной заявки (XML)",
+          "url": "examples/archive/source-cards/archive-el-06-application.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        },
+        {
+          "title": "Параметры из приложенных документов",
+          "url": "examples/archive/source-cards/archive-el-06-documents.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        }
+      ],
+      "registrations": [
+        6,
+        15
+      ],
+      "registered": "2026-12-18",
+      "received": 1797604022,
+      "evidenceNotes": [],
+      "landEvidence": "Кадастровый номер участка не подтверждён в проверенных структурированных полях XML и доступном текстовом слое документов.",
+      "sourceStatuses": []
+    },
+    {
+      "id": "archive-ht-07",
+      "exampleId": "archive-ht-07",
+      "num": 107,
+      "uid": "in107",
+      "number": "00107",
+      "sourceNumber": "00007",
+      "sourceGroup": "archive",
+      "branch": "ТС",
+      "resource": "Теплоснабжение",
+      "declaredResource": "Теплоснабжение",
+      "title": "Школьное здание",
+      "object": "Школьное здание",
+      "incoming": "ТС-00007",
+      "publicIdentifier": "ТС-00007",
+      "applicationDate": "2026-09-16",
+      "category": "",
+      "cad": "77:01:0003041:14",
+      "cads": [
+        "77:01:0003041:14"
+      ],
+      "applicant": "Заявитель (обезличено)",
+      "address": "",
+      "rso": "ПАО «МОЭК»",
+      "facts": [
+        {
+          "field": "megaform_moeklist/megaform_moek/info_connection/storeys",
+          "label": "Этажность",
+          "value": "4"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/info_connection/area",
+          "label": "Площадь объекта",
+          "value": "17800",
+          "unit": "м²"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/info_connection/construction",
+          "label": "Строительный объём",
+          "value": "112200",
+          "unit": "м³"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/planned_connection_period",
+          "label": "Плановый срок подключения",
+          "value": "10.2027"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_connected_object/heating",
+          "label": "Подключаемая нагрузка — отопление",
+          "value": "0.709",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_connected_object/ventilation",
+          "label": "Подключаемая нагрузка — вентиляция",
+          "value": "1.316",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_connected_object/hws_avg",
+          "label": "Подключаемая нагрузка — ГВС (средняя)",
+          "value": "0.344",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_connected_object/hws_max",
+          "label": "Подключаемая нагрузка — ГВС (максимальная)",
+          "value": "0.589",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_connected_object/conditioning",
+          "label": "Подключаемая нагрузка — кондиционирование",
+          "value": "0",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_connected_object/other",
+          "label": "Подключаемая нагрузка — прочее",
+          "value": "0",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_connected_object/hws_avg_sum",
+          "label": "Подключаемая нагрузка — сумма со средней нагрузкой ГВС",
+          "value": "2.369",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_connected_object/hws_max_sum",
+          "label": "Подключаемая нагрузка — сумма с максимальной нагрузкой ГВС",
+          "value": "2.614",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "attachment.pdf/technical_parameters/1",
+          "label": "Максимальная тепловая нагрузка, договор",
+          "value": "2,614",
+          "unit": "Гкал/ч"
+        }
+      ],
+      "sourceCards": [
+        {
+          "title": "Поля исходной заявки (XML)",
+          "url": "examples/archive/source-cards/archive-ht-07-application.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        },
+        {
+          "title": "Параметры из приложенных документов",
+          "url": "examples/archive/source-cards/archive-ht-07-documents.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        },
+        {
+          "title": "Статусы передачи сведений в РСО",
+          "url": "examples/archive/source-cards/archive-ht-07-statuses.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        }
+      ],
+      "registrations": [
+        7,
+        16
+      ],
+      "registered": "2026-12-18",
+      "received": 1797604022,
+      "evidenceNotes": [],
+      "landEvidence": "В договоре подключения идентификатор прямо назван кадастровым номером земельного участка.",
+      "sourceStatuses": [
+        {
+          "code": "8011",
+          "at": "2026-10-22T17:34:16+03:00",
+          "label": "Сведения от заявителя переданы в ПАО «МОЭК»"
+        }
+      ]
+    },
+    {
+      "id": "archive-ht-08",
+      "exampleId": "archive-ht-08",
+      "num": 108,
+      "uid": "in108",
+      "number": "00108",
+      "sourceNumber": "00008",
+      "sourceGroup": "archive",
+      "branch": "ТС",
+      "resource": "Теплоснабжение",
+      "declaredResource": "Теплоснабжение",
+      "title": "Капитальный ремонт административного здания",
+      "object": "Капитальный ремонт административного здания",
+      "incoming": "ТС-00008",
+      "publicIdentifier": "ТС-00008",
+      "applicationDate": "2026-10-02",
+      "category": "",
+      "cad": "77:01:0001044:4157",
+      "cads": [
+        "77:01:0001044:4157"
+      ],
+      "applicant": "Заявитель (обезличено)",
+      "address": "",
+      "rso": "ПАО «МОЭК»",
+      "facts": [
+        {
+          "field": "megaform_moeklist/megaform_moek/info_connection/storeys",
+          "label": "Этажность",
+          "value": "9"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/info_connection/area",
+          "label": "Площадь объекта",
+          "value": "3914.5",
+          "unit": "м²"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/info_connection/construction",
+          "label": "Строительный объём",
+          "value": "14420",
+          "unit": "м³"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/planned_connection_period",
+          "label": "Плановый срок подключения",
+          "value": "06.2028"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_existing/heating",
+          "label": "Существующая нагрузка — отопление",
+          "value": "0.3",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_existing/ventilation",
+          "label": "Существующая нагрузка — вентиляция",
+          "value": "0.4",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_existing/hws_avg",
+          "label": "Существующая нагрузка — ГВС (средняя)",
+          "value": "0.0034",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_existing/hws_max",
+          "label": "Существующая нагрузка — ГВС (максимальная)",
+          "value": "0.0035",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_existing/conditioning",
+          "label": "Существующая нагрузка — кондиционирование",
+          "value": "0",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_existing/anything",
+          "label": "Существующая нагрузка — прочее",
+          "value": "0",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_existing/hws_avg_sum",
+          "label": "Существующая нагрузка — сумма со средней нагрузкой ГВС",
+          "value": "0.7034",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_existing/hws_max_sum",
+          "label": "Существующая нагрузка — сумма с максимальной нагрузкой ГВС",
+          "value": "0.7035",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_after_reconstruction/heating",
+          "label": "Нагрузка после реконструкции — отопление",
+          "value": "0.10682",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_after_reconstruction/ventilation",
+          "label": "Нагрузка после реконструкции — вентиляция",
+          "value": "0.4569",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_after_reconstruction/hws_avg",
+          "label": "Нагрузка после реконструкции — ГВС (средняя)",
+          "value": "0.008",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_after_reconstruction/hws_max",
+          "label": "Нагрузка после реконструкции — ГВС (максимальная)",
+          "value": "0.039",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_after_reconstruction/conditioning",
+          "label": "Нагрузка после реконструкции — кондиционирование",
+          "value": "0",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_after_reconstruction/anything",
+          "label": "Нагрузка после реконструкции — прочее",
+          "value": "0",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_after_reconstruction/hws_avg_sum",
+          "label": "Нагрузка после реконструкции — сумма со средней нагрузкой ГВС",
+          "value": "0.57172",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_after_reconstruction/hws_max_sum",
+          "label": "Нагрузка после реконструкции — сумма с максимальной нагрузкой ГВС",
+          "value": "0.60272",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_additional/heating",
+          "label": "Изменение нагрузки — отопление",
+          "value": "-0.19318",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_additional/ventilation",
+          "label": "Изменение нагрузки — вентиляция",
+          "value": "0.0569",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_additional/hws_avg",
+          "label": "Изменение нагрузки — ГВС (средняя)",
+          "value": "0.0046",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_additional/hws_max",
+          "label": "Изменение нагрузки — ГВС (максимальная)",
+          "value": "0.0355",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_additional/conditioning",
+          "label": "Изменение нагрузки — кондиционирование",
+          "value": "0",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_additional/anything",
+          "label": "Изменение нагрузки — прочее",
+          "value": "0",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_additional/hws_avg_sum",
+          "label": "Изменение нагрузки — сумма со средней нагрузкой ГВС",
+          "value": "-0.13168",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_additional/hws_max_sum",
+          "label": "Изменение нагрузки — сумма с максимальной нагрузкой ГВС",
+          "value": "-0.10078",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "attachment.pdf/technical_parameters/1",
+          "label": "Максимальная тепловая нагрузка, договор",
+          "value": "0,60272",
+          "unit": "Гкал/ч"
+        }
+      ],
+      "sourceCards": [
+        {
+          "title": "Поля исходной заявки (XML)",
+          "url": "examples/archive/source-cards/archive-ht-08-application.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        },
+        {
+          "title": "Параметры из приложенных документов",
+          "url": "examples/archive/source-cards/archive-ht-08-documents.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        },
+        {
+          "title": "Статусы передачи сведений в РСО",
+          "url": "examples/archive/source-cards/archive-ht-08-statuses.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        }
+      ],
+      "registrations": [
+        8,
+        17
+      ],
+      "registered": "2026-12-18",
+      "received": 1797604023,
+      "evidenceNotes": [
+        "В схеме и структурированном поле XML встречаются разные номера участков. Основной номер для поиска взят из zem_info/object_number XML."
+      ],
+      "landEvidence": "XML, zem_info/object_number. Кадастровый номер объекта капитального строительства (cap_object/object_number) — 77:01:0001044:1009. В отдельной схеме указан иной номер участка 77:01:0001044:33. Требуется уточнение применимости схемы.",
+      "sourceStatuses": [
+        {
+          "code": "8011",
+          "at": "2026-10-07T12:15:09+03:00",
+          "label": "Сведения от заявителя переданы в ПАО «МОЭК»"
+        },
+        {
+          "code": "8011",
+          "at": "2026-10-28T14:54:26+03:00",
+          "label": "Сведения от заявителя переданы в ПАО «МОЭК»"
+        },
+        {
+          "code": "8011",
+          "at": "2026-11-06T13:52:21+03:00",
+          "label": "Сведения от заявителя переданы в ПАО «МОЭК»"
+        }
+      ]
+    },
+    {
+      "id": "archive-ht-09",
+      "exampleId": "archive-ht-09",
+      "num": 109,
+      "uid": "in109",
+      "number": "00109",
+      "sourceNumber": "00009",
+      "sourceGroup": "archive",
+      "branch": "ТС",
+      "resource": "Теплоснабжение",
+      "declaredResource": "Теплоснабжение",
+      "title": "Тестовый объект из XML",
+      "object": "Тестовый объект из XML",
+      "incoming": "ТС-00009",
+      "publicIdentifier": "ТС-00009",
+      "applicationDate": "2025-12-26",
+      "category": "",
+      "cad": "",
+      "cads": [],
+      "applicant": "Заявитель (обезличено)",
+      "address": "",
+      "rso": "",
+      "facts": [
+        {
+          "field": "megaform_moeklist/megaform_moek/info_connection/storeys",
+          "label": "Этажность",
+          "value": "1"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/info_connection/area",
+          "label": "Площадь объекта",
+          "value": "100",
+          "unit": "м²"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/info_connection/construction",
+          "label": "Строительный объём",
+          "value": "101",
+          "unit": "м³"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/planned_connection_period",
+          "label": "Плановый срок подключения",
+          "value": "05.2026"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_existing/heating",
+          "label": "Существующая нагрузка — отопление",
+          "value": "102",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_existing/ventilation",
+          "label": "Существующая нагрузка — вентиляция",
+          "value": "103",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_existing/hws_avg",
+          "label": "Существующая нагрузка — ГВС (средняя)",
+          "value": "104",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_existing/hws_max",
+          "label": "Существующая нагрузка — ГВС (максимальная)",
+          "value": "1055",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_existing/conditioning",
+          "label": "Существующая нагрузка — кондиционирование",
+          "value": "106",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_existing/anything",
+          "label": "Существующая нагрузка — прочее",
+          "value": "107",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_existing/hws_avg_sum",
+          "label": "Существующая нагрузка — сумма со средней нагрузкой ГВС",
+          "value": "522",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_existing/hws_max_sum",
+          "label": "Существующая нагрузка — сумма с максимальной нагрузкой ГВС",
+          "value": "1473",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_after_reconstruction/heating",
+          "label": "Нагрузка после реконструкции — отопление",
+          "value": "114",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_after_reconstruction/ventilation",
+          "label": "Нагрузка после реконструкции — вентиляция",
+          "value": "115",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_after_reconstruction/hws_avg",
+          "label": "Нагрузка после реконструкции — ГВС (средняя)",
+          "value": "116",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_after_reconstruction/hws_max",
+          "label": "Нагрузка после реконструкции — ГВС (максимальная)",
+          "value": "117",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_after_reconstruction/conditioning",
+          "label": "Нагрузка после реконструкции — кондиционирование",
+          "value": "118",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_after_reconstruction/anything",
+          "label": "Нагрузка после реконструкции — прочее",
+          "value": "119",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_after_reconstruction/hws_avg_sum",
+          "label": "Нагрузка после реконструкции — сумма со средней нагрузкой ГВС",
+          "value": "582",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_after_reconstruction/hws_max_sum",
+          "label": "Нагрузка после реконструкции — сумма с максимальной нагрузкой ГВС",
+          "value": "583",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_additional/heating",
+          "label": "Изменение нагрузки — отопление",
+          "value": "12",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_additional/ventilation",
+          "label": "Изменение нагрузки — вентиляция",
+          "value": "12",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_additional/hws_avg",
+          "label": "Изменение нагрузки — ГВС (средняя)",
+          "value": "12",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_additional/hws_max",
+          "label": "Изменение нагрузки — ГВС (максимальная)",
+          "value": "-938",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_additional/conditioning",
+          "label": "Изменение нагрузки — кондиционирование",
+          "value": "12",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_additional/anything",
+          "label": "Изменение нагрузки — прочее",
+          "value": "12",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_additional/hws_avg_sum",
+          "label": "Изменение нагрузки — сумма со средней нагрузкой ГВС",
+          "value": "60",
+          "unit": "Гкал/ч"
+        },
+        {
+          "field": "megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_additional/hws_max_sum",
+          "label": "Изменение нагрузки — сумма с максимальной нагрузкой ГВС",
+          "value": "-890",
+          "unit": "Гкал/ч"
+        }
+      ],
+      "sourceCards": [
+        {
+          "title": "Поля исходной заявки (XML)",
+          "url": "examples/archive/source-cards/archive-ht-09-application.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        }
+      ],
+      "registrations": [
+        9,
+        18
+      ],
+      "registered": "2026-12-18",
+      "received": 1797604023,
+      "evidenceNotes": [
+        "В исходной форме наименование объекта — «тест». Значения приведены как заполненные тестовые поля, без подтверждения приложениями."
+      ],
+      "landEvidence": "Кадастровый номер участка не подтверждён в проверенных структурированных полях XML и доступном текстовом слое документов.",
+      "sourceStatuses": []
     }
   ],
   "applications": [
+    {
+      "exampleId": "archive-ws-01",
+      "title": "Жилой дом",
+      "files": [
+        {
+          "title": "Поля исходной заявки (XML)",
+          "url": "examples/archive/source-cards/archive-ws-01-application.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        },
+        {
+          "title": "Параметры из приложенных документов",
+          "url": "examples/archive/source-cards/archive-ws-01-documents.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        },
+        {
+          "title": "Статусы передачи сведений в РСО",
+          "url": "examples/archive/source-cards/archive-ws-01-statuses.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        }
+      ],
+      "archives": [],
+      "facts": {
+        "Высота объекта": "75 м",
+        "Этажность": "25",
+        "Плановый ввод": "12.2027",
+        "Хозяйственно-бытовая нагрузка": "94.356 м³/сут",
+        "Секундный расход на хозяйственно-бытовые нужды": "4.04 л/с",
+        "Расход на наружное пожаротушение": "110 л/с",
+        "Расход на внутреннее пожаротушение": "55.4 л/с",
+        "Характер обращения": "Первичное",
+        "Хозяйственно-бытовые нужды, договор": "94,356 м³/сут",
+        "Секундный расход, договор": "4,04 л/с"
+      }
+    },
+    {
+      "exampleId": "archive-ws-02",
+      "title": "Торгово-выставочный комплекс",
+      "files": [
+        {
+          "title": "Поля исходной заявки (XML)",
+          "url": "examples/archive/source-cards/archive-ws-02-application.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        },
+        {
+          "title": "Параметры из приложенных документов",
+          "url": "examples/archive/source-cards/archive-ws-02-documents.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        },
+        {
+          "title": "Статусы передачи сведений в РСО",
+          "url": "examples/archive/source-cards/archive-ws-02-statuses.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        }
+      ],
+      "archives": [],
+      "facts": {
+        "Высота объекта": "30 м",
+        "Этажность": "9",
+        "Плановый ввод": "07.2028",
+        "Плановое начало строительства": "11.2026",
+        "Плановое окончание строительства": "07.2028",
+        "Хозяйственно-бытовые сточные воды": "77.091 м³/сут",
+        "Секундный расход сточных вод": "7.52 л/с",
+        "Характер обращения": "Первичное",
+        "Хозяйственно-бытовые сточные воды, приложение к договору": "77,091 м³/сут",
+        "Вид работ по XML": "Водоотведение"
+      }
+    },
+    {
+      "exampleId": "archive-dr-03",
+      "title": "Реставрация и приспособление объекта культурного наследия",
+      "files": [
+        {
+          "title": "Поля исходной заявки (XML)",
+          "url": "examples/archive/source-cards/archive-dr-03-application.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        },
+        {
+          "title": "Параметры из приложенных документов",
+          "url": "examples/archive/source-cards/archive-dr-03-documents.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        },
+        {
+          "title": "Статусы передачи сведений в РСО",
+          "url": "examples/archive/source-cards/archive-dr-03-statuses.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        }
+      ],
+      "archives": [],
+      "facts": {
+        "Высота объекта": "31.93 м",
+        "Этажность": "7",
+        "Плановый ввод": "05.2030",
+        "Плановое начало строительства": "05.2027",
+        "Секундный расход сточных вод": "34.34 л/с",
+        "Показатель расхода household_load_m (единица в XML не указана)": "2941.06",
+        "Площадь покрытия, всего (единица в XML не указана)": "0.18",
+        "Характер обращения": "Первичное",
+        "Приём сточных вод, договор": "8,4 м³/сут",
+        "Нагрузка в точке присоединения, договор": "34,34 л/с"
+      }
+    },
+    {
+      "exampleId": "archive-dr-04",
+      "title": "Здание образовательной организации",
+      "files": [
+        {
+          "title": "Поля исходной заявки (XML)",
+          "url": "examples/archive/source-cards/archive-dr-04-application.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        },
+        {
+          "title": "Параметры из приложенных документов",
+          "url": "examples/archive/source-cards/archive-dr-04-documents.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        },
+        {
+          "title": "Статусы передачи сведений в РСО",
+          "url": "examples/archive/source-cards/archive-dr-04-statuses.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        }
+      ],
+      "archives": [],
+      "facts": {
+        "Высота объекта": "17.95 м",
+        "Этажность": "5",
+        "Плановый ввод": "01.2027",
+        "Плановое начало строительства": "08.2024",
+        "Плановое окончание строительства": "12.2026",
+        "Характер обращения": "Повторное",
+        "Приём сточных вод, договор по заявленному участку": "39,49 м³/сут",
+        "Расход по заявленному участку, договор": "149,2 л/с",
+        "Приём сточных вод, другой участок :14858": "18,3 м³/сут",
+        "Расход по другому участку :14858": "59,5 л/с"
+      }
+    },
+    {
+      "exampleId": "archive-el-05",
+      "title": "Производственный комплекс",
+      "files": [
+        {
+          "title": "Поля исходной заявки (XML)",
+          "url": "examples/archive/source-cards/archive-el-05-application.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        },
+        {
+          "title": "Параметры из приложенных документов",
+          "url": "examples/archive/source-cards/archive-el-05-documents.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        },
+        {
+          "title": "Статусы передачи сведений в РСО",
+          "url": "examples/archive/source-cards/archive-el-05-statuses.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        }
+      ],
+      "archives": [],
+      "facts": {
+        "Плановый ввод": "08.2027",
+        "Максимальная мощность": "150 кВт",
+        "Количество точек подключения": "1",
+        "Категория надёжности": "II категория",
+        "Характер нагрузки": "производственная деятельность",
+        "Мощность передвижных энергопринимающих устройств, договор": "150 кВт"
+      }
+    },
+    {
+      "exampleId": "archive-el-06",
+      "title": "Кассовый модуль на причале",
+      "files": [
+        {
+          "title": "Поля исходной заявки (XML)",
+          "url": "examples/archive/source-cards/archive-el-06-application.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        },
+        {
+          "title": "Параметры из приложенных документов",
+          "url": "examples/archive/source-cards/archive-el-06-documents.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        }
+      ],
+      "archives": [],
+      "facts": {
+        "Плановый ввод": "09.2026",
+        "Максимальная мощность": "4 кВт",
+        "Количество точек подключения": "1",
+        "Категория надёжности": "III категория",
+        "Уровень напряжения": "0.23 кВ",
+        "Характер нагрузки": "коммунально-бытовая",
+        "Окончание временного электроснабжения": "2027-08-19",
+        "Мощность передвижных энергопринимающих устройств, договор": "4 кВт"
+      }
+    },
+    {
+      "exampleId": "archive-ht-07",
+      "title": "Школьное здание",
+      "files": [
+        {
+          "title": "Поля исходной заявки (XML)",
+          "url": "examples/archive/source-cards/archive-ht-07-application.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        },
+        {
+          "title": "Параметры из приложенных документов",
+          "url": "examples/archive/source-cards/archive-ht-07-documents.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        },
+        {
+          "title": "Статусы передачи сведений в РСО",
+          "url": "examples/archive/source-cards/archive-ht-07-statuses.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        }
+      ],
+      "archives": [],
+      "facts": {
+        "Этажность": "4",
+        "Площадь объекта": "17800 м²",
+        "Строительный объём": "112200 м³",
+        "Плановый срок подключения": "10.2027",
+        "Подключаемая нагрузка — отопление": "0.709 Гкал/ч",
+        "Подключаемая нагрузка — вентиляция": "1.316 Гкал/ч",
+        "Подключаемая нагрузка — ГВС (средняя)": "0.344 Гкал/ч",
+        "Подключаемая нагрузка — ГВС (максимальная)": "0.589 Гкал/ч",
+        "Подключаемая нагрузка — кондиционирование": "0 Гкал/ч",
+        "Подключаемая нагрузка — прочее": "0 Гкал/ч",
+        "Подключаемая нагрузка — сумма со средней нагрузкой ГВС": "2.369 Гкал/ч",
+        "Подключаемая нагрузка — сумма с максимальной нагрузкой ГВС": "2.614 Гкал/ч",
+        "Максимальная тепловая нагрузка, договор": "2,614 Гкал/ч"
+      }
+    },
+    {
+      "exampleId": "archive-ht-08",
+      "title": "Капитальный ремонт административного здания",
+      "files": [
+        {
+          "title": "Поля исходной заявки (XML)",
+          "url": "examples/archive/source-cards/archive-ht-08-application.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        },
+        {
+          "title": "Параметры из приложенных документов",
+          "url": "examples/archive/source-cards/archive-ht-08-documents.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        },
+        {
+          "title": "Статусы передачи сведений в РСО",
+          "url": "examples/archive/source-cards/archive-ht-08-statuses.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        }
+      ],
+      "archives": [],
+      "facts": {
+        "Этажность": "9",
+        "Площадь объекта": "3914.5 м²",
+        "Строительный объём": "14420 м³",
+        "Плановый срок подключения": "06.2028",
+        "Существующая нагрузка — отопление": "0.3 Гкал/ч",
+        "Существующая нагрузка — вентиляция": "0.4 Гкал/ч",
+        "Существующая нагрузка — ГВС (средняя)": "0.0034 Гкал/ч",
+        "Существующая нагрузка — ГВС (максимальная)": "0.0035 Гкал/ч",
+        "Существующая нагрузка — кондиционирование": "0 Гкал/ч",
+        "Существующая нагрузка — прочее": "0 Гкал/ч",
+        "Существующая нагрузка — сумма со средней нагрузкой ГВС": "0.7034 Гкал/ч",
+        "Существующая нагрузка — сумма с максимальной нагрузкой ГВС": "0.7035 Гкал/ч",
+        "Нагрузка после реконструкции — отопление": "0.10682 Гкал/ч",
+        "Нагрузка после реконструкции — вентиляция": "0.4569 Гкал/ч",
+        "Нагрузка после реконструкции — ГВС (средняя)": "0.008 Гкал/ч",
+        "Нагрузка после реконструкции — ГВС (максимальная)": "0.039 Гкал/ч",
+        "Нагрузка после реконструкции — кондиционирование": "0 Гкал/ч",
+        "Нагрузка после реконструкции — прочее": "0 Гкал/ч",
+        "Нагрузка после реконструкции — сумма со средней нагрузкой ГВС": "0.57172 Гкал/ч",
+        "Нагрузка после реконструкции — сумма с максимальной нагрузкой ГВС": "0.60272 Гкал/ч",
+        "Изменение нагрузки — отопление": "-0.19318 Гкал/ч",
+        "Изменение нагрузки — вентиляция": "0.0569 Гкал/ч",
+        "Изменение нагрузки — ГВС (средняя)": "0.0046 Гкал/ч",
+        "Изменение нагрузки — ГВС (максимальная)": "0.0355 Гкал/ч",
+        "Изменение нагрузки — кондиционирование": "0 Гкал/ч",
+        "Изменение нагрузки — прочее": "0 Гкал/ч",
+        "Изменение нагрузки — сумма со средней нагрузкой ГВС": "-0.13168 Гкал/ч",
+        "Изменение нагрузки — сумма с максимальной нагрузкой ГВС": "-0.10078 Гкал/ч",
+        "Максимальная тепловая нагрузка, договор": "0,60272 Гкал/ч"
+      }
+    },
+    {
+      "exampleId": "archive-ht-09",
+      "title": "Тестовый объект из XML",
+      "files": [
+        {
+          "title": "Поля исходной заявки (XML)",
+          "url": "examples/archive/source-cards/archive-ht-09-application.txt",
+          "type": "text/plain",
+          "edition": "Архив"
+        }
+      ],
+      "archives": [],
+      "facts": {
+        "Этажность": "1",
+        "Площадь объекта": "100 м²",
+        "Строительный объём": "101 м³",
+        "Плановый срок подключения": "05.2026",
+        "Существующая нагрузка — отопление": "102 Гкал/ч",
+        "Существующая нагрузка — вентиляция": "103 Гкал/ч",
+        "Существующая нагрузка — ГВС (средняя)": "104 Гкал/ч",
+        "Существующая нагрузка — ГВС (максимальная)": "1055 Гкал/ч",
+        "Существующая нагрузка — кондиционирование": "106 Гкал/ч",
+        "Существующая нагрузка — прочее": "107 Гкал/ч",
+        "Существующая нагрузка — сумма со средней нагрузкой ГВС": "522 Гкал/ч",
+        "Существующая нагрузка — сумма с максимальной нагрузкой ГВС": "1473 Гкал/ч",
+        "Нагрузка после реконструкции — отопление": "114 Гкал/ч",
+        "Нагрузка после реконструкции — вентиляция": "115 Гкал/ч",
+        "Нагрузка после реконструкции — ГВС (средняя)": "116 Гкал/ч",
+        "Нагрузка после реконструкции — ГВС (максимальная)": "117 Гкал/ч",
+        "Нагрузка после реконструкции — кондиционирование": "118 Гкал/ч",
+        "Нагрузка после реконструкции — прочее": "119 Гкал/ч",
+        "Нагрузка после реконструкции — сумма со средней нагрузкой ГВС": "582 Гкал/ч",
+        "Нагрузка после реконструкции — сумма с максимальной нагрузкой ГВС": "583 Гкал/ч",
+        "Изменение нагрузки — отопление": "12 Гкал/ч",
+        "Изменение нагрузки — вентиляция": "12 Гкал/ч",
+        "Изменение нагрузки — ГВС (средняя)": "12 Гкал/ч",
+        "Изменение нагрузки — ГВС (максимальная)": "-938 Гкал/ч",
+        "Изменение нагрузки — кондиционирование": "12 Гкал/ч",
+        "Изменение нагрузки — прочее": "12 Гкал/ч",
+        "Изменение нагрузки — сумма со средней нагрузкой ГВС": "60 Гкал/ч",
+        "Изменение нагрузки — сумма с максимальной нагрузкой ГВС": "-890 Гкал/ч"
+      }
+    },
     {
       "exampleId": "school",
       "title": "Школа (учебный пример)",
@@ -409,6 +2421,189 @@
         "examples/guides/windows-p9.webp",
         "examples/guides/windows-p10.webp"
       ]
+    }
+  ],
+  "datasetRevision": "5d24b7caa9373a0bfb230363dee4d2af2cd2585be6b5cff0a6376ec820731b37",
+  "archiveEvents": [
+    {
+      "number": 1,
+      "exampleId": "archive-ws-01",
+      "caseId": "archive-ws-01",
+      "branch": "ВС",
+      "resource": "Водоснабжение",
+      "date": "2026-12-18T17:26:58+03:00",
+      "registeredAt": "2026-12-18T17:26:58+03:00",
+      "duplicateOf": null
+    },
+    {
+      "number": 2,
+      "exampleId": "archive-ws-02",
+      "caseId": "archive-ws-02",
+      "branch": "ВС",
+      "resource": "Водоснабжение",
+      "date": "2026-12-18T17:26:58+03:00",
+      "registeredAt": "2026-12-18T17:26:58+03:00",
+      "duplicateOf": null
+    },
+    {
+      "number": 3,
+      "exampleId": "archive-dr-03",
+      "caseId": "archive-dr-03",
+      "branch": "ВО",
+      "resource": "Водоотведение",
+      "date": "2026-12-18T17:26:58+03:00",
+      "registeredAt": "2026-12-18T17:26:58+03:00",
+      "duplicateOf": null
+    },
+    {
+      "number": 4,
+      "exampleId": "archive-dr-04",
+      "caseId": "archive-dr-04",
+      "branch": "ВО",
+      "resource": "Водоотведение",
+      "date": "2026-12-18T17:27:00+03:00",
+      "registeredAt": "2026-12-18T17:27:00+03:00",
+      "duplicateOf": null
+    },
+    {
+      "number": 5,
+      "exampleId": "archive-el-05",
+      "caseId": "archive-el-05",
+      "branch": "ЭС",
+      "resource": "Электроснабжение",
+      "date": "2026-12-18T17:27:01+03:00",
+      "registeredAt": "2026-12-18T17:27:01+03:00",
+      "duplicateOf": null
+    },
+    {
+      "number": 6,
+      "exampleId": "archive-el-06",
+      "caseId": "archive-el-06",
+      "branch": "ЭС",
+      "resource": "Электроснабжение",
+      "date": "2026-12-18T17:27:02+03:00",
+      "registeredAt": "2026-12-18T17:27:02+03:00",
+      "duplicateOf": null
+    },
+    {
+      "number": 7,
+      "exampleId": "archive-ht-07",
+      "caseId": "archive-ht-07",
+      "branch": "ТС",
+      "resource": "Теплоснабжение",
+      "date": "2026-12-18T17:27:02+03:00",
+      "registeredAt": "2026-12-18T17:27:02+03:00",
+      "duplicateOf": null
+    },
+    {
+      "number": 8,
+      "exampleId": "archive-ht-08",
+      "caseId": "archive-ht-08",
+      "branch": "ТС",
+      "resource": "Теплоснабжение",
+      "date": "2026-12-18T17:27:03+03:00",
+      "registeredAt": "2026-12-18T17:27:03+03:00",
+      "duplicateOf": null
+    },
+    {
+      "number": 9,
+      "exampleId": "archive-ht-09",
+      "caseId": "archive-ht-09",
+      "branch": "ТС",
+      "resource": "Теплоснабжение",
+      "date": "2026-12-18T17:27:03+03:00",
+      "registeredAt": "2026-12-18T17:27:03+03:00",
+      "duplicateOf": null
+    },
+    {
+      "number": 10,
+      "exampleId": "archive-ws-01",
+      "caseId": "archive-ws-01",
+      "branch": "ВС",
+      "resource": "Водоснабжение",
+      "date": "2026-12-18T19:02:36+03:00",
+      "registeredAt": "2026-12-18T19:02:36+03:00",
+      "duplicateOf": 1
+    },
+    {
+      "number": 11,
+      "exampleId": "archive-ws-02",
+      "caseId": "archive-ws-02",
+      "branch": "ВС",
+      "resource": "Водоснабжение",
+      "date": "2026-12-18T19:02:36+03:00",
+      "registeredAt": "2026-12-18T19:02:36+03:00",
+      "duplicateOf": 2
+    },
+    {
+      "number": 12,
+      "exampleId": "archive-dr-03",
+      "caseId": "archive-dr-03",
+      "branch": "ВО",
+      "resource": "Водоотведение",
+      "date": "2026-12-18T19:02:37+03:00",
+      "registeredAt": "2026-12-18T19:02:37+03:00",
+      "duplicateOf": 3
+    },
+    {
+      "number": 13,
+      "exampleId": "archive-dr-04",
+      "caseId": "archive-dr-04",
+      "branch": "ВО",
+      "resource": "Водоотведение",
+      "date": "2026-12-18T19:02:38+03:00",
+      "registeredAt": "2026-12-18T19:02:38+03:00",
+      "duplicateOf": 4
+    },
+    {
+      "number": 14,
+      "exampleId": "archive-el-05",
+      "caseId": "archive-el-05",
+      "branch": "ЭС",
+      "resource": "Электроснабжение",
+      "date": "2026-12-18T19:02:40+03:00",
+      "registeredAt": "2026-12-18T19:02:40+03:00",
+      "duplicateOf": 5
+    },
+    {
+      "number": 15,
+      "exampleId": "archive-el-06",
+      "caseId": "archive-el-06",
+      "branch": "ЭС",
+      "resource": "Электроснабжение",
+      "date": "2026-12-18T19:02:41+03:00",
+      "registeredAt": "2026-12-18T19:02:41+03:00",
+      "duplicateOf": 6
+    },
+    {
+      "number": 16,
+      "exampleId": "archive-ht-07",
+      "caseId": "archive-ht-07",
+      "branch": "ТС",
+      "resource": "Теплоснабжение",
+      "date": "2026-12-18T19:02:41+03:00",
+      "registeredAt": "2026-12-18T19:02:41+03:00",
+      "duplicateOf": 7
+    },
+    {
+      "number": 17,
+      "exampleId": "archive-ht-08",
+      "caseId": "archive-ht-08",
+      "branch": "ТС",
+      "resource": "Теплоснабжение",
+      "date": "2026-12-18T19:02:42+03:00",
+      "registeredAt": "2026-12-18T19:02:42+03:00",
+      "duplicateOf": 8
+    },
+    {
+      "number": 18,
+      "exampleId": "archive-ht-09",
+      "caseId": "archive-ht-09",
+      "branch": "ТС",
+      "resource": "Теплоснабжение",
+      "date": "2026-12-18T19:02:42+03:00",
+      "registeredAt": "2026-12-18T19:02:42+03:00",
+      "duplicateOf": 9
     }
   ]
 }

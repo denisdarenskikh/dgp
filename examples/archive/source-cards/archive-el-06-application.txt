@@ -1,0 +1,18 @@
+Архивный кейс ЭС-00006 · обезличенная выписка
+
+Объект: Кассовый модуль на причале
+Дата заявления: 2026-08-20
+Ресурс папки: Электроснабжение (ЭС)
+Вид обращения: Энергопринимающие устройства
+
+Параметры заявления
+Плановый ввод: 09.2026 [megaform_common/options_object_info/entry_deadline]
+Максимальная мощность: 4 кВт [megaforma_oeklist/megaforma_oek/connection_settingslist/connection_settings/max_power]
+Количество точек подключения: 1 [megaforma_oeklist/megaforma_oek/connection_settingslist/connection_settings/num_points]
+Категория надёжности: III категория [megaforma_oeklist/megaforma_oek/connection_settingslist/connection_settings/category_reliability/name]
+Уровень напряжения: 0.23 кВ [megaforma_oeklist/megaforma_oek/connection_settingslist/connection_settings/level_voltage/name]
+Характер нагрузки: коммунально-бытовая [megaforma_oeklist/megaforma_oek/connection_settingslist/connection_settings/form_load/name]
+Окончание временного электроснабжения: 2027-08-19 [megaforma_oeklist/megaforma_oek/connection_settingslist/connection_settings/time_electro_supply_expired]
+
+Кадастровые номера земельных участков для сверки: не подтверждены.
+Кадастровый номер участка не подтверждён в проверенных структурированных полях XML и доступном текстовом слое документов.

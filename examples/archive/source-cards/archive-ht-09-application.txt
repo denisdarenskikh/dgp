@@ -1,0 +1,40 @@
+Архивный кейс ТС-00009 · обезличенная выписка
+
+Объект: Тестовый объект из XML
+Дата заявления: 2025-12-26
+Ресурс папки: Теплоснабжение (ТС)
+Вид обращения: Увеличение тепловой нагрузки
+
+Параметры заявления
+Этажность: 1 [megaform_moeklist/megaform_moek/info_connection/storeys]
+Площадь объекта: 100 м² [megaform_moeklist/megaform_moek/info_connection/area]
+Строительный объём: 101 м³ [megaform_moeklist/megaform_moek/info_connection/construction]
+Плановый срок подключения: 05.2026 [megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/planned_connection_period]
+Существующая нагрузка — отопление: 102 Гкал/ч [megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_existing/heating]
+Существующая нагрузка — вентиляция: 103 Гкал/ч [megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_existing/ventilation]
+Существующая нагрузка — ГВС (средняя): 104 Гкал/ч [megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_existing/hws_avg]
+Существующая нагрузка — ГВС (максимальная): 1055 Гкал/ч [megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_existing/hws_max]
+Существующая нагрузка — кондиционирование: 106 Гкал/ч [megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_existing/conditioning]
+Существующая нагрузка — прочее: 107 Гкал/ч [megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_existing/anything]
+Существующая нагрузка — сумма со средней нагрузкой ГВС: 522 Гкал/ч [megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_existing/hws_avg_sum]
+Существующая нагрузка — сумма с максимальной нагрузкой ГВС: 1473 Гкал/ч [megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_existing/hws_max_sum]
+Нагрузка после реконструкции — отопление: 114 Гкал/ч [megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_after_reconstruction/heating]
+Нагрузка после реконструкции — вентиляция: 115 Гкал/ч [megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_after_reconstruction/ventilation]
+Нагрузка после реконструкции — ГВС (средняя): 116 Гкал/ч [megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_after_reconstruction/hws_avg]
+Нагрузка после реконструкции — ГВС (максимальная): 117 Гкал/ч [megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_after_reconstruction/hws_max]
+Нагрузка после реконструкции — кондиционирование: 118 Гкал/ч [megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_after_reconstruction/conditioning]
+Нагрузка после реконструкции — прочее: 119 Гкал/ч [megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_after_reconstruction/anything]
+Нагрузка после реконструкции — сумма со средней нагрузкой ГВС: 582 Гкал/ч [megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_after_reconstruction/hws_avg_sum]
+Нагрузка после реконструкции — сумма с максимальной нагрузкой ГВС: 583 Гкал/ч [megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_after_reconstruction/hws_max_sum]
+Изменение нагрузки — отопление: 12 Гкал/ч [megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_additional/heating]
+Изменение нагрузки — вентиляция: 12 Гкал/ч [megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_additional/ventilation]
+Изменение нагрузки — ГВС (средняя): 12 Гкал/ч [megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_additional/hws_avg]
+Изменение нагрузки — ГВС (максимальная): -938 Гкал/ч [megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_additional/hws_max]
+Изменение нагрузки — кондиционирование: 12 Гкал/ч [megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_additional/conditioning]
+Изменение нагрузки — прочее: 12 Гкал/ч [megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_additional/anything]
+Изменение нагрузки — сумма со средней нагрузкой ГВС: 60 Гкал/ч [megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_additional/hws_avg_sum]
+Изменение нагрузки — сумма с максимальной нагрузкой ГВС: -890 Гкал/ч [megaform_moeklist/megaform_moek/stage_of_construction_list/stage_of_construction/thermal_load_additional/hws_max_sum]
+
+Кадастровые номера земельных участков для сверки: не подтверждены.
+Кадастровый номер участка не подтверждён в проверенных структурированных полях XML и доступном текстовом слое документов.
+В исходной форме наименование объекта — «тест». Значения приведены как заполненные тестовые поля, без подтверждения приложениями.

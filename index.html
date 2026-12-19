@@ -1058,6 +1058,11 @@ dialog.exampleReaderDialog{width:min(980px,96vw)}
 .sheet-comparison th,.sheet-comparison td{padding:.5rem .65rem;text-align:left;vertical-align:top;white-space:normal;border-bottom:1px solid currentColor;border-color:color-mix(in srgb,currentColor 18%,transparent);}
 .sheet-comparison tbody th{font-weight:600;}
 
+
+.v8-work .pagehead{margin-bottom:0}.v8-work h2,.v8-work h3{margin:0 0 12px}.v8-tabs,.v8-filters,.v8-geonav,.v8-keyline,.v8-pager{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.v8-tabs{border-bottom:1px solid var(--line);gap:14px}.v8-tabs a{padding:10px 3px;color:var(--muted);border-bottom:2px solid transparent}.v8-tabs a[aria-current]{color:var(--blue);border-color:currentColor;font-weight:650}.v8-filters{margin-bottom:2px}.v8-filters b{font-variant-numeric:tabular-nums}.v8-case-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:16px}.v8-case{display:grid;align-content:space-between;gap:10px}.v8-case h3{font-size:1.04rem;line-height:1.45;margin:0}.v8-case small,.v8-source small{color:var(--muted)}.v8-keyline{align-items:flex-start;flex-direction:column;overflow-wrap:anywhere;font-size:.86rem;color:var(--muted)}.v8-work .actpair{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.v8-sources{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr));gap:12px;margin:6px 0 16px}.v8-source{display:flex;align-items:center;gap:12px;padding:18px;border:1px solid var(--line);border-radius:11px;background:var(--surface)}.v8-source span{flex:1}.v8-source small{display:block;margin-top:3px}.v8-table{width:100%;text-align:left}.v8-table th,.v8-table td{padding:12px 10px}.v8-work .field{margin:12px 0}.v8-work .field input{width:min(100%,570px)}.v8-map{width:100%;height:auto;max-height:340px;color:var(--blue);background:var(--surface);border:1px solid var(--line);border-radius:9px;margin:14px 0}.v8-rawtext{max-height:40vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}.v8-geonav{justify-content:space-between}.v8-pager{margin:12px 0}.v8-work select{max-width:100%}.v8-case h3 a,.v8-table a{overflow-wrap:anywhere}
+@media (min-width:951px){html[data-online] #top .head{gap:12px}html[data-online] #top .head nav{gap:clamp(7px,1vw,17px);min-width:0;overflow-x:auto;scrollbar-width:thin}html[data-online] #top nav em{display:none}html[data-online] #top .head nav a{flex-shrink:0}}
+@media (max-width:650px){.v8-tabs{flex-wrap:nowrap;overflow-x:auto;margin-inline:-4px}.v8-tabs a{white-space:nowrap}.v8-filters .btn{font-size:.84rem}.v8-table th,.v8-table td{padding:8px}.v8-geonav .btn{padding-inline:7px}.v8-keyline{font-size:.8rem}}
+
 </style>
 </head>
 <body>
@@ -1072,7 +1077,7 @@ dialog.exampleReaderDialog{width:min(980px,96vw)}
 const KSIO_DIR_PLACEHOLDER='C:\\ДГП\\КСИО\\GeoJSON\\';
 const PARCEL_DIR_PLACEHOLDER='C:\\ДГП\\Участки\\GeoJSON\\';
 const UNKNOWN='Не определено', FOUND='Определено', UNCHECKED='Не проверялось';
-const geoTitle=['Статус','Категория объекта','Предварительная идентификация по общей базе','Соответствие кадастровому номеру КСИО','КСИО: Реквизиты правового акта','Время (этап 2)'];
+const geoTitle=['Статус','Категория объекта','Предварительная идентификация по общей базе','Соответствие кадастровому номеру КСИО','Идентификатор КСИО','Время (этап 2)'];
 const idExportHeaders=['Статус проверки КСИО','Категория объекта (этап 2)',geoTitle[3],geoTitle[4],geoTitle[2],
  'Строка совпадения в общей базе','Кадастровый номер в общей базе','Строка совпадения в КСИО','Кадастровый номер в КСИО'];
 const toText=x=>typeof x==='string'?x.trim():typeof x==='number'&&Number.isSafeInteger(x)?String(x):'';
@@ -1192,6 +1197,8 @@ function dualResult(c,ksio=geo,full=parcels){
  const ksioKnown=fixed||!!ksio?.byCad?.size&&!ksio.unavailable;
  const checks=rows.map((cad,i)=>{
   const k=cadKey(cad);
+  if (!k && onlineMode() && (!fixed || c.sourceRevision))
+   return {cad,parcel:null,ksio:null,act:''};
   if(fixed){
    const rec=c.cadChecks?.[i];
    return {cad,parcel:parcelKnown?(rec?.parcel??pm.row===i+1):null,
@@ -1202,7 +1209,9 @@ function dualResult(c,ksio=geo,full=parcels){
  });
  const info=resultsOf(c,km.record,rows);
  if(!ksioKnown)Object.assign(info,{status:UNCHECKED,match:UNCHECKED,act:UNCHECKED});
- const parcelStatus=parcelKnown?(pm.record?FOUND:UNKNOWN):UNCHECKED;
+ const noInput=onlineMode() && (!fixed || c.sourceRevision) && !rows.some(cadKey);
+ if(noInput)Object.assign(info,{match:UNCHECKED,act:UNCHECKED});
+ const parcelStatus=parcelKnown&&!noInput?(pm.record?FOUND:UNKNOWN):UNCHECKED;
  return {rows,km,pm,checks,info,parcelStatus,parcelKnown,ksioKnown,fixed};
 }
 function idExport(c,index=geo,full=parcels){
@@ -1340,7 +1349,7 @@ const syncCaption='Актуализация реестра';
 function registryActions(){
  if(!canEdit())return viewBadge();
  const sync=button(syncCaption,'sync','reset','syncButton');
- if(isOnlineWorkspace())return '<div class="actpair syncActions"><a href="#examples" class="btn primary">'+icon('folder')+'Открыть примеры</a>'+sync+'</div>';
+ if(isOnlineWorkspace())return '<div class="actpair syncActions">'+v8NewButton()+'<a href="#examples" class="btn">'+icon('folder')+'Кейсы версии 8</a>'+sync+'</div>';
  const folders=canSync()?button('Папки','paths','folder','primary'):'';
  return '<div class="actpair syncActions muted">'+sync+geoLoadButton('primary')+parcelLoadButton('primary')+folders+'</div>';
 }
@@ -1398,7 +1407,7 @@ function owner(c){
 function intakeActions(c){
  if(!isWaiting(c)||!ownCase(c))return '';
  const take=catalogsLoaded()?button('Добавить','take:'+c.uid,'','primary smallbtn'):
-  '<button type="button" class="btn smallbtn intakeOff" disabled title="Сначала загрузите оба GeoJSON">Добавить</button>';
+  '<button type="button" class="btn smallbtn intakeOff" disabled title="Подождите завершения загрузки рабочих баз">Добавить</button>';
  return '<div class="actpair">'+take+button('Отклонить','deny:'+c.uid,'','smallbtn deny')+'</div>';
 }
 function queueTime(t){
@@ -1517,12 +1526,16 @@ function catalogUploaded(kind){
 }
 function catalogsLoaded(){return catalogUploaded('ksio')&&catalogUploaded('parcels')}
 
-function applyCatalog({rows,meta},kind='ksio'){
+function applyCatalog({rows,meta,byCad},kind='ksio'){
  if(!Array.isArray(rows)||!Number.isInteger(meta?.version))throw Error('Не получены данные справочника «'+catalogViews[kind].label+'».');
  const current=catalogOf(kind);
  if(current.version>meta.version)return current;
  const next={...newIndex(meta.title,kind),...meta,kind,rows,count:rows.length,unavailable:false};
- for(let ref=0;ref<rows.length;ref++){
+ if(byCad instanceof Map && meta.sourceRevision){
+  next.byCad=byCad;
+  next.empty=meta.emptyNames||0;
+  next.conflicts=meta.conflicts||0;
+ }else for(let ref=0;ref<rows.length;ref++){
   const record=rows[ref],key=cadKey(record.cad);
   if(!key||next.byCad.has(key))throw Error('В справочнике «'+catalogViews[kind].label+'» пустой или повторный кадастровый номер.');
   if(kind==='parcels'){
@@ -1559,9 +1572,11 @@ function sourceName(kind='ksio'){
  return esc(data.title)+(data.byCad.size?' · Номеров '+data.byCad.size.toLocaleString('ru-RU'):' · Нет записей');
 }
 function geoLoadButton(style='primary'){
+ if(isOnlineWorkspace())return v8CatalogAnchor('ksio');
  return button('Загрузить КСИО из GeoJSON','geoDialog','folder',style);
 }
 function parcelLoadButton(style='primary'){
+ if(isOnlineWorkspace())return v8CatalogAnchor('parcels');
  return button('Загрузить участки из GeoJSON','parcelDialog','files',style);
 }
 function focusCatalog(kind='ksio'){
@@ -1673,7 +1688,7 @@ function renderCatalogRows(only){
   }
   if(view.offset>=records.length)view.offset=0;
   const list=records.slice(view.offset,view.offset+geoRowsPerPage);
-  const headers=full?'<th>Кадастровый номер</th><th>Источник</th>':'<th>Кадастровый номер</th><th>КСИО: Реквизиты правового акта</th><th>Источник / листы</th>'+(canEdit()?'<th></th>':'');
+  const headers=full?'<th>Кадастровый номер</th><th>Источник</th>':'<th>Кадастровый номер</th><th>Идентификатор КСИО</th><th>Источник / листы</th>'+(canEdit()?'<th></th>':'');
   const body=list.map(r=>full?
    `<tr><td>${esc(r.cad)}</td><td>${esc(r.file||data.title)}</td></tr>`:
    `<tr><td>${esc(r.cad)}</td><td>${r.act?esc(r.act):'<span class="noName">Не определено</span>'}${r.names?.length>1?'<small>Найдено несколько названий</small>':''}</td><td>${esc(r.file||r.sheets||'Ручной ввод')}</td>${canEdit()?'<td>'+button('Изменить','ref-'+data.byCad.get(cadKey(r.cad)).ref,'edit','plain')+'</td>':''}</tr>`).join('');
@@ -1716,7 +1731,7 @@ function identification(c){
  const materials=phase(c)===2?ksioMaterials(c,km.record):'';
  return `<div class="ident dualIdent">
  <div class="cadVerdicts${materials?' withMaterials':''}">${comparison(true)}${materials?'<div class="ksioVerdictColumn">'+comparison(false)+materials+'</div>':comparison(false)}</div>
- ${materials?'':'<div class="cadAct"><span>КСИО: Реквизиты правового акта</span><strong>'+esc(info.act)+'</strong></div>'}
+ ${materials?'':'<div class="cadAct"><span>Идентификатор КСИО</span><strong>'+esc(info.act)+'</strong></div>'}
  ${km.record?.sheets?'<div class="geoEvidence">'+icon('doc',16)+'Листы по объекту · '+esc(km.record.sheets)+'</div>':''}
  ${km.record?.names?callout('Для номера найдено несколько названий. Проверьте их перед формированием заключения.','warn'):''}
  <div class="cadCheckHeader"><h3>Номера в заявке</h3><span>Этап 2 · ${timer(c,1)}</span></div>
@@ -1733,7 +1748,7 @@ function identification(c){
 }
 function idForm(c){
  const ok=catalogsLoaded(),match=matchAt(c,geo);
- const notice=!catalogReady()?'Обновите страницу для получения актуальных данных.':!ok?'Чтобы продолжить, загрузите оба файла GeoJSON.':
+ const notice=!catalogReady()?'Обновите страницу для получения актуальных данных.':!ok?'Для продолжения необходимы обе рабочие базы. Обновите страницу для повторной загрузки.':
   !cadRows(c).some(cadKey)?'Кадастровый номер не указан. Вернитесь к данным заявки, чтобы его добавить.':
   !match?'Совпадение в КСИО не найдено. Проверьте номера или перейдите к ручной сверке.':
   !match.act?'Первое совпадение в КСИО не содержит названия. Проверьте реквизиты на следующем этапе.':'';
@@ -1792,7 +1807,7 @@ const operatorActions=new Set(['cadAdd','stageBack','parcelDialog','newStaff','p
  'reject','rejectYes','register','checkcase','issue','resume','revise','reviseYes','returnBare','returnDoc','office','yesFinish']);
 function canInvoke(action,data=db){
  if(typeof action!=='string')return false;
- if(isOnlineWorkspace()&&action==='paths')return false;
+ if(isOnlineWorkspace()&&(['paths','geoDialog','parcelDialog','pickFolder','pickFiles','geoApply','addref'].includes(action)||action.startsWith('ref-')))return false;
  if(standalone()&&(['paths','journalReload','add-resources'].includes(action)||action.startsWith('journalDetail-')))return false;
  if(viewerActions.has(action)||action.startsWith('sort-')||action.startsWith('paper-'))return true;
  return canEdit(data)&&(operatorActions.has(action)||['staffRole-','cadRemove-','journalDetail-','ref-','take:','deny:'].some(prefix=>action.startsWith(prefix)));
@@ -2647,7 +2662,7 @@ function useState(data){
  db=data;
  clockSkew=data.serverTime-Math.floor(Date.now()/1000);
  nav=[...navBase];
- if(isOnlineWorkspace())nav.push(['examples','Примеры','folder']);
+ if(isOnlineWorkspace())nav.push(['examples','Кейсы версии 8','folder'],['shared','Общий архив','files']);
  if(canEdit()&&!standalone())nav.push(['journal','Журнал актуализаций','clock']);
  if(!canEdit())lastRuns=[];
 }
@@ -2847,7 +2862,7 @@ async function drawJournal(){
  if(!canEdit())return;
  main.innerHTML=`<div class="wrap"><div class="pagehead"><div><h1>Журнал актуализаций</h1>
  <p>Поступления по всем ресурсам · Московское время</p></div><div class="actpair">${isOnlineWorkspace()?'':button('Папки','paths','folder')}${button('Обновить журнал','journalReload','reset','primary')}</div></div>
- <div id="runHistory"><p>Загрузка журнала…</p></div></div>`;
+ <div id="runHistory"><p>Загрузка журнала…</p></div>${isOnlineWorkspace()?`<section class="surface panel section"><h2>Регистрации в версии 8</h2>${v8RecordsTable(v8Events())}</section>`:''}</div>`;
  const target=$('#runHistory');
  try{
   const {runs}=await api('/journal');
@@ -2894,7 +2909,7 @@ async function act(a){
   if(a==='cadAdd'||a.startsWith('cadRemove-')){changeCadRows(c,a);return}
   if(a==='stageBack'){await goBackOneStage(c);return}
   if(a.startsWith('take:')){
-   if(!catalogsLoaded()){toast('Для приёма заявки загрузите оба GeoJSON.');return}
+   if(!catalogsLoaded()){toast('Для приёма заявки дождитесь загрузки рабочих баз.');return}
    const item=getCase(a.slice(5));
    if(!ownCase(item))return;
    await updateCase(item,'take');filters=blankFilters();
@@ -2934,7 +2949,7 @@ async function act(a){
     toast(repeat?'Данные обновлены. Номер дела сохранён.':'Присвоен номер дела '+c.id);break;
    }
    case 'checkcase':
-    if(!catalogsLoaded()){toast('Для идентификации загрузите оба GeoJSON.');break}
+    if(!catalogsLoaded()){toast('Дождитесь загрузки рабочих баз для идентификации.');break}
     await updateCase(c,'check',{geoVersion:geo.version,parcelVersion:parcels.version});draw();break;
    case 'issue':if(!validForm())break;validate3(c);await updateCase(c,'issue',{fields:editableFields(c)});go('paper/'+c.id);toast('Заключение сформировано');break;
    case 'resume':go('case/'+c.id);break;
@@ -2986,7 +3001,7 @@ function intakeStatus(compact=false){
   return `<a href="#refs/${route}" class="dataset ${active?'loaded':''}" title="${esc(active?ref.title:'Открыть справочник')}">${icon(active?'check':'folder',16)}<span>${title}</span><b>${active?ref.byCad.size.toLocaleString('ru-RU'):'Нет файла'}</b></a>`;
  };
  const info=enabled?(standalone()?'Оба файла загружены в браузер':'Можно брать заявки в работу'):
-  (!catalogReady()?'Обновите страницу для получения справочников':'Чтобы взять заявку в работу, загрузите оба GeoJSON');
+  (!catalogReady()?'Обновите страницу для получения справочников':'Для приёма дождитесь загрузки обеих рабочих баз');
  return `<div class="intakeStatus ${enabled?'bothReady':''} ${compact?'intakeCard':''}"><div class="datasetRow">${sources.map(item).join('')}</div>
   <div class="intakeTip" role="status">${icon(enabled?'check':'info',17)}${info}</div>
   ${compact&&!enabled?'<div class="actpair">'+geoLoadButton()+parcelLoadButton()+'</div>':''}</div>`;
@@ -3077,7 +3092,7 @@ function ksioMaterials(c,record){
  if(!record||standalone()||!ownCase(c)||![2,3].includes(phase(c)))return '';
  const ids=record.names?.length?record.names:[record.act||''];
  return '<div class="ksioActions">'+ids.map((value,i)=>`<div class="materialLine">
-   <div><small>${phase(c)===2?'КСИО: Реквизиты правового акта':'Идентификатор КСИО'}</small><strong>${esc(value||UNKNOWN)}</strong>
+   <div><small>${phase(c)===2?'Идентификатор КСИО':'Идентификатор КСИО'}</small><strong>${esc(value||UNKNOWN)}</strong>
    ${value?'<small class="materialFolder">Папка · '+esc(value.replace(/[\\/:*?"<>|]/g,'_'))+'</small>':'<small class="materialFolder">В источнике не заполнено поле shortNameKsio</small>'}</div>
    <button type="button" class="btn" data-ksio-zip="${i}" aria-label="Скачать архив КСИО ${esc(value)}">${icon('export',18)}Скачать архив КСИО</button>
  </div>`).join('')+'</div>';
@@ -3154,7 +3169,7 @@ const onlineClock = () => Math.floor(Date.now() / 1000);
 const onlineStage1 = ['incoming','object','address','applicant','rso','category','cad','resource'];
 const onlineStage3 = ['kind','basis','actions','act','sheets','border','result','note'];
 const onlineKinds = ['ksio','parcels'];
-const onlineContext = {manifest:null, sourceSets:new Map(), connection:null, ready:null, profile:null};
+const onlineContext = {manifest:null, indexes:new Map(), connection:null, ready:null, profile:null};
 function onlineCheck(ok, message, status=400) {
  if (!ok) throw Object.assign(new Error(message), {status});
 }
@@ -3177,32 +3192,49 @@ function onlineManifest() {
   onlineCheck(result.version===1 && Array.isArray(result.cases) && result.cases.length &&
    onlineKinds.every(k=>Array.isArray(result.catalogs?.[k])&&result.catalogs[k].length),
    'Не удалось прочитать перечень учебных заявок и GeoJSON.');
-  const editions=[...new Set(result.catalogs.ksio.map(f=>f.edition))].filter(id=>
-   id && result.catalogs.parcels.some(f=>f.edition===id));
-  const catalogSets=[...editions,'all'].map(id=>{
-   const set={id,title:id==='all'?'Все исходные GeoJSON':'Версия '+id};
-   for (const kind of onlineKinds) set[kind]=result.catalogs[kind].filter(f=>id==='all'||f.edition===id).map(f=>f.url);
-   return set;
-  });
-  return {...result,catalogSets};
+  for(const kind of onlineKinds){
+   const entries=result.catalogs[kind];
+   onlineCheck(entries.length===1 && entries[0].edition==='v8-original' &&
+    typeof entries[0].sourceSha256==='string' && Number.isSafeInteger(entries[0].stats?.unique) &&
+    entries[0].stats.unique>0,'Нужна исходная пара справочников версии 8.');
+  }
+  onlineCheck(typeof result.datasetRevision==='string'&&result.datasetRevision,'Не указана версия городских справочников.');
+  return {...result,archiveEvents:result.archiveEvents||[],catalogSets:[{
+   id:'v8-original',title:'Исходные справочники версии 8',
+   ksio:[result.catalogs.ksio[0].url],parcels:[result.catalogs.parcels[0].url]
+  }]};
  })().catch(error=>{onlineContext.manifest=null;throw error});
  return onlineContext.manifest;
 }
-async function onlineSourceSet(id) {
- const manifest=await onlineManifest();
- const set=manifest.catalogSets.find(row=>row.id===id);
- onlineCheck(set,'Выберите набор GeoJSON из перечня примеров.');
- if (!onlineContext.sourceSets.has(id)) onlineContext.sourceSets.set(id,Promise.all(onlineKinds.map(async kind=>{
-  const sources=manifest.catalogs[kind].filter(file=>set[kind].includes(file.url));
-  const title=sources.length===1?sources[0].title:(kind==='ksio'?'КСИО':'Участки')+' · '+set.title;
-  const index=newIndex(title,kind);
-  for (const source of sources) indexFile(index,await (await onlineSource(source.url)).text(),source.title);
-  completeIndex(index);
-  const rows=Array.from(index.byCad.values());
-  onlineCheck(rows.length>0,'В исходном GeoJSON отсутствуют кадастровые номера.');
-  return [kind,{rows,meta:{title,files:index.files,manual:false,count:rows.length}}];
- })).then(pairs=>Object.fromEntries(pairs)).catch(error=>{onlineContext.sourceSets.delete(id);throw error}));
- return onlineContext.sourceSets.get(id);
+async function onlineCatalogData(kind, manifest) {
+ const file=manifest.catalogs[kind][0];
+ if (!onlineContext.indexes.has(kind)) onlineContext.indexes.set(kind,(async()=>{
+  let source;
+  if (file.gzipUrl) {
+   try {
+    const {readGzipJSON}=await import(new URL('examples/catalogs/read-gzip.mjs',onlineRoot()).href);
+    source=await readGzipJSON(await onlineSource(file.gzipUrl));
+   } catch (error) {
+    if (file.url===file.gzipUrl || !file.url) {
+     throw Error('Не удалось прочитать индекс '+file.title+': '+error.message);
+    }
+    // Более ранние пакеты могли включать отдельную несжатую копию.
+   }
+  }
+  if (!source) source=await (await onlineSource(file.url)).json();
+  onlineCheck(source.schema==='dgp-rows-v1' && source.kind===kind &&
+   source.sourceSha256===file.sourceSha256 && Array.isArray(source.rows) &&
+   source.rows.length===file.stats.unique, 'Индекс источника изменился. Обновите страницу для получения согласованных данных.');
+  const byCad=new Map();
+  for (const row of source.rows) {
+   const key=cadKey(row.cad);
+   onlineCheck(key && !byCad.has(key) && (kind==='parcels' || typeof row.act==='string'),
+    'Некорректная запись в индексе исходного GeoJSON.');
+   byCad.set(key,row);
+  }
+  return {kind,rows:source.rows,byCad};
+ })().catch(error=>{onlineContext.indexes.delete(kind);throw error}));
+ return onlineContext.indexes.get(kind);
 }
 function onlineConnection() {
  if (!onlineContext.connection) onlineContext.connection=new Promise((resolve,reject)=>{
@@ -3243,7 +3275,9 @@ function onlineExampleCase(source, number, t, employee='') {
  const value=Object.fromEntries([...onlineStage1,...onlineStage3].map(key=>[key,source[key]||'']));
  const cads=cadRows(source);
  return {...value, num:number,uid:'in'+number,number:String(number).padStart(5,'0'),
-  exampleId:source.exampleId,branch:source.branch,archive:source.archive||'',base:source.base||'',
+  exampleId:source.exampleId||'',origin:source.origin||(source.sourceNumber?'archive':'training'),
+  sourceNumber:source.sourceNumber??null,sourceReceived:source.sourceReceived??null,applicationDate:source.applicationDate||'',
+  branch:source.branch,archive:source.archive||'',base:source.base||'',
   employee,id:'',route:'',docNo:'',docDate:'',kind:source.kind||'Ручной',registered:day(t),received:t,
   start:null,saved:null,checked:null,match:null,end:null,rejected:null,docAt:null,idAt:null,
   stageLog:[],cads,cad:cads.find(v=>cadKey(v))||'',rev:1,issuedOnce:false};
@@ -3257,27 +3291,56 @@ function onlineRun(s, added, existing, actor, time) {
  s.runs.unshift(run);
  return run;
 }
-function onlineInstallSet(s, sources, id, store, t) {
+function onlineSourceState(s,manifest,t) {
  for (const kind of onlineKinds) {
-  const {rows,meta}=sources[kind];
-  s.catalogs[kind]={...meta,version:(s.catalogs[kind]?.version||0)+1,loaded:t};
-  store.put(rows,kind);
+  const file=manifest.catalogs[kind][0];
+  s.catalogs[kind]={title:file.title,version:(s.catalogs[kind]?.version||0)+1,
+   files:1,loaded:t,count:file.stats.unique,manual:false,sourceRevision:manifest.datasetRevision,
+   sourceSha256:file.sourceSha256,emptyNames:file.stats.emptyNames,conflicts:file.stats.conflicts};
  }
- s.exampleCatalogId=id;
+ s.exampleCatalogId='v8-original';
+ s.sourceRevision=manifest.datasetRevision;
+}
+function onlineArchiveSeeds(s,manifest) {
+ const added=[],known=new Set(s.cases.map(c=>c.exampleId)), t=onlineClock();
+ for (const source of manifest.cases) {
+  if (known.has(source.exampleId)) continue;
+  const primary=manifest.archiveEvents.find(event=>event.exampleId===source.exampleId && !event.duplicateOf);
+  const eventTime=primary && Date.parse(primary.registeredAt);
+  if (primary) onlineCheck(Number.isFinite(eventTime),'Проверьте время архивной регистрации.');
+  const record={...source,sourceNumber:primary?.number??source.sourceNumber??null,
+   sourceReceived:primary?.registeredAt??null};
+  const proposed=source.num??(record.sourceNumber?100+Number(record.sourceNumber):undefined);
+  const num=Number.isSafeInteger(proposed) && proposed>0 && !s.cases.some(c=>c.num===proposed)
+   ?proposed:onlineNextNum(s);
+  const c=onlineExampleCase(record,num,primary?Math.floor(eventTime/1000):t);
+  s.cases.push(c);added.push(c);known.add(source.exampleId);
+ }
+ return added;
 }
 function onlineReady() {
  if (!onlineContext.ready) onlineContext.ready=(async()=>{
-  if (await onlineTransaction(['state'],false,({state})=>!!state)) return;
   const manifest=await onlineManifest();
-  const id=manifest.catalogSets.find(set=>set.id==='8.1')?.id||manifest.catalogSets[0].id;
-  const sources=await onlineSourceSet(id);
+  const current=s=>s?.schema===2 && s.sourceRevision===manifest.datasetRevision &&
+   manifest.cases.every(source=>s.cases.some(c=>c.exampleId===source.exampleId));
+  if (await onlineTransaction(['state'],false,({state})=>current(state))) return;
   await onlineTransaction(['state'],true,({state},store)=>{
-   if (state) return; // Первая вкладка уже закончила подготовку.
-   const t=onlineClock(), staff=[firstOperator];
-   const s={schema:1,version:1,staff,roles:{[firstOperator]:OPERATOR},resources:resTypes.slice(0,4),
-    catalogs:{},counters:{},runs:[],cases:manifest.cases.map(c=>onlineExampleCase(c,c.num,t))};
-   onlineInstallSet(s,sources,id,store,t);
-   onlineRun(s,s.cases,0,'Учебный комплект',t);
+   if (current(state)) return;
+   onlineCheck(!state||[1,2].includes(state.schema),'В браузере находится более новая версия реестра. Обновите страницу.');
+   const t=onlineClock(),s=state||{version:0,staff:[firstOperator],roles:{[firstOperator]:OPERATOR},
+    resources:resTypes.slice(0,4),catalogs:{},counters:{},runs:[],cases:[]};
+   if (s.sourceRevision!==manifest.datasetRevision || s.schema===1) {
+    onlineSourceState(s,manifest,t);
+    // В ранних версиях здесь лежали копии учебных GeoJSON. Старые заключения
+    // содержат собственные снимки и не зависят от этих ключей.
+    for(const k of onlineKinds) store.delete(k);
+   }
+   for(const source of manifest.cases) {
+    if(source.resource && !s.resources.includes(source.resource)) s.resources.push(source.resource);
+   }
+   const added=onlineArchiveSeeds(s,manifest);
+   if (added.length) onlineRun(s,added,0,'Загрузка опубликованного реестра',t);
+   s.schema=2;s.version++;
    store.put(s,'state');
   });
  })().catch(error=>{onlineContext.ready=null;throw error});
@@ -3293,6 +3356,7 @@ function onlineActor(s) {
 function onlineVisible(c, actor, s) {
  const visible={...c};
  if (c._reviewKey) for (const key of ['act','sheets','border','result']) visible[key]='';
+ delete visible.localRequestId;
  delete visible._reviewKey;
  delete visible._defaultBasis;
  if (s.roles[actor]!==OPERATOR||actor!==c.employee||![1,2,3].includes(phase(c))) delete visible.archive;
@@ -3301,7 +3365,7 @@ function onlineVisible(c, actor, s) {
 function onlineState(s,actor) {
  return {employee:actor,staff:s.staff,roles:s.roles,cases:s.cases.map(c=>onlineVisible(c,actor,s)),
   resources:s.resources,version:s.version,serverTime:onlineClock(),geo:s.catalogs.ksio,parcels:s.catalogs.parcels,
-  exampleCatalogId:s.exampleCatalogId,enabledMaterialIds:s.enabledMaterialIds||[],configured:true,paths:null,defaultPaths:null,destinations:null};
+  sourceRevision:s.sourceRevision,exampleCatalogId:s.exampleCatalogId,enabledMaterialIds:s.enabledMaterialIds||[],configured:true,paths:null,defaultPaths:null,destinations:null};
 }
 function onlineStaff(s,body) {
  const name=onlineText(body.name,90,true).trim().replace(/\s+/gu,' ');
@@ -3327,8 +3391,8 @@ function onlineStaff(s,body) {
  s.roles={...s.roles,[who]:body.role};
 }
 function onlineIdentify(c,s,values) {
- const pairs=onlineKinds.map(kind=>({kind,byCad:new Map(values[kind].map(row=>[cadKey(row.cad),row]))}));
- const result=dualResult(c,...pairs);
+ const result=dualResult(c,values.ksio,values.parcels);
+ c.sourceRevision=s.sourceRevision;
  c.match=result.km.record??null;c.matchRow=result.km.row??null;
  c.parcelMatch=result.pm.record??null;c.parcelRow=result.pm.row??null;c.cadChecks=result.checks;
  c.geoTitle=s.catalogs.ksio.title;c.geoVersion=s.catalogs.ksio.version;
@@ -3397,7 +3461,7 @@ function onlineOperate(s,actor,body,values) {
      'Справочник изменён. Обновите страницу и повторите идентификацию.',409);
     onlineIdentify(c,s,values);
     if (c._reviewKey!==onlineReviewKey(c)) {
-     c.act=c.match?.act||UNKNOWN;c.sheets=c.match?.sheets||'';c.result='';c.border='';
+     c.act='';c.sheets='';c.result='';c.border='';
     }
     delete c._reviewKey;c.checked=t;break;
    }
@@ -3406,7 +3470,7 @@ function onlineOperate(s,actor,body,values) {
     if (stage===2) c.saved=null;
     else {
      c._reviewKey=onlineReviewKey(c);c.checked=null;c.match=null;
-     for (const k of ['parcelMatch','parcelRow','matchRow','cadChecks','geoTitle','parcelTitle','geoVersion','parcelVersion']) delete c[k];
+     for (const k of ['parcelMatch','parcelRow','matchRow','cadChecks','geoTitle','parcelTitle','geoVersion','parcelVersion','sourceRevision']) delete c[k];
     }
     break;
    case 'revise':
@@ -3429,57 +3493,28 @@ function onlineOperate(s,actor,body,values) {
  c.rev++;
  return onlineVisible(c,actor,s);
 }
-function onlineCatalog(s,kind,old,body,store) {
- const previous=s.catalogs[kind];
- onlineCheck(body.version===previous.version,'Справочник изменён. Обновите страницу.',409);
- const meta={...previous,version:previous.version+1,loaded:onlineClock()};
- let rows;
- if (body.op==='upload') {
-  onlineCheck(Array.isArray(body.rows)&&body.rows.length&&Number.isSafeInteger(body.files)&&body.files>0,
-   'Нет записей для загрузки.');
-  onlineText(body.title,500,true);
-  rows=body.rows.map(row=>{
-   onlineCheck(row&&typeof row==='object','Некорректная запись справочника.');
-   const cad=onlineText(toText(row.cad),10000,true);
-   const item={cad};
-   if (row.file) item.file=onlineText(row.file,10000);
-   if (kind==='ksio') {
-    item.act=onlineText(row.act,10000);
-    if (row.names) {
-     onlineCheck(Array.isArray(row.names),'Идентификаторы КСИО должны быть списком.');
-     item.names=row.names.map(name=>onlineText(name,10000,true));
-    }
-   } else onlineCheck(!Object.hasOwn(row,'act')&&!Object.hasOwn(row,'names'),'Для общей базы выберите файл участков.');
-   return item;
-  });
-  Object.assign(meta,{files:body.files,title:body.title,manual:false});
- } else {
-  onlineCheck(kind==='ksio','Для обновления общей базы загрузите GeoJSON.');
-  const item={cad:onlineText(body.cad,320,true).trim(),act:onlineText(body.act,320,true).trim(),
-   sheets:onlineText(body.sheets||'').trim()};
-  rows=old.slice();
-  const i=body.previous?rows.findIndex(row=>cadKey(row.cad)===cadKey(body.previous)):-1;
-  onlineCheck(!body.previous||i!==-1,'Объект не найден. Обновите страницу.',409);
-  rows[i===-1?rows.length:i]=item;
- }
- const keys=new Set(rows.map(r=>cadKey(r.cad)));
- onlineCheck(!keys.has('')&&keys.size===rows.length,'В справочнике есть пустые или повторяющиеся кадастровые номера.');
- meta.count=rows.length;
- s.catalogs[kind]=meta;s.exampleCatalogId='custom';
- store.put(rows,kind);
- return {meta,rows};
+function onlineCreateCase(s,actor,body) {
+ const token=onlineText(body.requestId,90,true);
+ onlineCheck(/^[a-zA-Z0-9_-]{12,90}$/.test(token),'Обновите форму, чтобы создать новую проверку.');
+ const original=s.cases.find(c=>c.localRequestId===token);
+ if(original)return original;
+ const object=onlineText(body.object,320,true).trim();
+ onlineCheck(s.resources.includes(body.resource),'Выберите ресурс из справочника.');
+ const data={origin:'manual',object,resource:body.resource,cads:body.cads??['']};
+ for(const k of ['incoming','applicant','address','rso','category'])data[k]=onlineText(body[k]??'').trim();
+ onlineCheck(Array.isArray(data.cads) && data.cads.every(v=>typeof v==='string'&&v.length<=320),'Проверьте номера участков.');
+ data.branch=({'Теплоснабжение':'ТС','Электроснабжение':'ЭС','Водоснабжение':'ВС','Водоотведение':'ВО'})[data.resource]||'';
+ const t=onlineClock(),c=onlineExampleCase(data,onlineNextNum(s),t,actor);
+ c.localRequestId=token;
+ s.cases.push(c);
+ return c;
 }
 function onlineNextNum(s) {
  s.lastNum=s.cases.reduce((highest,c)=>Math.max(highest,c.num),s.lastNum||0)+1;
  return s.lastNum;
 }
 function onlineSynchronize(s,manifest,actor) {
- const t=onlineClock(), added=[], known=new Set(s.cases.map(c=>c.exampleId));
- for (const source of manifest.cases) {
-  if (known.has(source.exampleId)) continue;
-  const c=onlineExampleCase(source,onlineNextNum(s),t);
-  s.cases.push(c);added.push(c);known.add(source.exampleId);
- }
+ const t=onlineClock(),added=onlineArchiveSeeds(s,manifest);
  return onlineRun(s,added,manifest.cases.length-added.length,actor,t);
 }
 async function onlineApi(path, body) {
@@ -3488,15 +3523,18 @@ async function onlineApi(path, body) {
  await onlineReady();
  const writable=body!==undefined&&path!=='/profile', keys=['state'];
  const kind=path==='/parcels'?'parcels':path==='/catalog'?'ksio':null;
- const exampleRequest=path.startsWith('/examples/')||path==='/sync'||path==='/reset-examples';
- const manifest=exampleRequest?await onlineManifest():null;
- const id=path==='/reset-examples'?(manifest.catalogSets.find(set=>set.id==='8.1')?.id||manifest.catalogSets[0].id):body?.id;
- const sourceSet=path==='/examples/catalogs'||path==='/reset-examples'?await onlineSourceSet(id):null;
- if (kind) keys.push(kind);
- if (path==='/case'&&['check','reject'].includes(body?.op)) keys.push(...onlineKinds);
+ const manifest=await onlineManifest();
+ const sources={};
+ if ((kind && writable)||['/reset-examples','/examples/catalogs'].includes(path))
+  throw Error('Для рабочих проверок используется опубликованная исходная пара справочников версии 8.');
+ if (kind) sources[kind]=await onlineCatalogData(kind,manifest);
+ if (path==='/case' && ['take','check','reject'].includes(body?.op)) {
+  const indexes=await Promise.all(onlineKinds.map(k=>onlineCatalogData(k,manifest)));
+  for(const [i,k] of onlineKinds.entries())sources[k]=indexes[i];
+ }
  const response=await onlineTransaction(keys,writable,(values,store)=>{
   const s=values.state,actor=onlineActor(s);
-  onlineCheck(s.schema===1,'Неизвестная версия данных браузера.');
+  onlineCheck(s.schema===2 && s.sourceRevision===manifest.datasetRevision,'Изменилась редакция реестра. Обновите страницу.',409);
   const canWrite=s.roles[actor]===OPERATOR;
   if (path==='/profile') {
    onlineCheck(body && s.staff.includes(body.name),'Сотрудник не найден.',404);
@@ -3506,9 +3544,9 @@ async function onlineApi(path, body) {
    switch(path) {
     case '/state':return onlineState(s,actor);
     case '/version':return {version:s.version,employee:actor,role:s.roles[actor]};
-    case '/journal':onlineCheck(canWrite,'Журнал доступен оператору.',403);return {runs:s.runs};
+    case '/journal':onlineCheck(canWrite,'Журнал доступен оператору.',403);return {runs:s.runs,archiveEvents:manifest.archiveEvents};
     case '/catalog':
-    case '/parcels':return {rows:values[kind],meta:s.catalogs[kind]};
+    case '/parcels':return {...sources[kind],meta:s.catalogs[kind]};
    }
    throw Error('Запрошенный раздел не найден.');
   }
@@ -3517,9 +3555,8 @@ async function onlineApi(path, body) {
   const t=onlineClock();
   let result, run, nextUid;
   switch(path) {
-   case '/case':result=onlineOperate(s,actor,body,values);break;
-   case '/catalog':
-   case '/parcels':result=onlineCatalog(s,kind,values[kind],body,store);break;
+   case '/case':result=onlineOperate(s,actor,body,sources);break;
+   case '/cases/new':nextUid=onlineCreateCase(s,actor,body).uid;break;
    case '/staff':onlineStaff(s,body);break;
    case '/resource': {
     const value=onlineText(body.value,100,true).trim();
@@ -3527,11 +3564,7 @@ async function onlineApi(path, body) {
     s.resources.push(value);break;
    }
    case '/sync':run=onlineSynchronize(s,manifest,actor);break;
-   case '/examples/catalogs':
-    onlineCheck((body.geoVersion===undefined||body.geoVersion===s.catalogs.ksio.version) &&
-     (body.parcelVersion===undefined||body.parcelVersion===s.catalogs.parcels.version),
-     'Справочники изменились. Обновите страницу и повторите выбор.',409);
-    onlineInstallSet(s,sourceSet,id,store,t);break;
+
    case '/examples/materials': {
     const material=manifest.materials?.find(item=>item.shortName===body.shortName && item.reserve);
     onlineCheck(material,'Резервный комплект не найден.',404);
@@ -3550,18 +3583,7 @@ async function onlineApi(path, body) {
     }
     nextUid=active.uid;break;
    }
-   case '/reset-examples':
-    onlineCheck(body.confirm===true && body.version===s.version,
-     'Перед сбросом учебных проверок подтвердите действие для текущей версии данных.',409);
-    // Старые вкладки с открытым черновиком не должны пройти контроль ревизии после сброса.
-    {
-     const nextRev=1+s.cases.reduce((max,c)=>Math.max(max,c.rev),0);
-     s.lastNum=s.cases.reduce((max,c)=>Math.max(max,c.num),s.lastNum||0);
-     s.cases=manifest.cases.map(c=>({...onlineExampleCase(c,c.num,t),rev:nextRev}));
-    }
-    s.runs=[];s.enabledMaterialIds=[];
-    onlineRun(s,s.cases,0,actor,t);
-    onlineInstallSet(s,sourceSet,id,store,t);break;
+
    case '/paths':throw Error('Рабочие материалы опубликованы в разделе «Примеры». Выбор папки на компьютере для онлайн-проверки не требуется.');
    default:throw Error('Неизвестное действие в учебном реестре.');
   }
@@ -3578,6 +3600,138 @@ async function onlineApi(path, body) {
  return response;
 }
 
+'use strict';
+// The public archive only accepts the short, structured part shown in the preview.
+const sharedRepository='denisdarenskikh/dgp';
+const sharedIssuesURL='https://api.github.com/repos/'+sharedRepository+'/issues';
+const sharedRepositoryURL='https://github.com/'+sharedRepository;
+const sharedVersion='dgp-review/v1';
+const sharedTitlePrefix='[ИС ИЦМ] Результат ';
+let sharedSeedRequest=null, sharedRemoteCache=null;
+function sharedSeed(){
+ if(!sharedSeedRequest)sharedSeedRequest=fetch(new URL('archive/results/source-v8.json',document.baseURI))
+  .then(r=>{if(!r.ok)throw Error('Не удалось загрузить результаты исходной сверки.');return r.json()})
+  .catch(e=>{sharedSeedRequest=null;throw e});
+ return sharedSeedRequest;
+}
+function sharedMatch(check){
+ if(check==null)return 'Нет данных';
+ return check?'Найден':'Не найден';
+}
+function sharedSummary(c){
+ const closed=c.end||c.rejected;
+ if(!closed)throw Error('Сначала завершите проверку.');
+ const known=onlineExamplesData?.cases?.find(s=>s.exampleId===c.exampleId);
+ const source=known&&/^[a-zA-Z0-9._-]{1,60}$/.test(known.exampleId)?known.exampleId:'manual';
+ const checks=Array.isArray(c.cadChecks)?c.cadChecks.filter(x=>x&&x.cad):[];
+ const evidence=checks.map(x=>({cad:/^(?:\d{2}:\d{2}:\d{5,9}:\d{1,12}|\d{11,24})$/.test(x.cad)?x.cad:null,
+  parcel:typeof x.parcel==='boolean'?x.parcel:null,ksio:typeof x.ksio==='boolean'?x.ksio:null}));
+ return {schema:sharedVersion,source,resource:resTypes.includes(c.resource)?c.resource:'Другой ресурс',
+  completed:new Date(closed*1000).toISOString(),workflow:c.rejected?'Отклонена':routes.includes(c.route)?c.route:'Завершена',
+  outcome:findings.includes(c.result)?c.result:'Не определено',border:borders.includes(c.border)?c.border:'Не определено',
+  document:c.docNo?'Заключение':c.rejected?'Решение об отклонении':'Уведомление',
+  parcelMatches:checks.filter(x=>x.parcel===true).length,ksioMatches:checks.filter(x=>x.ksio===true).length,
+  checkedCount:checks.length,documentDate:c.docDate&&/^\d{2}\.\d{2}\.\d{4}$/.test(c.docDate)?c.docDate:'',
+  localNumber:Number(c.num),catalog:c.sourceRevision===onlineExamplesData?.datasetRevision?'v8-original':'previous',evidence};
+}
+function sharedValid(r){
+ return r&&r.schema===sharedVersion&&typeof r.source==='string'&&/^[a-zA-Z0-9._-]{1,60}$/.test(r.source)
+  &&[...resTypes,'Другой ресурс'].includes(r.resource)&&Number.isSafeInteger(r.localNumber)&&r.localNumber>0
+  &&typeof r.completed==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(r.completed)&&!Number.isNaN(Date.parse(r.completed))
+  &&[...routes,'Отклонена','Завершена'].includes(r.workflow)&&findings.includes(r.outcome)&&borders.includes(r.border)
+  &&['Заключение','Уведомление','Решение об отклонении'].includes(r.document)
+  &&[r.checkedCount,r.parcelMatches,r.ksioMatches].every(n=>Number.isSafeInteger(n)&&n>=0)
+  &&r.parcelMatches<=r.checkedCount&&r.ksioMatches<=r.checkedCount
+  &&['v8-original','previous'].includes(r.catalog)&&Array.isArray(r.evidence)&&r.evidence.length===r.checkedCount
+  &&r.evidence.every(v=>v&&(v.cad===null||typeof v.cad==='string'&&/^[\d:]{8,40}$/.test(v.cad))&&[true,false,null].includes(v.parcel)&&[true,false,null].includes(v.ksio));
+}
+function sharedIssueData(issue){
+ if(issue.pull_request||typeof issue.title!=='string'||!issue.title.startsWith(sharedTitlePrefix)||!Number.isSafeInteger(issue.number))return null;
+ const match=/<!-- dgp-review:v1 -->\s*`{3}json\s*([\s\S]{1,65000}?)\s*`{3}/.exec(issue.body||'');
+ if(!match)return null;
+ try{const r=JSON.parse(match[1]);return sharedValid(r)?{r,number:issue.number,user:issue.user?.login||'',date:issue.created_at}:null}catch{return null}
+}
+function sharedCaseName(r){
+ return onlineExamplesData?.applications?.find(a=>a.exampleId===r.source)?.title
+  ||(r.source==='manual'?'Самостоятельная проверка':'Кейс '+r.source);
+}
+function sharedDetails(r){
+ return pairs([['Кейс',sharedCaseName(r)],['Ресурс',r.resource],['Номер в браузере',String(r.localNumber)],
+  ['Дата завершения',new Date(r.completed).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК'],
+  ['Номеров проверено',String(r.checkedCount)],['Совпадения в кадастре',String(r.parcelMatches)],['Совпадения в КСИО',String(r.ksioMatches)],
+  ['Источник сверки',r.catalog==='v8-original'?'Рабочая пара версии 8':'Снимок предыдущей проверки'],
+  ['Результат сверки',r.outcome],['Границы КСИО',r.border],['Документ',r.document],['Маршрут',r.workflow]])
+   +(r.evidence.length?'<div style="overflow:auto"><table><thead><tr><th>Кадастровый номер</th><th>В кадастре</th><th>В КСИО</th></tr></thead><tbody>'
+    +r.evidence.map(v=>'<tr><td>'+esc(v.cad||'Номер не определён')+'</td><td>'+sharedMatch(v.parcel)+'</td><td>'+sharedMatch(v.ksio)+'</td></tr>').join('')+'</tbody></table></div>':'');
+}
+function sharedSubmitURL(r){
+ const url=new URL(sharedRepositoryURL+'/issues/new');
+ url.searchParams.set('title',sharedTitlePrefix+r.resource+' · № '+r.localNumber+' · '+r.completed.slice(0,10));
+ const summary=[r.resource,r.document,r.outcome,r.workflow].join(' · ');
+ url.searchParams.set('body',summary+'\n\n<!-- dgp-review:v1 -->\n```json\n'+JSON.stringify(r,null,2)+'\n```');return url.href;
+}
+async function sharedReadRemote(pageNo=1){
+ const res=await fetch(sharedIssuesURL+'?state=all&sort=created&direction=desc&per_page=100&page='+pageNo,{credentials:'omit'});
+ if(!res.ok)throw Error('GitHub временно не выдал записи (HTTP '+res.status+').');
+ const items=await res.json();
+ return {items:items.map(sharedIssueData).filter(Boolean),more:items.length===100};
+}
+const sharedBack=()=>'<a class="btn plain" href="#shared">К общему архиву</a>';
+const sharedAgo=t=>new Date(t).toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow'});
+async function renderSharedResults(){
+ const route=location.hash.slice(1).split('/'), key=location.hash;
+ const active=()=>location.hash===key&&document.getElementById('shared-view');
+ main.innerHTML='<div id="shared-view" class="wrap"><div class="pagehead"><h1>Общий архив результатов</h1></div><p role="status">Загрузка…</p></div>';
+ const el=document.getElementById('shared-view');
+ const guard=fn=>async(...args)=>{try{await fn(...args)}catch(e){if(active())el.innerHTML=sharedBack()+'<section class="surface panel"><h2>Запись недоступна</h2><p>'+esc(e.message)+'</p></section>'}};
+ await guard(async()=>{
+  if(route[1]==='publish'){
+   const c=db.cases.find(x=>x.num===Number(route[2]));if(!c||!canEdit())throw Error('Проверка недоступна для публикации.');
+   const r=sharedSummary(c);if(!sharedValid(r))throw Error('Проверьте реквизиты завершённого дела.');
+   const url=new URL(sharedSubmitURL(r)),body=url.searchParams.get('body'),long=url.href.length>7200;
+   if(long)url.searchParams.delete('body');
+   el.innerHTML=sharedBack()+'<section class="surface panel"><h1>Сохранить в общем архиве</h1><p>Проверьте сведения для публичной записи. На GitHub нажмите «Create», чтобы подтвердить сохранение под своей учётной записью. После этого запись будет доступна на других устройствах.</p>'+sharedDetails(r)
+    +(long?'<label class="field">Скопируйте полное содержимое в поле описания записи GitHub<textarea id="shared-copy" rows="6" readonly></textarea></label>':'')
+    +'<div class="actpair"><a id="shared-github-submit" class="btn primary" target="_blank" rel="noopener noreferrer" href="'+esc(url.href)+'">Открыть форму GitHub</a><a href="#shared" class="btn">Открыть общий архив</a></div></section>';
+   if(long)el.querySelector('#shared-copy').value=body;return;
+  }
+  if(route[1]==='github'&&/^\d+$/.test(route[2]||'')){
+   const res=await fetch(sharedIssuesURL+'/'+Number(route[2]),{credentials:'omit'});if(!res.ok)throw Error('GitHub не выдал запись.');
+   const rec=sharedIssueData(await res.json());if(!rec)throw Error('В задаче нет опубликованного результата ИС ИЦМ.');
+   if(!active())return;el.innerHTML=sharedBack()+'<section class="surface panel"><h1>'+esc(rec.r.document)+' · GitHub № '+rec.number+'</h1>'+sharedDetails(rec.r)
+    +'<p>Опубликовал '+esc(rec.user)+' · '+esc(sharedAgo(rec.date))+'</p><a class="btn" target="_blank" rel="noopener noreferrer" href="'+sharedRepositoryURL+'/issues/'+rec.number+'">Запись в GitHub</a></section>';return;
+  }
+  const seed=await sharedSeed();if(!active())return;
+  if(route[1]==='source'){
+   const c=seed.checks.find(x=>x.caseId===route[2]);if(!c)throw Error('Исходная проверка отсутствует.');
+   const rows=c.rows.map(v=>'<tr><td>'+esc(v.cad)+'</td><td>'+sharedMatch(v.parcel)+'</td><td>'+sharedMatch(v.ksio)+'</td><td>'+esc(v.acts.join(' · ')||'—')+'</td></tr>').join('');
+   el.innerHTML=sharedBack()+'<section class="surface panel"><h1>'+esc(c.title)+'</h1><p>'+esc(c.resource)+' · Автоматическая сверка '+esc(seed.date)+'</p><p>'+esc(c.summary)+'</p>'
+    +(rows?'<div style="overflow:auto"><table><thead><tr><th>Кадастровый номер</th><th>Кадастр</th><th>КСИО</th><th>Идентификаторы КСИО</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'')
+    +'<p>Сопоставление по переданным справочникам. Для решения по делу откройте исходный кейс.</p><a class="btn" href="#examples">Открыть кейсы</a></section>';return;
+  }
+  el.innerHTML='<div class="pagehead"><div><h1>Общий архив результатов</h1><p>Сохранённые в GitHub записи доступны с другого устройства.</p></div></div><section class="surface panel"><h2>Сверка исходных пакетов версии 8</h2><p>Выполнена '+esc(seed.date)+'. Совпадения проверены по номерам участков. В переданном архиве папки итоговых заключений пусты.</p><div class="online-file-list">'+seed.checks.map(x=>'<a class="online-file" href="#shared/source/'+encodeURIComponent(x.caseId)+'"><span><strong>'+esc(x.title)+'</strong><small>'+esc(x.resource+' · '+x.summary)+'</small></span></a>').join('')+'</div></section>'
+    +'<section class="surface panel"><h2>Исторические учебные результаты версии 8</h2><div class="actpair">'+seed.training.map(x=>'<a class="btn" target="_blank" rel="noopener" href="'+esc(x.url)+'">'+esc(x.title)+'</a>').join('')+'</div></section>'
+    +'<section class="surface panel"><div class="flex titleline"><h2>Опубликованные проверки</h2><button class="btn" id="shared-refresh">Обновить</button></div><div id="shared-result-list" aria-live="polite"></div><button hidden class="btn" id="shared-more">Следующая страница</button></section>';
+  const list=el.querySelector('#shared-result-list'),more=el.querySelector('#shared-more'),reload=el.querySelector('#shared-refresh');
+  let loadId=0;
+  let cache=sharedRemoteCache||{items:[],more:false,page:0};
+  function showItems(){
+   list.innerHTML=cache.items.length?cache.items.map(v=>'<p><a href="#shared/github/'+v.number+'">'+esc(sharedCaseName(v.r))+' · '+esc(v.r.document)+' № '+v.number+'</a> · '+esc(v.user)+' · '+esc(sharedAgo(v.date))+'</p>').join(''):'<p>На просмотренных страницах публичных записей пока нет.</p>';
+   more.hidden=!cache.more;
+  }
+  async function load(reset){
+   const id=++loadId;more.disabled=reload.disabled=true;
+   if(!cache.page)list.textContent='Получаем записи GitHub…';
+   try{const n=reset?1:cache.page+1,part=await sharedReadRemote(n);if(!active()||id!==loadId)return;
+    const items=new Map((reset?[]:cache.items).map(v=>[v.number,v]));for(const row of part.items)items.set(row.number,row);
+    cache={items:[...items.values()],more:part.more,page:n};sharedRemoteCache=cache;showItems();
+   }catch(error){if(active()&&id===loadId){if(cache.page)showItems();else list.textContent='';const p=document.createElement('p');p.textContent=error.message+' Можно открыть архив непосредственно в GitHub.';list.append(p);const a=document.createElement('a');a.textContent='Открыть GitHub Issues';a.href=sharedRepositoryURL+'/issues?q=is%3Aissue+%22%5B%D0%98%D0%A1+%D0%98%D0%A6%D0%9C%5D%22';a.rel='noopener';a.target='_blank';list.append(a)}}
+   finally{if(active()&&id===loadId)more.disabled=reload.disabled=false}
+  }
+  if(cache.page)showItems();reload.onclick=()=>load(true);more.onclick=()=>load(false);await load(true);
+ })();
+}
+
 function onlineLoadResult(requested, listed) {
  const read = value => {
   const m = /^(\d+)(?:[,.](\d{1,3}))?\s+Гкал\/ч$/.exec(value);
@@ -3591,6 +3745,7 @@ function onlineLoadResult(requested, listed) {
 }
 
 function onlineComparisonPanel(c, manifest) {
+ if(c.sourceRevision)return '';
  const request = manifest?.applications?.find(a => a.exampleId === c.exampleId)?.facts;
  const sourceRef = manifest?.cases?.find(a => a.exampleId === c.exampleId)?.incoming;
  if (!request || !c.match) return '';
@@ -3892,12 +4047,17 @@ function onlineCaseFiles(c){
  return `<section class="surface online-case-files"><div><h2>Материалы заявки</h2><p>${esc(a.title)}</p></div><div class="actpair"><button type="button" class="btn" data-online-group="${esc(a.exampleId)}">${icon('folder',18)}Открыть файлы</button>${isWaiting(c)&&canEdit()&&!c.employee?onlineStartButton(a.exampleId,c,'Взять в работу'):''}</div></section>`;
 }
 function onlineRegistryNote(){
- return '<div class="online-reg-note">'+icon('info',17)+'<span>Учебные заявки и исходные GeoJSON уже загружены. Ход проверки и документы сохраняются в этом браузере.</span></div>';
+ return '<div class="online-reg-note">'+icon('info',17)+'<span>Для сверки подключены обе исходные базы версии 8. Черновики сохраняются в этом браузере. Готовый результат можно отдельно опубликовать в общем архиве.</span></div>';
 }
 function onlineCatalogLink(){
- return '<p class="online-reg-note">'+icon('folder',18)+'<span>Исходные файлы и варианты набора доступны в разделе <a href="#examples">«Примеры»</a>.</span></p>';
+ return '<p class="online-reg-note">'+icon('folder',18)+'<span>Для проверки используется исходная пара баз из архива версии 8.</span></p>';
 }
 function onlineMaterialsFor(record){
+ if(record&&current&&(!current.checked||current.sourceRevision||!['school','library'].includes(current.exampleId))){
+  const ids=(record.names?.length?record.names:[record.act]).filter(Boolean);
+  return `<div class="online-match"><span><small>Идентификатор КСИО в исходной базе версии 8</small><strong>${esc(ids.join(' · ')||'Не заполнен')}</strong></span>${record.cad?`<button class="btn" data-v8-geocad="${esc(record.cad)}" data-kind="ksio">Геометрия участка</button>`:''}</div>`;
+ }
+
  if(!record||!onlineExamplesData)return '';
  const ids=record.names?.length?record.names:[record.act].filter(Boolean);
  return ids.map(name=>{
@@ -3923,32 +4083,184 @@ async function enableOnlineMaterial(index){
   draw();toast('Комплект КСИО подключён');
  }finally{operation=false}
 }
-function onlineCatalogButtons(){
- const sets=onlineExamplesData.catalogSets||[];
- const current=db.exampleCatalogId;
- return `<div class="online-sets" role="group" aria-label="Набор для сверки">${sets.map(s=>{
-  const active=s.id===current;
-  const name=s.id==='all'?'Все версии':`Версия ${s.id}`;
-  return `<button type="button" class="btn ${active?'primary':''}" data-online-catalog="${esc(s.id)}" aria-pressed="${active}" ${active||!canEdit()?'disabled':''}>${active?icon('check',16):''}${esc(name)}</button>`;
+
+// Archived source records and checks created in this browser have separate histories.
+const v8Ui={branch:'',queries:{ksio:'',parcels:''},offsets:{ksio:0,parcels:0},filtered:{},searchTimer:0};
+function v8Events(){return onlineExamplesData.archiveEvents||[]}
+function v8SourceCases(){
+ const ids=new Set(v8Events().map(e=>e.exampleId||e.caseId));
+ return onlineExamplesData.cases.filter(c=>ids.has(c.exampleId)||c.sourceNumber||c.exampleId?.startsWith('archive-'));
+}
+function v8Id(n){return String(n??'').padStart(5,'0')}
+function v8Resource(c){return c.resource||({ВС:'Водоснабжение',ВО:'Водоотведение',ЭС:'Электроснабжение',ТС:'Теплоснабжение'}[c.branch]||c.branch||'Ресурс не указан')}
+function v8CaseUrl(c){return '#examples/case/'+encodeURIComponent(c.exampleId)}
+function v8SourceTitle(c){return c.title||c.object||'Кейс '+(c.sourceNumber||c.number)}
+function v8CaseRuns(id){return db.cases.filter(c=>c.exampleId===id).sort((a,b)=>b.num-a.num)}
+function v8RunAction(c){
+ const current=onlineCurrentCase(c.exampleId);
+ const title=current&&!current.end&&!current.rejected&&!isWaiting(current)?'Продолжить проверку':current&&(current.end||current.rejected)?'Пройти ещё раз':'Начать проверку';
+ return onlineStartButton(c.exampleId,current,title);
+}
+function v8Tabs(active){
+ return '<div class="v8-tabs" role="navigation" aria-label="Разделы кейсов">'+[['cases','Кейсы'],['events','Регистрации'],['results','История результатов'],['materials','Учебные материалы']].map(([key,title])=>`<a href="#examples${key==='cases'?'':'/'+key}" ${key===active?'aria-current="page"':''}>${title}</a>`).join('')+'</div>';
+}
+function v8SourcesLinks(){
+ return `<div class="v8-sources">${[['ksio','База КСИО'],['parcels','База кадастровых номеров']].map(([kind,title])=>{
+  const ref=catalogOf(kind);const count=catalogCurrent(kind)?ref.rows.length.toLocaleString('ru-RU'):'…';
+  return `<a class="v8-source" href="#refs/${kind}">${icon('book',19)}<span><strong>${title}</strong><small>${count} уникальных номеров</small></span>${icon('right',17)}</a>`;
  }).join('')}</div>`;
 }
-function onlineExamplesPage(){
- const m=onlineExamplesData;
- if(!m){main.innerHTML='<div class="wrap"><p>Не удалось загрузить список примеров.</p></div>';return}
- const cards=m.applications.map(a=>{
-  const c=onlineCurrentCase(a.exampleId), pendingCase=!!c&&!c.end&&!c.rejected;
-  const start=pendingCase?(isWaiting(c)?'Начать проверку':'Продолжить проверку'):(c?'Пройти ещё раз':'Начать проверку');
-  const label=c?.object||a.title;
-  return `<article class="surface panel online-example"><div class="online-example-head"><span class="online-file-icon">${icon('files',23)}</span><div><h3>${esc(label)}</h3><small>${esc([c?.resource,c?.incoming].filter(Boolean).join(' · ')||a.title)}</small></div></div>${c?'<p class="online-example-cad">'+esc(printableCads(c))+'</p>':''}<div class="actpair">${onlineStartButton(a.exampleId,c,start)}<button type="button" data-online-group="${esc(a.exampleId)}" class="btn">Файлы заявки</button>${c&&(c.end||c.rejected)?`<a class="btn plain" href="${esc(caseLink(c))}">Последняя проверка</a>`:''}</div></article>`;
- }).join('');
- const mat=m.materials||[], refs=m.references||[], guides=m.guides||[];
- main.innerHTML=`<div class="wrap online-library"><div class="pagehead"><div><h1>Примеры</h1><p>Учебные заявки, исходные справочники и материалы для сверки.</p></div></div>
- <section><h2>Заявки для проверки</h2><div class="online-two">${cards}</div></section>
- <section class="surface panel"><h2>Исходные GeoJSON</h2><p>Выберите набор для проверки. Откройте любой файл ниже, чтобы посмотреть исходные данные.</p>${onlineCatalogButtons()}${db.exampleCatalogId==='custom'?'<small>Сейчас применён ваш набор справочников.</small>':''}<div class="online-two"><div><h3>КСИО</h3>${onlineFileList(m.catalogs.ksio)}</div><div><h3>Кадастровые участки</h3>${onlineFileList(m.catalogs.parcels)}</div></div></section>
- ${mat.length?`<section class="surface panel"><h2>Материалы КСИО</h2><div class="online-materials">${mat.map((group,i)=>`<details><summary>${icon('folder',18)}<span>${esc(group.shortName||group.title)}</span>${icon('down',16)}</summary>${group.title&&group.title!==group.shortName?`<p>${esc(group.title)}</p>`:''}${group.reserve&&!db.enabledMaterialIds?.includes(group.shortName)?onlineMaterialAction(group):onlineFileList(group.files)}</details>`).join('')}</div></section>`:''}
- ${refs.length||guides.length?`<div class="online-two">${refs.length?`<section class="surface panel"><h2>Эталонные результаты</h2>${onlineFileList(refs)}</section>`:''}${guides.length?`<section class="surface panel"><h2>Инструкции</h2>${onlineFileList(guides)}</section>`:''}</div>`:''}</div>`;
+function v8SummaryTiles(cases){
+ const counts=new Map();for(const c of cases){const b=c.branch||v8Resource(c);counts.set(b,(counts.get(b)||0)+1)}
+ const options=[['', 'Все ресурсы',cases.length],...Array.from(counts,([branch,n])=>[branch,v8Resource(cases.find(c=>(c.branch||v8Resource(c))===branch)),n])];
+ return '<div class="v8-filters" aria-label="Фильтр по ресурсу">'+options.map(([branch,name,n])=>`<button class="btn ${v8Ui.branch===branch?'primary':''}" data-v8-branch="${esc(branch)}" aria-pressed="${v8Ui.branch===branch}">${esc(name)} <b>${n}</b></button>`).join('')+'</div>';
 }
+function v8CaseList(cases){
+ const selected=cases.filter(c=>!v8Ui.branch||(c.branch||v8Resource(c))===v8Ui.branch);
+ return `<h2>Исходные кейсы</h2>${v8SummaryTiles(cases)}<div class="v8-case-grid">${selected.map(c=>{
+  const runs=v8CaseRuns(c.exampleId),working=runs.find(x=>x.start&&!x.end&&!x.rejected);
+  return `<article class="surface panel v8-case"><small>${esc(v8Resource(c))} · № ${esc(c.sourceNumber||c.number||'')}</small><h3><a href="${esc(v8CaseUrl(c))}">${esc(v8SourceTitle(c))}</a></h3><div class="v8-keyline">${esc(c.incoming||'')}${c.cads?.length?`<span>${esc(c.cads.join(', '))}</span>`:''}${c.declaredResource&&c.declaredResource!==c.resource?`<span>В исходной форме: ${esc(c.declaredResource)}</span>`:''}</div>${working?`<small>Проверка в работе · ${esc(working.employee||'')}</small>`:''}<div class="actpair">${v8RunAction(c)}<a class="btn plain" href="${esc(v8CaseUrl(c))}">Карточка кейса</a></div></article>`;
+ }).join('')}</div>`;
+}
+function v8Date(value){
+ if(typeof value==='number')return stamp(value);
+ const t=Date.parse(value);return Number.isFinite(t)?stamp(Math.floor(t/1000)):String(value||'—');
+}
+function v8TransferHistory(cases){
+ const items=cases.flatMap(c=>(c.sourceStatuses||[]).map(status=>({status,c}))).sort((a,b)=>String(b.status.at).localeCompare(String(a.status.at)));
+ if(!items.length)return '<p>Статусы передачи в исходном комплекте отсутствуют.</p>';
+ return '<div class="scroller"><table class="v8-table"><thead><tr><th>Дата и время (МСК)</th><th>Кейс</th><th>Код</th><th>Статус передачи</th></tr></thead><tbody>'+items.map(({c,status})=>`<tr><td>${esc(v8Date(status.at))}</td><td><a href="${esc(v8CaseUrl(c))}">${esc(c.publicIdentifier||c.incoming||c.sourceNumber)}</a></td><td>${esc(status.code)}</td><td>${esc(status.label)}</td></tr>`).join('')+'</tbody></table></div>';
+}
+function v8RecordsTable(events){
+ const cases=v8SourceCases();return `<div class="scroller"><table class="v8-table"><thead><tr><th>№ регистрации</th><th>Дата и время (МСК)</th><th>Ресурс</th><th>Кейс</th><th>Поступление</th></tr></thead><tbody>${events.map(e=>{
+  const c=cases.find(c=>c.exampleId===(e.exampleId||e.caseId));const date=v8Date(e.registeredAt||e.date);
+  return `<tr><td>${esc(v8Id(e.number))}</td><td>${esc(date)}</td><td>${esc(c?v8Resource(c):e.branch)}</td><td>${c?`<a href="${esc(v8CaseUrl(c))}">${esc(v8SourceTitle(c))}</a>`:'—'}</td><td>${e.duplicateOf?`Повтор № ${esc(v8Id(e.duplicateOf))}`:'Первичное'}</td></tr>`;
+ }).join('')}</tbody></table></div>`;
+}
+function v8ArchiveLink(c){return canEdit()&&c.end?`<a class="btn" href="#shared/publish/${Number(c.num)}">${icon('files',17)}Сохранить в общем архиве</a>`:''}
+function v8RunList(cases){
+ const checked=cases.filter(c=>c.end||c.rejected||c.docNo).sort((a,b)=>(b.end||b.rejected||b.docAt||0)-(a.end||a.rejected||a.docAt||0));
+ if(!checked.length)return '<p>Здесь появятся сформированные документы и завершённые проверки этого браузера.</p>';
+ return `<div class="scroller"><table class="v8-table"><thead><tr><th>Дело / заявка</th><th>Объект</th><th>Результат</th><th>Документ</th></tr></thead><tbody>${checked.map(c=>`<tr><td><a href="${esc(caseLink(c))}">${esc(c.id||c.number)}</a></td><td>${esc(c.object||c.base)}</td><td>${esc(c.route||statusText(c))}</td><td>${c.outputPath?`<a href="#online-document/${Number(c.num)}">${c.docNo?'Заключение':'Уведомление'}</a>`:c.docNo?`<a href="#paper/${esc(c.id)}">Заключение</a>`:'—'}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function v8FileGroup(title,files,desc=''){return files?.length?`<section class="surface panel"><h2>${esc(title)}</h2>${desc?`<p>${esc(desc)}</p>`:''}${onlineFileList(files)}</section>`:''}
+function v8ExampleMaterials(){
+ const m=onlineExamplesData;
+ const ids=new Set(v8SourceCases().map(c=>c.exampleId));
+ const legacy=m.applications.filter(a=>!ids.has(a.exampleId));
+ return `${legacy.length?`<section class="surface panel"><h2>Ранее опубликованные учебные заявки</h2><p>Для новой проверки используются рабочие справочники версии 8. Материалы учебных заявок сохранены в исходном виде.</p><div class="online-two">${legacy.map(a=>`<article><h3>${esc(a.title)}</h3><div class="actpair">${v8RunAction(a)}<button class="btn" data-online-group="${esc(a.exampleId)}">Файлы заявки</button></div></article>`).join('')}</div></section>`:''}
+ ${(m.materials||[]).length?`<section class="surface panel"><h2>Учебные материалы КСИО</h2><div class="online-materials">${m.materials.map(group=>`<details><summary>${icon('folder',18)}<span>${esc(group.shortName||group.title)}</span>${icon('down',16)}</summary>${group.reserve&&!db.enabledMaterialIds?.includes(group.shortName)?onlineMaterialAction(group):onlineFileList(group.files)}</details>`).join('')}</div></section>`:''}${v8FileGroup('Инструкции',m.guides)}`;
+}
+function v8Details(source){
+ const a=onlineExamplesData.applications.find(row=>row.exampleId===source.exampleId);
+ const sourceFields=Array.isArray(source.facts)?source.facts.map(f=>[f.label||f.field,String(f.value??'')+(f.unit?' '+f.unit:'')]):Object.entries(a?.facts||{});
+ const events=v8Events().filter(e=>(e.exampleId||e.caseId)===source.exampleId);
+ const cases=v8CaseRuns(source.exampleId);
+ return `<a class="back" href="#examples">${icon('back',17)}К кейсам</a><section class="surface panel"><div class="pagehead"><div><small>${esc(v8Resource(source))} · № ${esc(source.sourceNumber||source.number||'')}</small><h1>${esc(v8SourceTitle(source))}</h1></div>${v8RunAction(source)}</div><p><a class="btn" href="#shared/source/${encodeURIComponent(source.exampleId)}">Посмотреть сверку исходного пакета</a></p><h2>Поля исходной заявки</h2>${pairs([['Дата заявки',source.applicationDate],['Идентификатор',source.publicIdentifier||source.incoming],['Кадастровые номера',(source.cads||[]).join(', ')||'Не подтверждены'],...(source.declaredResource&&source.declaredResource!==source.resource?[['Ресурс в форме',source.declaredResource]]:[])])}${source.landEvidence?'<p>'+esc(source.landEvidence)+'</p>':''}${(source.evidenceNotes||[]).map(note=>'<p class="notice">'+esc(note)+'</p>').join('')}${pairs(sourceFields.length?sourceFields:[['Объект',source.object],['Входящая заявка',source.incoming],['Кадастровые номера',(source.cads||[]).join(', ')]])}${a?.files?.length?`<h3>Обезличенные исходные материалы</h3>${onlineFileList(a.files)}`:''}</section><section class="surface panel"><h2>Регистрации в версии 8</h2>${v8RecordsTable(events)}</section><section class="surface panel"><h2>Передача сведений по исходным документам</h2>${v8TransferHistory([source])}</section><section class="surface panel"><h2>Результаты проверок в этом браузере</h2>${v8RunList(cases)}</section>`;
+}
+function v8CasesPage(){
+ const cases=v8SourceCases(), events=v8Events(), m=onlineExamplesData;
+ const [_,tab='cases',caseId]=location.hash.slice(1).split('/');
+ if(tab==='case'){
+  const c=cases.find(row=>row.exampleId===caseId);if(c){main.innerHTML=`<div class="wrap online-library v8-work">${v8Details(c)}</div>`;return}
+ }
+ let body='';let active=tab;
+ if(tab==='events') body=`<section class="surface panel"><h2>Регистрации из исходного архива</h2><p>${events.length} событий · ${cases.length} уникальных входящих заявок. Повторные поступления показаны со ссылкой на первую регистрацию.</p>${v8RecordsTable(events)}</section>`;
+ else if(tab==='results')body=`<section class="surface panel"><h2>Подтверждённые статусы версии 8</h2><p>Исходные XML содержат события передачи сведений в ресурсоснабжающие организации. Завершённые решения по этим заявкам в комплекте отсутствуют.</p>${v8TransferHistory(cases)}</section><section class="surface panel"><div class="pagehead"><div><h2>Проверки в этом браузере</h2></div><a class="btn" href="#shared">Общий архив результатов</a></div>${v8RunList(db.cases)}</section>${v8FileGroup('Эталонные документы версии 8',(m.references||[]).filter(f=>String(f.edition)==='8'),'Учебные образцы из комплекта версии 8. Их можно открыть и сравнить с новым результатом.')}${v8FileGroup('Эталонные документы версии 8.1',(m.references||[]).filter(f=>String(f.edition)!=='8'))}`;
+ else if(tab==='materials')body=v8ExampleMaterials();
+ else {active='cases';body=v8CaseList(cases)+v8SourcesLinks()}
+ main.innerHTML=`<div class="wrap online-library v8-work"><div class="pagehead"><div><h1>Кейсы версии 8</h1><p>${cases.length} уникальных заявок · ${events.length} регистраций в исходном архиве</p></div>${v8NewButton()}</div>${v8Tabs(active)}${body}</div>`;
+}
+function v8CatalogFile(kind){return onlineExamplesData.catalogs[kind]?.[0]}
+function v8CatalogAnchor(kind){return `<a class="btn" href="#refs/${kind}">${icon('book',17)}${kind==='ksio'?'Открыть КСИО':'Открыть кадастровые номера'}</a>`}
+function v8CatalogView(kind){
+ const full=kind==='parcels', file=v8CatalogFile(kind), data=catalogOf(kind),id=catalogViews[kind].prefix+'Q';
+ const title=full?'База кадастровых номеров':'База КСИО',stats=file?.geometry;
+ const normalizedCount=data.rows.length.toLocaleString('ru-RU');
+ const featureCount=Number.isInteger(stats?.features)?`${stats.features.toLocaleString('ru-RU')} исходных объектов · `:'';
+ main.innerHTML=`<div class="wrap online-library v8-work"><a class="back" href="#refs">${icon('back',17)}Справочники</a><section class="surface panel catalog"><div class="pagehead"><div><h1>${title}</h1><p>${esc(file?.title||data.title)} · ${featureCount}${normalizedCount} уникальных номеров</p></div>${v8CatalogAnchor(full?'ksio':'parcels')}</div><label class="field"><span>${full?'Поиск по кадастровому номеру':'Поиск по кадастровому номеру или идентификатору КСИО'}</span><input id="${id}" type="search" value="${esc(v8Ui.queries[kind])}" placeholder="${full?'Кадастровый номер':'Номер участка или КСИО'}" autocomplete="off"></label><div id="v8Rows"></div></section>${stats?.chunks?.length?v8RawPanel(kind,stats):''}</div>`;
+ const input=document.getElementById(id);input.oninput=()=>{v8Ui.queries[kind]=input.value;v8Ui.offsets[kind]=0;clearTimeout(v8Ui.searchTimer);v8Ui.searchTimer=setTimeout(()=>{if(input.isConnected)v8CatalogRows(kind)},120)};
+ v8CatalogRows(kind);
+}
+function v8CatalogRows(kind){
+ const data=catalogOf(kind), q=v8Ui.queries[kind].trim().toLowerCase(),needle=cadKey(q),holder=$('#v8Rows');
+ if(!holder)return;
+ let memo=v8Ui.filtered[kind];
+ if(!memo||memo.rows!==data.rows||memo.q!==q){
+  const list=q?data.rows.filter(r=>cadKey(r.cad).includes(needle)&&!!needle||kind==='ksio'&&[r.act,...r.names||[]].some(n=>typeof n==='string'&&n.toLowerCase().includes(q))):data.rows;
+  memo=v8Ui.filtered[kind]={rows:data.rows,q,list};
+ }
+ const {list}=memo;const start=v8Ui.offsets[kind],end=Math.min(start+25,list.length), geoSource=v8CatalogFile(kind)?.geometry;
+ const body=list.slice(start,end).map(r=>`<tr><td>${esc(r.cad)}</td>${kind==='ksio'?`<td>${esc((r.names?.length?r.names:[r.act]).filter(Boolean).join(' · ')||'Не заполнен')}</td>`:''}${geoSource?`<td><button class="btn plain" data-v8-geocad="${esc(r.cad)}" data-kind="${kind}">Геометрия</button></td>`:''}</tr>`).join('');
+ holder.innerHTML=`<p class="muted" aria-live="polite">${list.length?`Записи ${start+1}–${end} из ${list.length.toLocaleString('ru-RU')}`:'Совпадений нет'}</p><div class="scroller"><table class="v8-table"><thead><tr><th>Кадастровый номер</th>${kind==='ksio'?'<th>Идентификатор КСИО</th>':''}${geoSource?'<th>Исходный объект</th>':''}</tr></thead><tbody>${body}</tbody></table></div><div class="actpair v8-pager"><button class="btn" data-v8-page="-1" data-kind="${kind}" ${start===0?'disabled':''}>Назад</button><button class="btn" data-v8-page="1" data-kind="${kind}" ${end===list.length?'disabled':''}>Далее</button></div>`;
+}
+function v8RawPanel(kind,geometry){
+ const choices=geometry.chunks.map((part,i)=>`<option value="${i}">${i+1} · ${esc(part.minCad?`${part.minCad} — ${part.maxCad}`:'Объекты без номера')} · ${Number(part.features)} объектов</option>`).join('');
+ return `<section class="surface panel"><h2>Исходные объекты GeoJSON</h2><p>Просмотр геометрии и атрибутов исходных объектов, включая повторные записи и объекты без кадастрового номера.</p><div class="actpair"><select id="v8Chunk" aria-label="Часть исходного GeoJSON">${choices}</select><button class="btn" data-v8-raw="${kind}">Открыть выбранную часть</button></div></section>`;
+}
+function v8FeatureCad(f){return f?.properties?.cadnumber??f?.properties?.cadNumber??f?.properties?.CadNumber??''}
+function v8GeometryShape(geometry){
+ if(!geometry)return '<p>Геометрия отсутствует.</p>';
+ const paths=[],points=[];
+ const line=(coords,closed)=>{if(Array.isArray(coords)&&coords.length)paths.push({coords,closed})};
+ function add(g){if(!g)return;const d=g.coordinates;switch(g.type){case 'Point':points.push(d);break;case 'MultiPoint':points.push(...d);break;case 'LineString':line(d,false);break;case 'MultiLineString':for(const l of d)line(l,false);break;case 'Polygon':for(const l of d)line(l,true);break;case 'MultiPolygon':for(const p of d)for(const l of p)line(l,true);break;case 'GeometryCollection':for(const item of g.geometries||[])add(item)}}
+ add(geometry);
+ let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
+ const valid=p=>Array.isArray(p)&&Number.isFinite(p[0])&&Number.isFinite(p[1]);
+ function bounds(p){if(valid(p)){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}}
+ for(const row of paths)for(const p of row.coords)bounds(p);points.forEach(bounds);
+ if(!Number.isFinite(x0))return '<p>В исходном объекте нет координат для отображения.</p>';
+ const cos=Math.max(.001,Math.cos((y0+y1)/2*Math.PI/180)),w=(x1-x0)*cos,h=y1-y0,s=Math.min(570/(w||1e-8),300/(h||1e-8)),px=x=>((600-s*w)/2+(x-x0)*cos*s).toFixed(2),py=y=>((330-s*h)/2+(y1-y)*s).toFixed(2);
+ const d=row=>row.coords.filter(valid).map((p,i)=>(i?'L':'M')+px(p[0])+' '+py(p[1])).join('')+(row.closed?'Z':'');
+ return `<svg class="v8-map" role="img" aria-label="Геометрия исходного объекта" viewBox="0 0 600 330"><path d="${paths.filter(r=>r.closed).map(d).join('')}" fill="currentColor" fill-opacity=".2" stroke="currentColor" stroke-width="1.7" fill-rule="evenodd"/><path d="${paths.filter(r=>!r.closed).map(d).join('')}" fill="none" stroke="currentColor" stroke-width="2"/>${points.filter(valid).map(p=>`<circle cx="${px(p[0])}" cy="${py(p[1])}" r="4" fill="currentColor"/>`).join('')}</svg>`;
+}
+let v8GeoSequence=0,v8ChunkCache=null;
+async function v8ShowGeometry(kind,chunkIndex,cad){
+ const geometry=v8CatalogFile(kind)?.geometry,key=cad?cadKey(cad):'';
+ if(!geometry?.chunks)return;
+ const part=cad?geometry.chunks.find(c=>c.minCad&&key>=c.minCad&&key<=c.maxCad):geometry.chunks[chunkIndex];
+ if(!part){toast('Для кадастрового номера не найден исходный объект.');return}
+ const serial=++v8GeoSequence;
+ modal('Исходные объекты GeoJSON','<p id="v8GeometryLoad" role="status">Загрузка части исходного файла…</p>',button('Закрыть','dismiss'),true);
+ const marker=$('#v8GeometryLoad');
+ try{
+  let collection=v8ChunkCache?.url===part.url?v8ChunkCache.data:null;
+  if(!collection){const {readGzipJSON}=await import(new URL('examples/catalogs/read-gzip.mjs',onlineRoot()).href);const response=await onlineSource(part.url);collection=await readGzipJSON(response)}
+  if(serial!==v8GeoSequence||!marker.isConnected||!dlg.open)return;
+  v8ChunkCache={url:part.url,data:collection};
+  const features=cad?collection.features.filter(f=>cadKey(String(v8FeatureCad(f)))===key):collection.features;
+  let i=0;
+  const render=()=>{
+   const f=features[i];if(!f){modal('Исходные объекты GeoJSON','<p>Объекты не найдены.</p>',button('Закрыть','dismiss'),true);return}
+   const props=Object.entries(f.properties||{});const raw=JSON.stringify(f,null,2);const size=12000;
+   modal('Исходный объект GeoJSON',`<div class="v8-geonav"><button class="btn" id="v8FeaturePrev" ${i?'':'disabled'}>Предыдущий объект</button><span>Объект ${i+1} из ${features.length}</span><button class="btn" id="v8FeatureNext" ${i+1<features.length?'':'disabled'}>Следующий объект</button></div>${v8GeometryShape(f.geometry)}${pairs(props.map(([k,v])=>[k,v&&typeof v==='object'?JSON.stringify(v):String(v??'')]))}<details><summary>Посмотреть исходный GeoJSON объекта</summary><pre class="v8-rawtext" id="v8RawText"></pre><div class="actpair"><button class="btn" id="v8RawPrev">Назад по тексту</button><small id="v8RawPos"></small><button class="btn" id="v8RawNext">Далее по тексту</button></div></details>`,button('Закрыть','dismiss'),true);
+   let page=0;const paint=()=>{$('#v8RawText').textContent=raw.slice(page*size,(page+1)*size);$('#v8RawPrev').disabled=page===0;$('#v8RawNext').disabled=(page+1)*size>=raw.length;$('#v8RawPos').textContent=`${page+1} / ${Math.ceil(raw.length/size)}`};paint();
+   $('#v8RawPrev').onclick=()=>{page--;paint()};$('#v8RawNext').onclick=()=>{page++;paint()};$('#v8FeaturePrev').onclick=()=>{i--;render()};$('#v8FeatureNext').onclick=()=>{i++;render()};
+  };render();
+ }catch(err){if(serial===v8GeoSequence&&marker.isConnected&&dlg.open)marker.textContent='Не удалось открыть геометрию: '+err.message}
+}
+function v8NewCase(){
+ if(!canEdit())return;
+ const id=typeof crypto.randomUUID==='function'?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+ modal('Новая проверка',`<form id="v8NewCase" class="stack"><label class="field">Ресурс<select name="resource" required>${opt(db.resources,'','Выберите ресурс')}</select></label><label class="field">Объект<input name="object" required maxlength="320" placeholder="Наименование объекта"></label><label class="field">Входящий номер<input name="incoming" maxlength="320"></label><label class="field">Кадастровые номера<textarea name="cads" rows="2" placeholder="По одному номеру в строке"></textarea></label><p>Черновик сохраняется в этом браузере. После завершения проверки результат можно отдельно сохранить в общем архиве.</p><p class="accessError" role="alert"></p></form>`,button('Отмена','dismiss')+'<button form="v8NewCase" class="btn primary">Создать проверку</button>');
+ $('#v8NewCase').onsubmit=async e=>{e.preventDefault();if(operation)return;const form=e.currentTarget,submit=dlg.querySelector('[form="v8NewCase"]');const data=Object.fromEntries(new FormData(form));operation=true;submit.disabled=true;
+  try{const response=await api('/cases/new',{...data,object:data.object.trim(),incoming:data.incoming.trim(),requestId:id,cads:data.cads.split(/[\n;,]+/u).map(n=>n.trim()).filter(Boolean)});useState(response.state);dlg.close();go('case/'+response.uid)}catch(err){form.querySelector('[role=alert]').textContent=err.message}finally{operation=false;submit.disabled=false}
+ };
+}
+function v8NewButton(){return canEdit()?`<button class="btn primary" data-v8-new>${icon('plus',17)}Новая проверка</button>`:''}
+document.addEventListener('click',event=>{
+ const t=event.target.closest('[data-v8-branch],[data-v8-page],[data-v8-raw],[data-v8-geocad],[data-v8-new]');if(!t||t.disabled)return;
+ if(t.hasAttribute('data-v8-new')){v8NewCase();return}
+ if(t.hasAttribute('data-v8-branch')){v8Ui.branch=t.dataset.v8Branch;v8CasesPage();return}
+ const kind=t.dataset.kind||t.dataset.v8Raw;if(!['ksio','parcels'].includes(kind))return;
+ if(t.hasAttribute('data-v8-page')){v8Ui.offsets[kind]+=25*Number(t.dataset.v8Page);v8CatalogRows(kind)}
+ if(t.hasAttribute('data-v8-raw'))v8ShowGeometry(kind,Number($('#v8Chunk').value),'');
+ if(t.hasAttribute('data-v8-geocad'))v8ShowGeometry(kind,null,t.dataset.v8Geocad);
+});
+
+function onlineExamplesPage(){return v8CasesPage()}
 function onlineHelp(){
+ if(isOnlineWorkspace()){modal('Как провести проверку',`<div class="guide"><h3>Открыть кейс</h3><p>В разделе «Кейсы версии 8» выберите исходную заявку и нажмите «Начать проверку». Для собственной заявки нажмите «Новая проверка» в реестре.</p><h3>Сверить участки</h3><p>Проверьте реквизиты объекта и кадастровые номера. На этапе идентификации программа сопоставит их с двумя исходными справочниками. По каждой базе доступны поиск и просмотр исходной геометрии.</p><h3>Зафиксировать результат</h3><p>Выберите вывод и маршрут. Законченное дело сохраняется в вашем браузере. Чтобы сделать результат доступным коллегам, откройте «Сохранить в общем архиве» и проверьте публикуемые сведения.</p></div>`,button('Закрыть','dismiss','','primary'));return}
  modal('Как провести проверку онлайн',`<div class="guide"><h3>1. Выберите заявку</h3><p>Откройте раздел «Примеры» и нажмите «Начать проверку». Исходные GeoJSON уже подключены. В карточке доступны материалы учебной заявки.</p><h3>2. Сверьте участки</h3><p>Проверьте реквизиты и кадастровые номера, сохраните заявку и изучите совпадения по общей базе и по КСИО. Откройте материалы для подходящего идентификатора.</p><h3>3. Зафиксируйте решение</h3><p>На этапе сверки укажите основание и оба результата проверки. Сформируйте заключение, выберите получателя и подтвердите решение. Готовый документ можно прочитать в карточке дела.</p><h3>Повторная проверка</h3><p>После окончания откройте «Примеры» и нажмите «Пройти ещё раз». Предыдущее дело сохранится. Учебный реестр и изменения доступны в этом браузере.</p></div>`,button('Закрыть','dismiss','','primary'));
 }
 function onlineOpenApplication(id,edition){
@@ -3967,23 +4279,9 @@ async function startOnlineExample(id){
  }
  if(!c)throw Error('Заявка отсутствует в учебном реестре.');
  if(!isWaiting(c)||c.employee&&c.employee!==db.employee){go('case/'+c.uid);return}
- if(!catalogsLoaded())throw Error('Для начала проверки выберите набор GeoJSON в разделе «Примеры».');
+ if(!catalogsLoaded())throw Error('Рабочие справочники ещё не загружены. Обновите страницу для повторной загрузки.');
  if(!c.employee)await updateCase(c,'assign',{employee:db.employee});
  await updateCase(c,'take');go('case/'+c.uid);
-}
-async function applyOnlineCatalog(id){
- if(!canEdit()||operation)return;
- const options=onlineExamplesData.catalogSets||[];
- if(!options.some(s=>s.id===id)||db.exampleCatalogId===id)return;
- modal('Сменить набор GeoJSON?',`<p>Для следующих сверок будут применены оба справочника набора «${esc(id==='all'?'Все версии':'Версия '+id)}». Текущие справочники, включая ручные изменения, будут заменены. Зафиксированные результаты завершённых этапов сохранятся.</p>`,button('Отмена','dismiss')+'<button type="button" class="btn primary" id="online-set-confirm">Применить набор</button>');
- $('#online-set-confirm').onclick=async e=>{
-  const submit=e.currentTarget;submit.disabled=true;operation=true;
-  try{
-   await flushDrafts();useState(await api('/examples/catalogs',{id,geoVersion:geo.version,parcelVersion:parcels.version}));
-   await loadCatalog();if(!catalogsLoaded())throw Error('Не удалось обновить оба справочника.');
-   dlg.close();draw();toast('Набор GeoJSON применён');
-  }catch(err){toast(err.message)}finally{operation=false;submit.disabled=false}
- };
 }
 async function syncOnlineExamples(){
  operation=true;
@@ -3998,13 +4296,13 @@ function onlineNoticeRow(c){
 }
 function onlineResultLink(path){
  if(!path||!current?.end)return '';
- return `<a class="btn" href="#online-document/${Number(current.num)}">${icon('doc',17)}${current.docNo?'Итоговое заключение':'Уведомление о возврате'}</a>`;
+ return `<a class="btn" href="#online-document/${Number(current.num)}">${icon('doc',17)}${current.docNo?'Итоговое заключение':'Уведомление о возврате'}</a> ${v8ArchiveLink(current)}`;
 }
 function onlineResult(c){
  const title=c.docNo?'Итоговое заключение':'Уведомление о возврате';
  document.title=title+' — ДГП';
  const area=c.docNo?paper(c):`<article class="online-notice-paper"><h2>${title}</h2><p>Заявка возвращена в РСО по итогам проверки.</p>${pairs([['Дело',c.id],['Входящая заявка',c.incoming],['Объект',c.object],['Заявитель',c.applicant],['Кадастровые номера',printableCads(c)],['Решение',c.route],['Основание',c.basis],['Результат сверки',c.result],['Комментарий',c.note],['Сотрудник',c.employee],['Дата',stamp(c.end)]])}</article>`;
- main.innerHTML=`<div class="wrap reportview">${back('case/'+c.uid,'К делу № '+c.id)}<div class="pagehead"><div><h1>${title}</h1><p>${esc(c.route)} · ${esc(stamp(c.end))}</p></div></div><div class="surface pagepaper">${area}</div></div>`;
+ main.innerHTML=`<div class="wrap reportview">${back('case/'+c.uid,'К делу № '+c.id)}<div class="pagehead"><div><h1>${title}</h1><p>${esc(c.route)} · ${esc(stamp(c.end))}</p></div>${v8ArchiveLink(c)}</div><div class="surface pagepaper">${area}</div></div>`;
 }
 document.addEventListener('click',async event=>{
  if(!isOnlineWorkspace()||!onlineExamplesData)return;
@@ -4020,7 +4318,7 @@ document.addEventListener('click',async event=>{
   else if(d.onlineEnable!==undefined)await enableOnlineMaterial(Number(d.onlineEnable));
   else if(d.onlineMaterial!==undefined){const m=onlineExamplesData.materials[Number(d.onlineMaterial)];if(m&&(!m.reserve||db.enabledMaterialIds?.includes(m.shortName)))modal('Материалы КСИО',`<p>${esc(m.shortName||m.title)}</p>${onlineFileList(m.files)}`,button('Закрыть','dismiss'),true)}
   else if(d.onlineStart!==undefined){target.disabled=true;try{await startOnlineExample(d.onlineStart)}finally{target.disabled=false}}
-  else if(d.onlineCatalog!==undefined)await applyOnlineCatalog(d.onlineCatalog);
+  
   else if(d.onlineGotoExamples!==undefined){event.preventDefault();if(dlg.open)dlg.close();go('examples')}
  }catch(err){toast(err.message||'Не удалось открыть материал.')}
 });
@@ -4098,12 +4396,14 @@ function draw(){
  else if(page==='paper'&&current?.docNo)report(current);
  else if(current)card(current);
  else if(page==='examples'&&isOnlineWorkspace())onlineExamplesPage();
+ else if(page==='shared'&&isOnlineWorkspace())renderSharedResults();
+ else if(page==='refs'&&isOnlineWorkspace()&&['ksio','parcels'].includes(route.split('/')[1]))v8CatalogView(route.split('/')[1]);
  else if(page==='refs')refsPage();
  else if(page==='analytics')analytics();
  else if(page==='journal')drawJournal();
  else registry();
  tick();window.scrollTo(0,0);
- if(route==='refs/ksio'||route==='refs/parcels')focusCatalog(route.split('/')[1])
+ if(!isOnlineWorkspace()&&(route==='refs/ksio'||route==='refs/parcels'))focusCatalog(route.split('/')[1])
 }
 window.addEventListener('hashchange',async ()=>{
  if(!db)return;
@@ -4155,7 +4455,7 @@ function field(c,k,req=false,list=null,ph='',full=false){
  const identity=c.num!=null?'data-case-field="'+k+'" id="'+caseFieldId(c,k)+'"':'name="'+k+'" id="f-'+k+'"';
  const attr=' autocomplete="off" '+identity+(req?' required':'');
  return '<label class="field '+(full?'full':'')+'"><span>'+labelOf[k]+(req?' <b>*</b>':'')+'</span>'+
- (list?'<select'+attr+'>'+opt(list,c[k],k==='resource'?'':'Выберите из списка')+'</select>':k==='note'||k==='actions'?'<textarea maxlength="10000" rows="2" '+attr+' placeholder="'+ph+'">'+esc(c[k])+'</textarea>':'<input '+attr+' maxlength="320" placeholder="'+ph+'" value="'+esc(c[k])+'">')+(k==='resource'?'<small class="resourceOrigin">Архив поступил из папки «'+esc(c.branch)+'». Выберите ресурс заявки из справочника.</small>':k==='incoming'?'<small>При повторном сохранении номер дела не меняется.</small>':'')+'</label>'
+ (list?'<select'+attr+'>'+opt(list,c[k],k==='resource'?'':'Выберите из списка')+'</select>':k==='note'||k==='actions'?'<textarea maxlength="10000" rows="2" '+attr+' placeholder="'+ph+'">'+esc(c[k])+'</textarea>':'<input '+attr+' maxlength="320" placeholder="'+ph+'" value="'+esc(c[k])+'">')+(k==='resource'&&c.origin!=='manual'?'<small class="resourceOrigin">Архив поступил из папки «'+esc(c.branch)+'». Выберите ресурс заявки из справочника.</small>':k==='incoming'?'<small>При повторном сохранении номер дела не меняется.</small>':'')+'</label>'
 }
 const back=(where='registry',title='Реестр заявок')=>where==='registry'&&page==='case'&&fromAnalytics?'<a class="back" href="#analytics">'+icon('back',17)+'К аналитике</a>':'<a class="back" href="#'+where+'">'+icon('back',17)+title+'</a>';
 const callout=(msg,cls='',ic='info')=>'<div class="notice '+cls+'">'+icon(ic,19)+'<div>'+msg+'</div></div>';
@@ -4262,10 +4562,10 @@ function printDoc(c){
 
 function refsPage(){
 
- main.innerHTML=`<div class="wrap"><div class="pagehead refshead"><div><h1>Справочники</h1><p>Сотрудники, ресурсы, общая база участков и КСИО</p></div><div class="catalogUploads">${geoLoadButton()}${parcelLoadButton()}</div></div>
- ${isOnlineWorkspace()?onlineCatalogLink():standalone()?offlineNote():''}
+ main.innerHTML=`<div class="wrap"><div class="pagehead refshead"><div><h1>Справочники</h1><p>Сотрудники, ресурсы, общая база участков и КСИО</p></div><div class="catalogUploads">${isOnlineWorkspace()?'':geoLoadButton()+parcelLoadButton()}</div></div>
+ ${isOnlineWorkspace()?'<h2>Рабочие базы версии 8</h2>'+v8SourcesLinks():standalone()?offlineNote():''}
  <div class="twocol refsrow">${employeeList()}<section class="surface panel"><div class="flex titleline"><h2>Ресурсы</h2>${standalone()?'':button('Добавить ресурс','add-resources','plus','plain')}</div><ul class="refitems">${db.resources.map(s=>'<li>'+esc(s)+'</li>').join('')}</ul></section></div>
- ${catalogSection()}
+ ${isOnlineWorkspace()?'':catalogSection()}
  ${db.cases.some(c=>phase(c)===2)?'<section class="surface panel section"><h2>Заявки на этапе идентификации</h2><div class="stack">'+db.cases.filter(c=>phase(c)===2).map(c=>'<a href="#case/'+c.id+'">'+c.id+' · '+esc(c.object)+'</a>').join('')+'</div></section>':''}
  </div>`;
  renderCatalogRows();

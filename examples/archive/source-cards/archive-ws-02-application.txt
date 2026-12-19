@@ -1,0 +1,21 @@
+Архивный кейс ВС-00002 · обезличенная выписка
+
+Объект: Торгово-выставочный комплекс
+Дата заявления: 2026-11-17
+Ресурс папки: Водоснабжение (ВС)
+Вид обращения: Новое подключение
+
+Параметры заявления
+Высота объекта: 30 м [megaform_common/options_object_info/height]
+Этажность: 9 [megaform_common/options_object_info/floors]
+Плановый ввод: 07.2028 [megaform_common/options_object_info/entry_deadline]
+Плановое начало строительства: 11.2026 [megaform_common/options_object_info/construction_start_date]
+Плановое окончание строительства: 07.2028 [megaform_common/options_object_info/construction_end_date]
+Хозяйственно-бытовые сточные воды: 77.091 м³/сут [megaform_vodokanallist/megaform_vodokanal/drainage_connected_power/household_load_m]
+Секундный расход сточных вод: 7.52 л/с [megaform_vodokanallist/megaform_vodokanal/drainage_connected_power/household_load_l]
+Характер обращения: Первичное [megaform_vodokanallist/megaform_vodokanal/appeal/name]
+Вид работ по XML: Водоотведение [megaform_vodokanallist/megaform_vodokanal/water_disposal]
+
+Кадастровые номера земельных участков для сверки: 77:01:0003038:16.
+Договор подключения, приложение с характеристиками объекта: номер указан как номер земельного участка.
+В исходном реестре пакет отнесён к ВС. В XML выбрано водоотведение (water_disposal=true), заполнены нагрузки drainage_connected_power. При проверке уточните вид ресурса.
