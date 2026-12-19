@@ -3163,6 +3163,7 @@ document.addEventListener('click',async event=>{
 'use strict';
 // Учебные дела и справочники принадлежат браузеру. Одна транзакция сохраняет
 // и результат операции, и новую версию записи, в том числе при работе в двух вкладках.
+window.DGP_ARCHIVE_ORIGIN = "https://dgp-icm-archive.denis-darenskikh.chatgpt.site";
 const onlineMode = () => document.documentElement.hasAttribute('data-online');
 const onlineRoot = () => new URL('./', document.baseURI);
 const onlineClock = () => Math.floor(Date.now() / 1000);
@@ -3517,11 +3518,209 @@ function onlineSynchronize(s,manifest,actor) {
  const t=onlineClock(),added=onlineArchiveSeeds(s,manifest);
  return onlineRun(s,added,manifest.cases.length-added.length,actor,t);
 }
+// The public projection and its write capability never enter the local case object.
+const archiveRecordKey = 'common-archive-outbox-v1';
+const archiveCache = new Map();
+const archiveWritePaths = new Set(['/case', '/cases/new', '/examples/repeat']);
+const archiveSourceIds = new Set([
+ 'school', 'library', 'archive-ws-01', 'archive-ws-02', 'archive-dr-03', 'archive-dr-04',
+ 'archive-el-05', 'archive-el-06', 'archive-ht-07', 'archive-ht-08', 'archive-ht-09'
+]);
+let archiveTimer, archiveTimerAt = Infinity, archivePump, archiveAgain = false, archiveForceNext = false;
+let archiveChannel;
+
+function archiveCadastralNumber(value, verifiedMatch) {
+ if (typeof value !== 'string') return null;
+ const n = value.trim();
+ if (/^\d{2}:\d{2}:\d{5,9}:\d{1,12}$/.test(n)) return n;
+ if (verifiedMatch && /^\d{11,24}$/.test(n)) return n;
+ return null;
+}
+function archivePublicCheck(c, sourceRevision) {
+ const closed = c.end || c.rejected;
+ const verified = Array.isArray(c.cadChecks);
+ const rows = verified ? c.cadChecks : (c.cads || []).map(cad => ({cad}));
+ const evidence = rows.filter(row => row && String(row.cad || '').trim()).map(row => ({
+  cad: archiveCadastralNumber(row.cad, row.ksio === true || row.parcel === true),
+  ksio: typeof row.ksio === 'boolean' ? row.ksio : null,
+  parcel: typeof row.parcel === 'boolean' ? row.parcel : null
+ }));
+ return {
+  schema: 'dgp-check/v1', source: archiveSourceIds.has(c.exampleId) ? c.exampleId : 'manual',
+  resource: resTypes.includes(c.resource) ? c.resource : 'Другой ресурс', phase: phase(c),
+  localNumber: c.num,
+  caseNumber: typeof c.id === 'string' && /^\d{4}\/\d{6,10}$/.test(c.id) ? c.id : null,
+  documentNumber: typeof c.docNo === 'string' && /^Z \d{4}\/\d{6,10}$/.test(c.docNo) ? c.docNo : null,
+  registeredAt: new Date(c.received * 1000).toISOString(),
+  completedAt: closed ? new Date(closed * 1000).toISOString() : null,
+  workflow: c.rejected ? 'Отклонена' : routes.includes(c.route) ? c.route : c.end ? 'Завершена' : null,
+  document: c.rejected ? 'Решение об отклонении' : c.docNo ? 'Заключение' : c.end ? 'Уведомление' : null,
+  documentDate: typeof c.docDate === 'string' && /^\d{2}\.\d{2}\.\d{4}$/.test(c.docDate) ? c.docDate : null,
+  outcome: findings.includes(c.result) ? c.result : null, border: borders.includes(c.border) ? c.border : null,
+  catalog: verified ? (c.sourceRevision === sourceRevision ? 'v8-original' : 'previous') : null, evidence
+ };
+}
+function archiveRandomHex(bytes) {
+ return Array.from(crypto.getRandomValues(new Uint8Array(bytes)), n => n.toString(16).padStart(2, '0')).join('');
+}
+function archiveNewId() {
+ if (crypto.randomUUID) return crypto.randomUUID();
+ const hex = archiveRandomHex(16);
+ return hex.slice(0,8)+'-'+hex.slice(8,12)+'-4'+hex.slice(13,16)+'-'+
+  ((parseInt(hex[16],16)&3)|8).toString(16)+hex.slice(17,20)+'-'+hex.slice(20);
+}
+// Called inside the same IndexedDB transaction as the case edit, before commit.
+function archiveQueue(c, revision, records, store) {
+ const rows = records[archiveRecordKey] || {};
+ const check = archivePublicCheck(c, revision);
+ let entry = rows[c.num];
+ if (entry && JSON.stringify(entry.check) === JSON.stringify(check)) return entry.num;
+ if (!entry) {
+  entry = rows[c.num] = {num:c.num, id:archiveNewId(), token:archiveRandomHex(32), revision:0, savedRevision:0};
+ }
+ Object.assign(entry, {check, revision:entry.revision+1, attempts:0, due:0, error:null});
+ store.put(rows, archiveRecordKey);
+ return entry.num;
+}
+function archivePublicStatus(entry) {
+ return entry ? {num:entry.num, id:entry.id, revision:entry.revision,
+  savedRevision:entry.savedRevision, error:entry.error || null} : null;
+}
+function archiveRemember(status) {
+ if (!status) return;
+ const old = archiveCache.get(status.num);
+ if (old && (old.revision > status.revision || old.savedRevision > status.savedRevision)) return;
+ if (old && old.revision === status.revision && old.savedRevision === status.savedRevision && old.error === status.error) return;
+ archiveCache.set(status.num, status);
+ window.dispatchEvent(new CustomEvent('dgp-archive-sync', {detail:{num:status.num,id:status.id}}));
+}
+async function archiveStatus(num) {
+ const s = await onlineTransaction([archiveRecordKey], false, data => archivePublicStatus(data[archiveRecordKey]?.[num]));
+ archiveRemember(s);
+ return s;
+}
+function archiveNotifyOtherTabs(num) {
+ try { archiveChannel?.postMessage({num}); } catch {}
+}
+function archiveQueueChanged(num) {
+ archiveStatus(num).catch(() => {});
+ archiveNotifyOtherTabs(num);
+ archiveFlush();
+}
+function archiveSchedule(ms) {
+ const when = Date.now()+ms;
+ if (archiveTimer && archiveTimerAt <= when) return;
+ clearTimeout(archiveTimer);
+ archiveTimerAt = when;
+ archiveTimer = setTimeout(() => {
+  archiveTimer = null; archiveTimerAt = Infinity;
+  archiveFlush();
+ }, Math.max(0,ms));
+}
+function archiveFailureMessage(status) {
+ if (status === 413) return 'Объём сведений превышает допустимый размер архивной записи.';
+ if (status === 400 || status === 422) return 'Сервис общего архива не принял формат сведений.';
+ if (status === 401 || status === 403 || status === 409) return 'Сервис не подтвердил версию записи или право изменения.';
+ if (status === 429) return 'Сервис принимает слишком много запросов. Отправка будет повторена.';
+ return 'Нет подтверждения от общего архива. Отправка будет повторена.';
+}
+async function archiveDeliver(entry) {
+ const control = new AbortController();
+ const timeout = setTimeout(() => control.abort(), 15000);
+ let savedRevision = 0, message = null;
+ try {
+  if (!window.DGP_ARCHIVE_ORIGIN) throw Error();
+  const url = new URL('/api/checks/'+entry.id, window.DGP_ARCHIVE_ORIGIN);
+  const body = JSON.stringify({revision:entry.revision, check:entry.check});
+  const response = await fetch(url, {
+   method:'PUT', credentials:'omit', redirect:'error', referrerPolicy:'no-referrer',
+   headers:{'Content-Type':'application/json', Authorization:'Bearer '+entry.token},
+   body, signal:control.signal, keepalive:new Blob([body]).size < 60000
+  });
+  if (!response.ok) message = archiveFailureMessage(response.status);
+  else {
+   const ack = await response.json();
+   if (ack.id === entry.id && Number.isSafeInteger(ack.revision) && ack.revision >= entry.revision)
+    savedRevision = entry.revision;
+  }
+ } catch {
+  // The committed outbox remains authoritative on timeout, offline or aborted navigation.
+ } finally { clearTimeout(timeout); }
+ const status = await onlineTransaction([archiveRecordKey], true, (data, store) => {
+  const rows = data[archiveRecordKey] || {}, current = rows[entry.num];
+  if (!current || current.id !== entry.id) return null;
+  if (savedRevision) {
+   current.savedRevision = Math.max(current.savedRevision, savedRevision);
+   if (current.savedRevision >= current.revision) Object.assign(current, {error:null, attempts:0, due:0});
+  } else if (current.revision === entry.revision && current.savedRevision < entry.revision) {
+   current.attempts++;
+   const backoff = Math.min(300000, 1000 * 2 ** Math.min(current.attempts, 9));
+   current.due = Date.now() + backoff + Math.floor(Math.random()*500);
+   current.error = message || archiveFailureMessage(0);
+  }
+  store.put(rows, archiveRecordKey);
+  return archivePublicStatus(current);
+ });
+ archiveRemember(status);
+ archiveNotifyOtherTabs(entry.num);
+}
+async function archiveDrain(force) {
+ const entries = await onlineTransaction([archiveRecordKey], false, data => Object.values(data[archiveRecordKey] || {}));
+ for (const entry of entries) archiveRemember(archivePublicStatus(entry));
+ if (navigator.onLine === false) {
+  if (entries.some(e => e.savedRevision < e.revision)) archiveSchedule(60000);
+  return;
+ }
+ for (const entry of entries) {
+  if (entry.savedRevision < entry.revision && (force || entry.due <= Date.now())) await archiveDeliver(entry);
+ }
+ const due = await onlineTransaction([archiveRecordKey], false, data => {
+  const pending = Object.values(data[archiveRecordKey] || {}).filter(e => e.savedRevision < e.revision);
+  return pending.reduce((next,e) => Math.min(next,e.due), Infinity);
+ });
+ if (Number.isFinite(due)) archiveSchedule(Math.max(0, due-Date.now()));
+}
+function archiveFlush(force = false) {
+ if (archivePump) {
+  archiveAgain = true; archiveForceNext ||= force;
+  return archivePump;
+ }
+ archivePump = archiveDrain(force).catch(() => {archiveSchedule(5000)}).finally(() => {
+  archivePump = null;
+  if (archiveAgain) {
+   const next = archiveForceNext; archiveAgain = false; archiveForceNext = false;
+   return archiveFlush(next);
+  }
+ });
+ return archivePump;
+}
+if (onlineMode()) {
+ window.dgpArchiveSync = {
+  status:archiveStatus, peek:num => archiveCache.get(Number(num)) || null,
+  flush:() => archiveFlush(true)
+ };
+ try {
+  if ('BroadcastChannel' in window) {
+   archiveChannel = new BroadcastChannel('dgp.common-archive:'+onlineRoot().pathname);
+   archiveChannel.onmessage = event => {
+    if (Number.isSafeInteger(event.data?.num)) archiveStatus(event.data.num).catch(() => {});
+   };
+  }
+ } catch {}
+ window.addEventListener('online', () => archiveFlush(true));
+ window.addEventListener('pageshow', () => archiveSchedule(0));
+ document.addEventListener('visibilitychange', () => {if (!document.hidden) archiveSchedule(0)});
+ archiveSchedule(0);
+}
+
 async function onlineApi(path, body) {
  if (path==='/examples' && body===undefined) return onlineManifest();
  const submittedBy=onlineContext.profile;
  await onlineReady();
  const writable=body!==undefined&&path!=='/profile', keys=['state'];
+ const tracksCheck=writable && archiveWritePaths.has(path);
+ if(tracksCheck)keys.push(archiveRecordKey);
+ let changedArchiveNum;
  const kind=path==='/parcels'?'parcels':path==='/catalog'?'ksio':null;
  const manifest=await onlineManifest();
  const sources={};
@@ -3587,12 +3786,17 @@ async function onlineApi(path, body) {
    case '/paths':throw Error('Рабочие материалы опубликованы в разделе «Примеры». Выбор папки на компьютере для онлайн-проверки не требуется.');
    default:throw Error('Неизвестное действие в учебном реестре.');
   }
+  if (tracksCheck) {
+   const c=nextUid?s.cases.find(item=>item.uid===nextUid):s.cases.find(item=>item.num===body.num);
+   if (c) changedArchiveNum=archiveQueue(c,s.sourceRevision,values,store);
+  }
   s.version++;
   store.put(s,'state');
   if (run) return {state:onlineState(s,actor),run};
   if (nextUid) return {state:onlineState(s,actor),uid:nextUid};
   return result??onlineState(s,actor);
  });
+ if (changedArchiveNum) archiveQueueChanged(changedArchiveNum);
  if (path==='/profile') {
   onlineContext.profile=body.name;
   try {sessionStorage.setItem(onlineProfileKey(),body.name)} catch {}
@@ -3601,7 +3805,7 @@ async function onlineApi(path, body) {
 }
 
 'use strict';
-// The public archive only accepts the short, structured part shown in the preview.
+// Read previously published results from the v8 archive and legacy GitHub Issues.
 const sharedRepository='denisdarenskikh/dgp';
 const sharedIssuesURL='https://api.github.com/repos/'+sharedRepository+'/issues';
 const sharedRepositoryURL='https://github.com/'+sharedRepository;
@@ -3617,22 +3821,6 @@ function sharedSeed(){
 function sharedMatch(check){
  if(check==null)return 'Нет данных';
  return check?'Найден':'Не найден';
-}
-function sharedSummary(c){
- const closed=c.end||c.rejected;
- if(!closed)throw Error('Сначала завершите проверку.');
- const known=onlineExamplesData?.cases?.find(s=>s.exampleId===c.exampleId);
- const source=known&&/^[a-zA-Z0-9._-]{1,60}$/.test(known.exampleId)?known.exampleId:'manual';
- const checks=Array.isArray(c.cadChecks)?c.cadChecks.filter(x=>x&&x.cad):[];
- const evidence=checks.map(x=>({cad:/^(?:\d{2}:\d{2}:\d{5,9}:\d{1,12}|\d{11,24})$/.test(x.cad)?x.cad:null,
-  parcel:typeof x.parcel==='boolean'?x.parcel:null,ksio:typeof x.ksio==='boolean'?x.ksio:null}));
- return {schema:sharedVersion,source,resource:resTypes.includes(c.resource)?c.resource:'Другой ресурс',
-  completed:new Date(closed*1000).toISOString(),workflow:c.rejected?'Отклонена':routes.includes(c.route)?c.route:'Завершена',
-  outcome:findings.includes(c.result)?c.result:'Не определено',border:borders.includes(c.border)?c.border:'Не определено',
-  document:c.docNo?'Заключение':c.rejected?'Решение об отклонении':'Уведомление',
-  parcelMatches:checks.filter(x=>x.parcel===true).length,ksioMatches:checks.filter(x=>x.ksio===true).length,
-  checkedCount:checks.length,documentDate:c.docDate&&/^\d{2}\.\d{2}\.\d{4}$/.test(c.docDate)?c.docDate:'',
-  localNumber:Number(c.num),catalog:c.sourceRevision===onlineExamplesData?.datasetRevision?'v8-original':'previous',evidence};
 }
 function sharedValid(r){
  return r&&r.schema===sharedVersion&&typeof r.source==='string'&&/^[a-zA-Z0-9._-]{1,60}$/.test(r.source)
@@ -3664,12 +3852,6 @@ function sharedDetails(r){
    +(r.evidence.length?'<div style="overflow:auto"><table><thead><tr><th>Кадастровый номер</th><th>В кадастре</th><th>В КСИО</th></tr></thead><tbody>'
     +r.evidence.map(v=>'<tr><td>'+esc(v.cad||'Номер не определён')+'</td><td>'+sharedMatch(v.parcel)+'</td><td>'+sharedMatch(v.ksio)+'</td></tr>').join('')+'</tbody></table></div>':'');
 }
-function sharedSubmitURL(r){
- const url=new URL(sharedRepositoryURL+'/issues/new');
- url.searchParams.set('title',sharedTitlePrefix+r.resource+' · № '+r.localNumber+' · '+r.completed.slice(0,10));
- const summary=[r.resource,r.document,r.outcome,r.workflow].join(' · ');
- url.searchParams.set('body',summary+'\n\n<!-- dgp-review:v1 -->\n```json\n'+JSON.stringify(r,null,2)+'\n```');return url.href;
-}
 async function sharedReadRemote(pageNo=1){
  const res=await fetch(sharedIssuesURL+'?state=all&sort=created&direction=desc&per_page=100&page='+pageNo,{credentials:'omit'});
  if(!res.ok)throw Error('GitHub временно не выдал записи (HTTP '+res.status+').');
@@ -3678,40 +3860,28 @@ async function sharedReadRemote(pageNo=1){
 }
 const sharedBack=()=>'<a class="btn plain" href="#shared">К общему архиву</a>';
 const sharedAgo=t=>new Date(t).toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow'});
-async function renderSharedResults(){
+async function renderHistoricalSharedResults(){
  const route=location.hash.slice(1).split('/'), key=location.hash;
  const active=()=>location.hash===key&&document.getElementById('shared-view');
  main.innerHTML='<div id="shared-view" class="wrap"><div class="pagehead"><h1>Общий архив результатов</h1></div><p role="status">Загрузка…</p></div>';
  const el=document.getElementById('shared-view');
  const guard=fn=>async(...args)=>{try{await fn(...args)}catch(e){if(active())el.innerHTML=sharedBack()+'<section class="surface panel"><h2>Запись недоступна</h2><p>'+esc(e.message)+'</p></section>'}};
  await guard(async()=>{
-  if(route[1]==='publish'){
-   const c=db.cases.find(x=>x.num===Number(route[2]));if(!c||!canEdit())throw Error('Проверка недоступна для публикации.');
-   const r=sharedSummary(c);if(!sharedValid(r))throw Error('Проверьте реквизиты завершённого дела.');
-   const url=new URL(sharedSubmitURL(r)),body=url.searchParams.get('body'),long=url.href.length>7200;
-   if(long)url.searchParams.delete('body');
-   el.innerHTML=sharedBack()+'<section class="surface panel"><h1>Сохранить в общем архиве</h1><p>Проверьте сведения для публичной записи. На GitHub нажмите «Create», чтобы подтвердить сохранение под своей учётной записью. После этого запись будет доступна на других устройствах.</p>'+sharedDetails(r)
-    +(long?'<label class="field">Скопируйте полное содержимое в поле описания записи GitHub<textarea id="shared-copy" rows="6" readonly></textarea></label>':'')
-    +'<div class="actpair"><a id="shared-github-submit" class="btn primary" target="_blank" rel="noopener noreferrer" href="'+esc(url.href)+'">Открыть форму GitHub</a><a href="#shared" class="btn">Открыть общий архив</a></div></section>';
-   if(long)el.querySelector('#shared-copy').value=body;return;
-  }
   if(route[1]==='github'&&/^\d+$/.test(route[2]||'')){
    const res=await fetch(sharedIssuesURL+'/'+Number(route[2]),{credentials:'omit'});if(!res.ok)throw Error('GitHub не выдал запись.');
    const rec=sharedIssueData(await res.json());if(!rec)throw Error('В задаче нет опубликованного результата ИС ИЦМ.');
    if(!active())return;el.innerHTML=sharedBack()+'<section class="surface panel"><h1>'+esc(rec.r.document)+' · GitHub № '+rec.number+'</h1>'+sharedDetails(rec.r)
     +'<p>Опубликовал '+esc(rec.user)+' · '+esc(sharedAgo(rec.date))+'</p><a class="btn" target="_blank" rel="noopener noreferrer" href="'+sharedRepositoryURL+'/issues/'+rec.number+'">Запись в GitHub</a></section>';return;
   }
-  const seed=await sharedSeed();if(!active())return;
   if(route[1]==='source'){
+   const seed=await sharedSeed();if(!active())return;
    const c=seed.checks.find(x=>x.caseId===route[2]);if(!c)throw Error('Исходная проверка отсутствует.');
    const rows=c.rows.map(v=>'<tr><td>'+esc(v.cad)+'</td><td>'+sharedMatch(v.parcel)+'</td><td>'+sharedMatch(v.ksio)+'</td><td>'+esc(v.acts.join(' · ')||'—')+'</td></tr>').join('');
    el.innerHTML=sharedBack()+'<section class="surface panel"><h1>'+esc(c.title)+'</h1><p>'+esc(c.resource)+' · Автоматическая сверка '+esc(seed.date)+'</p><p>'+esc(c.summary)+'</p>'
     +(rows?'<div style="overflow:auto"><table><thead><tr><th>Кадастровый номер</th><th>Кадастр</th><th>КСИО</th><th>Идентификаторы КСИО</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'')
     +'<p>Сопоставление по переданным справочникам. Для решения по делу откройте исходный кейс.</p><a class="btn" href="#examples">Открыть кейсы</a></section>';return;
   }
-  el.innerHTML='<div class="pagehead"><div><h1>Общий архив результатов</h1><p>Сохранённые в GitHub записи доступны с другого устройства.</p></div></div><section class="surface panel"><h2>Сверка исходных пакетов версии 8</h2><p>Выполнена '+esc(seed.date)+'. Совпадения проверены по номерам участков. В переданном архиве папки итоговых заключений пусты.</p><div class="online-file-list">'+seed.checks.map(x=>'<a class="online-file" href="#shared/source/'+encodeURIComponent(x.caseId)+'"><span><strong>'+esc(x.title)+'</strong><small>'+esc(x.resource+' · '+x.summary)+'</small></span></a>').join('')+'</div></section>'
-    +'<section class="surface panel"><h2>Исторические учебные результаты версии 8</h2><div class="actpair">'+seed.training.map(x=>'<a class="btn" target="_blank" rel="noopener" href="'+esc(x.url)+'">'+esc(x.title)+'</a>').join('')+'</div></section>'
-    +'<section class="surface panel"><div class="flex titleline"><h2>Опубликованные проверки</h2><button class="btn" id="shared-refresh">Обновить</button></div><div id="shared-result-list" aria-live="polite"></div><button hidden class="btn" id="shared-more">Следующая страница</button></section>';
+  el.innerHTML=sharedBack()+'<section class="surface panel"><div class="flex titleline"><h1>Ранее опубликованные записи GitHub</h1><button class="btn" id="shared-refresh">Обновить</button></div><div id="shared-result-list" aria-live="polite"></div><button hidden class="btn" id="shared-more">Показать ещё</button></section>';
   const list=el.querySelector('#shared-result-list'),more=el.querySelector('#shared-more'),reload=el.querySelector('#shared-refresh');
   let loadId=0;
   let cache=sharedRemoteCache||{items:[],more:false,page:0};
@@ -3730,6 +3900,229 @@ async function renderSharedResults(){
   }
   if(cache.page)showItems();reload.onclick=()=>load(true);more.onclick=()=>load(false);await load(true);
  })();
+}
+
+const archivePhases = {
+  '-1':'Отклонена', 0:'Приём заявки', 1:'Данные заявки', 2:'Идентификация', 3:'Подготовка заключения', 4:'Завершена'
+};
+const archiveIdPattern = /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
+const archiveHref = id => '#shared/check/' + encodeURIComponent(id);
+const archiveDateFormat = new Intl.DateTimeFormat('ru-RU', {
+  year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', timeZone:'Europe/Moscow'
+});
+function archiveDate(value) {
+  const ms = Date.parse(value);
+  return Number.isFinite(ms) ? archiveDateFormat.format(ms) + ' МСК' : '—';
+}
+async function archiveRead(path) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  try {
+    const response = await fetch(new URL(path, window.DGP_ARCHIVE_ORIGIN), {
+      credentials:'omit', cache:'no-store', signal:controller.signal
+    });
+    if (response.status === 404) throw Error('Такой записи в общем архиве нет.');
+    if (!response.ok) throw Error('Сервис архива временно недоступен (HTTP ' + response.status + ').');
+    if (!(response.headers.get('Content-Type') || '').toLowerCase().includes('json')) {
+      throw Error('Сервис общего архива вернул ответ без данных проверки. Повторите загрузку.');
+    }
+    return await response.json();
+  } catch (error) {
+    if (error instanceof TypeError || error.name === 'AbortError') {
+      throw Error('Не удалось соединиться с общим архивом. Проверьте подключение и повторите загрузку.');
+    }
+    throw error;
+  } finally { clearTimeout(timeout); }
+}
+function archiveRecord(row) {
+  if (!row || !archiveIdPattern.test(row.id) || !row.check || row.check.schema !== 'dgp-check/v1' ||
+      !Object.hasOwn(archivePhases, row.check.phase) || !Array.isArray(row.check.evidence)) {
+    throw Error('Не удалось прочитать формат сохранённой проверки.');
+  }
+  return row;
+}
+function archiveTitle(check) {
+  return onlineExamplesData?.applications?.find(a => a.exampleId === check.source)?.title || 'Самостоятельная проверка';
+}
+function archiveTable(records) {
+  if (!records.length) return '<p>Здесь появится первая новая проверка после автоматического сохранения.</p>';
+  const rows = records.map(({id, updatedAt, check}) =>
+    '<tr><td><a href="'+archiveHref(id)+'">'+esc(archiveTitle(check))+'</a><small>№ '+esc(check.caseNumber || check.localNumber)+' · '+esc(id.slice(0,8))+'</small></td>'+
+    '<td>'+esc(check.resource)+'</td><td>'+esc(archivePhases[check.phase])+'</td><td>'+esc(check.outcome || '—')+'</td><td>'+esc(archiveDate(updatedAt))+'</td></tr>');
+  return '<div class="scroller"><table class="v8-table"><thead><tr><th>Проверка</th><th>Ресурс</th><th>Этап</th><th>Результат сверки</th><th>Обновлено</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div>';
+}
+function archiveDetail(record) {
+  const {check, id, updatedAt} = record;
+  const facts = [['Номер проверки в браузере',String(check.localNumber)],['Ресурс',check.resource],
+    ['Этап',archivePhases[check.phase]],['Зарегистрирована',archiveDate(check.registeredAt)],['Обновлена в архиве',archiveDate(updatedAt)]];
+  if (check.caseNumber) facts.push(['Номер дела',check.caseNumber]);
+  if (check.completedAt) facts.push(['Завершена',archiveDate(check.completedAt)]);
+  if (check.workflow) facts.push(['Маршрут',check.workflow]);
+  if (check.document) facts.push(['Документ',[check.document,check.documentNumber,check.documentDate].filter(Boolean).join(' · ')]);
+  if (check.outcome) facts.push(['Результат сверки',check.outcome]);
+  if (check.border) facts.push(['Положение относительно границ КСИО',check.border]);
+  if (check.catalog) facts.push(['Справочники', check.catalog==='v8-original'?'Рабочая пара версии 8':'Снимок предыдущей проверки']);
+  const evidence = check.evidence.length ? '<div class="scroller"><table class="v8-table"><thead><tr><th>Кадастровый номер</th><th>В кадастре</th><th>В КСИО</th></tr></thead><tbody>'+
+    check.evidence.map(v => '<tr><td>'+esc(v.cad || 'Номер не определён')+'</td><td>'+sharedMatch(v.parcel)+'</td><td>'+sharedMatch(v.ksio)+'</td></tr>').join('')+'</tbody></table></div>'
+    : '<p>Сведения по кадастровым номерам пока отсутствуют.</p>';
+  const source = onlineExamplesData?.cases?.find(c => c.exampleId===check.source);
+  return '<section class="surface panel"><div class="pagehead"><div><h1>'+esc(archiveTitle(check))+'</h1><p>Проверка '+esc(id.slice(0,8))+'</p></div><button class="btn" data-reload>Обновить</button></div>'+
+    pairs(facts)+'<h2>Сверка участков</h2>'+evidence+
+    (source?'<p><a href="#examples/case/'+encodeURIComponent(source.exampleId)+'">Открыть исходный кейс</a></p>':'')+'</section>';
+}
+function archiveSeeds(seed) {
+  return '<section class="surface panel"><h2>Сверка исходных пакетов версии 8</h2><p>Выполнена '+esc(seed.date)+'. Совпадения проверены по номерам участков.</p><div class="online-file-list">'+
+    seed.checks.map(x => '<a class="online-file" href="#shared/source/'+encodeURIComponent(x.caseId)+'"><span><strong>'+esc(x.title)+'</strong><small>'+esc(x.resource+' · '+x.summary)+'</small></span></a>').join('')+'</div></section>'+
+    '<section class="surface panel"><h2>Исторические учебные результаты версии 8</h2><div class="actpair">'+seed.training.map(x=>'<a class="btn" target="_blank" rel="noopener" href="'+esc(x.url)+'">'+esc(x.title)+'</a>').join('')+'</div></section>';
+}
+function archiveStatusBox(state) {
+  if (!state || !archiveIdPattern.test(state.id)) return '';
+  const pending = state.revision > state.savedRevision;
+  const message = !pending ? 'Сохранено в общем архиве' : state.error
+    ? 'Ожидает синхронизации. '+state.error
+    : navigator.onLine === false ? 'Нет сети. Изменения сохранены в браузере и будут отправлены при подключении.'
+    : 'Сохраняем изменения в общем архиве…';
+  const link = state.savedRevision > 0
+    ? '<a href="'+archiveHref(state.id)+'">'+(pending?'Открыть сохранённую версию':'Открыть общую запись')+'</a>' : '';
+  return '<span>'+esc(message)+'</span> '+link;
+}
+let archiveViewUpdated = null;
+function archiveCurrentStatus() {
+  const api = window.dgpArchiveSync;
+  if (!api || !current || !['case','online-document','paper'].includes(page) || !isOnlineWorkspace()) return;
+  const caseNum = current.num;
+  const heading = main.querySelector('.pagehead');
+  if (!heading) return;
+  let box = main.querySelector('[data-case-archive-status]');
+  if (!box) {
+    box = document.createElement('p');
+    box.className = 'online-reg-note';
+    box.setAttribute('data-case-archive-status','');
+    box.setAttribute('role','status');
+    box.hidden = true;
+    heading.after(box);
+  }
+  function paint(state) {
+    if (!box.isConnected || current?.num !== caseNum) return;
+    box.innerHTML = archiveStatusBox(state);
+    box.hidden = !box.innerHTML;
+    box.style.display = box.hidden ? 'none' : '';
+  }
+  paint(api.peek(caseNum));
+  api.status(caseNum).then(value => paint(api.peek(caseNum) || value)).catch(() => {});
+}
+function archiveQueueList() {
+  const api = window.dgpArchiveSync;
+  if (!api || !db) return '';
+  const cases = db.cases.filter(c => {
+    const v = api.peek(c.num);
+    return v && v.revision > v.savedRevision;
+  });
+  return cases.length ? '<p>Ожидают синхронизации в этом браузере: '+
+    cases.map(c=>'<a href="'+esc(caseLink(c))+'">№ '+esc(c.num)+'</a>').join(', ')+'. После восстановления связи изменения будут отправлены автоматически.</p>' : '';
+}
+window.addEventListener('DOMContentLoaded', () => {
+  new MutationObserver(archiveCurrentStatus).observe(main, {childList:true});
+  archiveCurrentStatus();
+});
+window.addEventListener('dgp-archive-sync', event => {
+  if (event.detail?.num === current?.num) archiveCurrentStatus();
+  if (location.hash.startsWith('#shared')) archiveViewUpdated?.('sync',event.detail);
+});
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && location.hash.startsWith('#shared')) archiveViewUpdated?.('visibility');
+});
+function archiveError(el, msg, retry) {
+  el.innerHTML = '<p role="alert">'+esc(msg)+'</p><button class="btn" data-retry>Повторить загрузку</button>';
+  el.querySelector('[data-retry]').onclick = retry;
+}
+async function renderSharedResults() {
+  const route=location.hash.slice(1).split('/'), key=location.hash;
+  archiveViewUpdated = null;
+  if (['source','github','legacy'].includes(route[1])) return renderHistoricalSharedResults();
+  main.innerHTML='<div id="shared-view" class="wrap online-library v8-work"></div>';
+  const el=document.getElementById('shared-view');
+  const active=()=>el.isConnected&&location.hash===key;
+  if (route[1]==='publish') {
+    // Older bookmarks now point to the automatic record, if this browser owns one.
+    let state;
+    try { state=await window.dgpArchiveSync?.status(Number(route[2])); } catch {}
+    if (active()) location.replace(state?.savedRevision>0?archiveHref(state.id):'#shared');
+    return;
+  }
+  if (route[1]==='check') {
+    el.innerHTML=sharedBack()+'<div data-record aria-live="polite"><p>Загрузка проверки…</p></div>';
+    const area=el.querySelector('[data-record]'),id=route[2];
+    if (!archiveIdPattern.test(id) || route.length!==3) {
+      area.innerHTML='<p role="alert">В ссылке указан неверный идентификатор проверки.</p>';
+      return;
+    }
+    let loading=false;
+    const show=async()=>{
+      if (!active() || loading) return;
+      loading=true;
+      const button=area.querySelector('[data-reload],[data-retry]');
+      if (button) button.disabled=true;
+      try {
+        const row=archiveRecord(await archiveRead('/api/checks/'+encodeURIComponent(id)));
+        if (!active()) return;
+        area.innerHTML=archiveDetail(row);
+        area.querySelector('[data-reload]').onclick=show;
+      } catch(err) { if(active()) archiveError(area,err.message,show); }
+      finally { loading=false; }
+    };
+    archiveViewUpdated=(reason,detail)=>{if(reason==='visibility'||detail?.id===id)show()};
+    await show();
+    return;
+  }
+  el.innerHTML='<div class="pagehead"><div><h1>Общий архив проверок</h1><p>Откройте проверку, чтобы посмотреть её этап, результат и сверку участков. Ссылку на карточку можно отправить коллегам.</p></div></div>'+
+    '<section class="surface panel"><div class="flex titleline"><h2>Новые проверки</h2><button class="btn" data-reload>Обновить</button></div>'+
+    '<div data-queue aria-live="polite"></div><div data-check-list></div><p data-message role="status">Загрузка проверок…</p><button hidden class="btn" data-more>Показать ещё</button></section>'+
+    '<div data-seeds><p>Загрузка исходных сверок…</p></div>'+
+    '<section class="surface panel"><a href="#shared/legacy">Ранее опубликованные записи GitHub</a></section>';
+  const list=el.querySelector('[data-check-list]'), msg=el.querySelector('[data-message]'), more=el.querySelector('[data-more]'),
+    reload=el.querySelector('[data-reload]'), queue=el.querySelector('[data-queue]'), seeds=el.querySelector('[data-seeds]');
+  const drawQueue=()=>{queue.innerHTML=archiveQueueList()};
+  drawQueue();
+  const drawSeeds=async()=>{
+    try { const data=await sharedSeed(); if (active()) seeds.innerHTML=archiveSeeds(data); }
+    catch (err) { if (active()) archiveError(seeds,err.message,drawSeeds); }
+  };
+  void drawSeeds();
+  let next=null, serial=0, items=new Map(), paged=false, refreshedAt=0;
+  async function load(append) {
+    const request=++serial;
+    more.disabled=reload.disabled=true;
+    msg.textContent='Загрузка проверок…';
+    try {
+      const cursor=append&&next?'&cursor='+encodeURIComponent(next):'';
+      const response=await archiveRead('/api/checks?limit=30'+cursor);
+      if (!active()||request!==serial) return;
+      if (!Array.isArray(response.items) || (response.nextCursor!==null && typeof response.nextCursor!=='string')) {
+        throw Error('Не удалось прочитать список проверок.');
+      }
+      const updated=new Map(append?items:[]);
+      for (const raw of response.items) {
+        const row=archiveRecord(raw);
+        updated.set(row.id,row);
+      }
+      items=updated; next=response.nextCursor; paged=append; refreshedAt=Date.now();
+      list.innerHTML=archiveTable([...items.values()]);
+      more.hidden=!next; msg.textContent='';
+    } catch (err) {
+      if (active()&&request===serial) msg.textContent=err.message;
+    } finally { if (active()&&request===serial) more.disabled=reload.disabled=false; }
+  }
+  reload.onclick=()=>load(false);
+  more.onclick=()=>load(true);
+  archiveViewUpdated=(reason,detail)=>{
+    if (!active()) return;
+    drawQueue();
+    if (paged) return;
+    const state=detail?.num!=null?window.dgpArchiveSync?.peek(detail.num):null;
+    if ((reason==='visibility'&&Date.now()-refreshedAt>10000) || (state&&state.savedRevision>0&&state.savedRevision===state.revision)) void load(false);
+  };
+  await load(false);
 }
 
 function onlineLoadResult(requested, listed) {
@@ -4047,7 +4440,7 @@ function onlineCaseFiles(c){
  return `<section class="surface online-case-files"><div><h2>Материалы заявки</h2><p>${esc(a.title)}</p></div><div class="actpair"><button type="button" class="btn" data-online-group="${esc(a.exampleId)}">${icon('folder',18)}Открыть файлы</button>${isWaiting(c)&&canEdit()&&!c.employee?onlineStartButton(a.exampleId,c,'Взять в работу'):''}</div></section>`;
 }
 function onlineRegistryNote(){
- return '<div class="online-reg-note">'+icon('info',17)+'<span>Для сверки подключены обе исходные базы версии 8. Черновики сохраняются в этом браузере. Готовый результат можно отдельно опубликовать в общем архиве.</span></div>';
+ return '<div class="online-reg-note">'+icon('info',17)+'<span>Для сверки подключены обе исходные базы версии 8. Этапы новых проверок и их результаты сохраняются автоматически. <a href="#shared">Открыть общий архив</a>.</span></div>';
 }
 function onlineCatalogLink(){
  return '<p class="online-reg-note">'+icon('folder',18)+'<span>Для проверки используется исходная пара баз из архива версии 8.</span></p>';
@@ -4137,7 +4530,6 @@ function v8RecordsTable(events){
   return `<tr><td>${esc(v8Id(e.number))}</td><td>${esc(date)}</td><td>${esc(c?v8Resource(c):e.branch)}</td><td>${c?`<a href="${esc(v8CaseUrl(c))}">${esc(v8SourceTitle(c))}</a>`:'—'}</td><td>${e.duplicateOf?`Повтор № ${esc(v8Id(e.duplicateOf))}`:'Первичное'}</td></tr>`;
  }).join('')}</tbody></table></div>`;
 }
-function v8ArchiveLink(c){return canEdit()&&c.end?`<a class="btn" href="#shared/publish/${Number(c.num)}">${icon('files',17)}Сохранить в общем архиве</a>`:''}
 function v8RunList(cases){
  const checked=cases.filter(c=>c.end||c.rejected||c.docNo).sort((a,b)=>(b.end||b.rejected||b.docAt||0)-(a.end||a.rejected||a.docAt||0));
  if(!checked.length)return '<p>Здесь появятся сформированные документы и завершённые проверки этого браузера.</p>';
@@ -4242,7 +4634,7 @@ async function v8ShowGeometry(kind,chunkIndex,cad){
 function v8NewCase(){
  if(!canEdit())return;
  const id=typeof crypto.randomUUID==='function'?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
- modal('Новая проверка',`<form id="v8NewCase" class="stack"><label class="field">Ресурс<select name="resource" required>${opt(db.resources,'','Выберите ресурс')}</select></label><label class="field">Объект<input name="object" required maxlength="320" placeholder="Наименование объекта"></label><label class="field">Входящий номер<input name="incoming" maxlength="320"></label><label class="field">Кадастровые номера<textarea name="cads" rows="2" placeholder="По одному номеру в строке"></textarea></label><p>Черновик сохраняется в этом браузере. После завершения проверки результат можно отдельно сохранить в общем архиве.</p><p class="accessError" role="alert"></p></form>`,button('Отмена','dismiss')+'<button form="v8NewCase" class="btn primary">Создать проверку</button>');
+ modal('Новая проверка',`<form id="v8NewCase" class="stack"><label class="field">Ресурс<select name="resource" required>${opt(db.resources,'','Выберите ресурс')}</select></label><label class="field">Объект<input name="object" required maxlength="320" placeholder="Наименование объекта"></label><label class="field">Входящий номер<input name="incoming" maxlength="320"></label><label class="field">Кадастровые номера<textarea name="cads" rows="2" placeholder="По одному номеру в строке"></textarea></label><p>Этап, кадастровые номера и результат автоматически сохраняются в общедоступном архиве. Название, адрес, данные заявителя и примечания остаются в вашем браузере.</p><p class="accessError" role="alert"></p></form>`,button('Отмена','dismiss')+'<button form="v8NewCase" class="btn primary">Создать проверку</button>');
  $('#v8NewCase').onsubmit=async e=>{e.preventDefault();if(operation)return;const form=e.currentTarget,submit=dlg.querySelector('[form="v8NewCase"]');const data=Object.fromEntries(new FormData(form));operation=true;submit.disabled=true;
   try{const response=await api('/cases/new',{...data,object:data.object.trim(),incoming:data.incoming.trim(),requestId:id,cads:data.cads.split(/[\n;,]+/u).map(n=>n.trim()).filter(Boolean)});useState(response.state);dlg.close();go('case/'+response.uid)}catch(err){form.querySelector('[role=alert]').textContent=err.message}finally{operation=false;submit.disabled=false}
  };
@@ -4260,7 +4652,7 @@ document.addEventListener('click',event=>{
 
 function onlineExamplesPage(){return v8CasesPage()}
 function onlineHelp(){
- if(isOnlineWorkspace()){modal('Как провести проверку',`<div class="guide"><h3>Открыть кейс</h3><p>В разделе «Кейсы версии 8» выберите исходную заявку и нажмите «Начать проверку». Для собственной заявки нажмите «Новая проверка» в реестре.</p><h3>Сверить участки</h3><p>Проверьте реквизиты объекта и кадастровые номера. На этапе идентификации программа сопоставит их с двумя исходными справочниками. По каждой базе доступны поиск и просмотр исходной геометрии.</p><h3>Зафиксировать результат</h3><p>Выберите вывод и маршрут. Законченное дело сохраняется в вашем браузере. Чтобы сделать результат доступным коллегам, откройте «Сохранить в общем архиве» и проверьте публикуемые сведения.</p></div>`,button('Закрыть','dismiss','','primary'));return}
+ if(isOnlineWorkspace()){modal('Как провести проверку',`<div class="guide"><h3>Открыть кейс</h3><p>В разделе «Кейсы версии 8» выберите исходную заявку и нажмите «Начать проверку». Для собственной заявки нажмите «Новая проверка» в реестре.</p><h3>Сверить участки</h3><p>Проверьте реквизиты объекта и кадастровые номера. На этапе идентификации программа сопоставит их с двумя исходными справочниками. По каждой базе доступны поиск и просмотр исходной геометрии.</p><h3>Зафиксировать результат</h3><p>Выберите вывод и маршрут. В «Общем архиве» автоматически обновляются этап, сверка кадастровых номеров, реквизиты документа и итог проверки. Откройте сохранённую запись и скопируйте адрес страницы, чтобы поделиться с коллегами. Личные данные и введённые вручную описания остаются в браузере.</p></div>`,button('Закрыть','dismiss','','primary'));return}
  modal('Как провести проверку онлайн',`<div class="guide"><h3>1. Выберите заявку</h3><p>Откройте раздел «Примеры» и нажмите «Начать проверку». Исходные GeoJSON уже подключены. В карточке доступны материалы учебной заявки.</p><h3>2. Сверьте участки</h3><p>Проверьте реквизиты и кадастровые номера, сохраните заявку и изучите совпадения по общей базе и по КСИО. Откройте материалы для подходящего идентификатора.</p><h3>3. Зафиксируйте решение</h3><p>На этапе сверки укажите основание и оба результата проверки. Сформируйте заключение, выберите получателя и подтвердите решение. Готовый документ можно прочитать в карточке дела.</p><h3>Повторная проверка</h3><p>После окончания откройте «Примеры» и нажмите «Пройти ещё раз». Предыдущее дело сохранится. Учебный реестр и изменения доступны в этом браузере.</p></div>`,button('Закрыть','dismiss','','primary'));
 }
 function onlineOpenApplication(id,edition){
@@ -4296,13 +4688,13 @@ function onlineNoticeRow(c){
 }
 function onlineResultLink(path){
  if(!path||!current?.end)return '';
- return `<a class="btn" href="#online-document/${Number(current.num)}">${icon('doc',17)}${current.docNo?'Итоговое заключение':'Уведомление о возврате'}</a> ${v8ArchiveLink(current)}`;
+ return `<a class="btn" href="#online-document/${Number(current.num)}">${icon('doc',17)}${current.docNo?'Итоговое заключение':'Уведомление о возврате'}</a>`;
 }
 function onlineResult(c){
  const title=c.docNo?'Итоговое заключение':'Уведомление о возврате';
  document.title=title+' — ДГП';
  const area=c.docNo?paper(c):`<article class="online-notice-paper"><h2>${title}</h2><p>Заявка возвращена в РСО по итогам проверки.</p>${pairs([['Дело',c.id],['Входящая заявка',c.incoming],['Объект',c.object],['Заявитель',c.applicant],['Кадастровые номера',printableCads(c)],['Решение',c.route],['Основание',c.basis],['Результат сверки',c.result],['Комментарий',c.note],['Сотрудник',c.employee],['Дата',stamp(c.end)]])}</article>`;
- main.innerHTML=`<div class="wrap reportview">${back('case/'+c.uid,'К делу № '+c.id)}<div class="pagehead"><div><h1>${title}</h1><p>${esc(c.route)} · ${esc(stamp(c.end))}</p></div>${v8ArchiveLink(c)}</div><div class="surface pagepaper">${area}</div></div>`;
+ main.innerHTML=`<div class="wrap reportview">${back('case/'+c.uid,'К делу № '+c.id)}<div class="pagehead"><div><h1>${title}</h1><p>${esc(c.route)} · ${esc(stamp(c.end))}</p></div></div><div class="surface pagepaper">${area}</div></div>`;
 }
 document.addEventListener('click',async event=>{
  if(!isOnlineWorkspace()||!onlineExamplesData)return;
