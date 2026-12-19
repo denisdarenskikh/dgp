@@ -3810,9 +3810,24 @@ function staffOnlinePanel(){
    (staffAccount.issue?'<p role="status">'+esc(staffAccount.issue)+' <button class="btn plain" data-staff-reload>Обновить</button></p>':'')+
    '<ul class="refitems people">'+rows.join('')+'</ul></section>';
 }
-async function staffRepaint(){
+let staffRepaintRequest=0;
+async function staffRepaint(savingForm=null){
  if(!db)return;
- const data=await api('/state');useState(data);draw();
+ const route=location.hash,request=++staffRepaintRequest;
+ const data=await api('/state');
+ if(request!==staffRepaintRequest||location.hash!==route||operation||draft||writing)return;
+ if(savingForm){
+  // The dialog element is reused. Check the original form identity before draw() closes it.
+  if(!dlg.open||!dlg.contains(savingForm))return;
+ }else if(dlg.open){
+  dlg.addEventListener('close',()=>{
+   if(request===staffRepaintRequest&&location.hash===route&&!operation&&!draft&&!writing)
+    staffRepaint().catch(()=>{});
+  },{once:true});
+  return;
+ }
+ if(data.version<db.version)return;
+ useState(data);draw();
 }
 function staffEditForm(name){
  if(!staffHasAdmin())return;
@@ -3838,7 +3853,7 @@ function staffEditForm(name){
   try{
    staffApplyPublic(await staffFetch('/api/staff','PUT',body,staffNow().token));
    if(staffNow()?.name===person)await staffRefresh();
-   dlg.close();await staffRepaint();toast('Роль сохранена в общем справочнике');
+   await staffRepaint(f);toast('Роль сохранена в общем справочнике');
   }catch(err){error.textContent=err.message;submit.disabled=false}
  };
 }
