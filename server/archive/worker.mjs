@@ -736,8 +736,38 @@ function workSnapshot(value, pub) {
       (value.route && !workflows.has(value.route)) || (value.exampleId && !caseSources.has(value.exampleId))) workInvalid();
   return JSON.stringify(value);
 }
+function sameSnapshotField(a,b) {
+  if(a===b)return true;
+  if(!a || !b || typeof a!=='object' || typeof b!=='object' || Array.isArray(a)!==Array.isArray(b))return false;
+  return Object.keys(a).length===Object.keys(b).length &&
+    Object.keys(a).every(k=>Object.hasOwn(b,k) && sameSnapshotField(a[k],b[k]));
+}
+const caseMaterialFields=new Set(['packageId','serviceNumber','applicationDate']);
+function sameClosedInspection(before,after) {
+  const keys=new Set([...Object.keys(before),...Object.keys(after)]);
+  return [...keys].every(k=>caseMaterialFields.has(k) || sameSnapshotField(before[k],after[k]));
+}
+async function validatePackageLink(db,bucket,who,previous,next) {
+  if(previous?.serviceNumber && next.serviceNumber!==previous.serviceNumber && (next.packageId || previous.packageId))
+    throw new ApiError(409,'Идентификатор mos.ru не соответствует текущей заявке.');
+  if((previous?.packageId||'')===(next.packageId||''))return false;
+  if(!next.packageId)throw new ApiError(409,'В карточке уже есть комплект файлов. Обновите карточку и повторите изменение.');
+  if(previous?.applicationDate && previous.applicationDate!==next.applicationDate)
+    throw new ApiError(409,'Дата текущей заявки уже сохранена.');
+  const employee=previous?.employee || next.employee;
+  if(employee){
+    const key=staffKey(employee);
+    const r=await db.prepare(`SELECT role FROM dgp_staff_roles WHERE name_key=?
+      OR name_key=(SELECT employee_id FROM dgp_staff_names WHERE name_key=?)`).bind(key,key).first();
+    if(r?.role!=='Оператор' && !(r?.role===staffAdmin && who.role===staffAdmin))
+      throw new ApiError(403,'Для этой заявки нужны права назначенного сотрудника.');
+  }
+  if(!bucket)throw new ApiError(503,'Хранилище файлов заявок недоступно.');
+  if(!await bucket.head(manifestKey(next.packageId)))throw new ApiError(409,'Сервер не нашёл загруженный комплект заявки.');
+  return true;
+}
 // The originating browser keeps the write capability; the archive has read-only views.
-async function saveInspection(request, db, who, id) {
+async function saveInspection(request, db, bucket, who, id) {
   if (!['Оператор',staffAdmin].includes(who.role)) throw new ApiError(403,'Для сохранения нужна роль оператора или администратора.');
   const body=await parseBody(request,workSnapshotBytes);
   if (!workPlain(body) || !Number.isSafeInteger(body.base) || body.base<0 ||
@@ -760,6 +790,7 @@ async function saveInspection(request, db, who, id) {
   let row=await lookup();
   if (!row) {
     if (body.base!==0) mismatch();
+    await validatePackageLink(db,bucket,who,null,body.snapshot);
     const insert=await db.prepare(`INSERT INTO dgp_checks
       (id,edit_hash,revision,created_at,updated_at,payload,work_owner,work_version,work_snapshot,work_writer,work_sequence,work_open)
       VALUES (?,?,1,?,?,?,?,1,?,?,?,?) ON CONFLICT(id) DO NOTHING`)
@@ -774,15 +805,23 @@ async function saveInspection(request, db, who, id) {
     row.work_writer.endsWith('|'+body.writer) && row.work_version===body.base;
   if (!row || (row.edit_hash!==proof && !legacyWriter)) throw new ApiError(403,'Редактирование доступно в браузере этой проверки.');
   const legacy=!row.work_writer?.startsWith('device/');
-  const closed=JSON.parse(row.payload).completedAt;
-  if (closed && (!legacy || closed!==body.check.completedAt)) mismatch();
+  const storedCheck=JSON.parse(row.payload), closed=storedCheck.completedAt;
+  const previous=row.work_snapshot?JSON.parse(row.work_snapshot):null;
+  const changedPackage=await validatePackageLink(db,bucket,who,previous,body.snapshot);
+  if (closed){
+    if(!sameSnapshotField(storedCheck,body.check))mismatch();
+    if(previous){
+      if(!changedPackage || !sameClosedInspection(previous,body.snapshot))mismatch();
+    }else if(!legacy)mismatch();
+  }
+  if(changedPackage && row.work_version!==body.base)mismatch();
   if ((row.work_writer!==writer && row.work_version!==body.base) ||
       (row.work_writer===writer && row.work_sequence>=body.sequence)) mismatch();
   const change=await db.prepare(`UPDATE dgp_checks SET edit_hash=?,revision=revision+1,updated_at=?,payload=?,work_owner=?,
     work_version=work_version+1,work_snapshot=?,work_writer=?,work_sequence=?,work_open=?
-    WHERE id=? AND ((work_version=? AND revision=?) OR (edit_hash=? AND work_writer=? AND work_sequence<? AND work_open=1))
+    WHERE id=? AND ((work_version=? AND revision=?) OR (edit_hash=? AND work_writer=? AND work_sequence<? AND work_open=1 AND ?=1))
     RETURNING work_version`)
-    .bind(proof,stamp,projection,owner,snapshot,writer,body.sequence,open,id,row.work_version,row.revision,proof,writer,body.sequence).all();
+    .bind(proof,stamp,projection,owner,snapshot,writer,body.sequence,open,id,row.work_version,row.revision,proof,writer,body.sequence,changedPackage?0:1).all();
   if (change.results.length) return ack(change.results[0].work_version);
   row=await lookup();
   if (replay(row)) return ack(row.work_version);
@@ -791,8 +830,10 @@ async function saveInspection(request, db, who, id) {
 
 function archivedResult(row) {
   const result=publicRow(row);
-  if (!row.work_snapshot || (!result.check.completedAt && !result.check.documentNumber)) return result;
+  if (!row.work_snapshot) return result;
   const snapshot=JSON.parse(row.work_snapshot);
+  if(snapshot.packageId)result.materials={packageId:snapshot.packageId,serviceNumber:snapshot.serviceNumber||''};
+  if(!result.check.completedAt && !result.check.documentNumber)return result;
   const fields=['incoming','serviceNumber','packageId','object','address','applicant','employee','rso','category','kind','basis',
     'actions','act','sheets','border','result','note','docAuthor','sourceRevision','geoTitle','parcelTitle','cads','cadChecks'];
   result.result=Object.fromEntries(fields.filter(key=>snapshot[key]!==undefined).map(key=>[key,snapshot[key]]));
@@ -984,7 +1025,7 @@ async function handle(request, env) {
   const who=await staffSession(request,env);
   if (url.pathname==='/api/checks' && request.method==='GET') return send(await listChecks(db,url.searchParams),200,origin);
   if (target?.[1]==='records' && request.method==='PUT')
-    return send(await saveInspection(request,db,who,target[2]),200,origin);
+    return send(await saveInspection(request,db,env.BUCKET,who,target[2]),200,origin);
   if (target?.[1]==='checks' && request.method==='GET') {
     const row=await db.prepare('SELECT id,revision,created_at,updated_at,payload,work_snapshot FROM dgp_checks WHERE id=?').bind(target[2]).first();
     if (!row) throw new ApiError(404,'Проверка отсутствует.');
