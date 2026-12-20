@@ -1,6 +1,6 @@
 # ИС ИЦМ · Платформа МосИнженерия
 
-[Открыть систему](https://denisdarenskikh.github.io/dgp/) · [Руководство для онлайн-версии (PDF)](docs/is-icm-online-guide.pdf) · [Кейсы версии 8](https://denisdarenskikh.github.io/dgp/#examples) · [Общий архив](https://denisdarenskikh.github.io/dgp/#shared)
+[Открыть систему](https://denisdarenskikh.github.io/dgp/) · [История изменений](CHANGELOG.md) · [Руководство для онлайн-версии (PDF)](docs/is-icm-online-guide.pdf) · [Кейсы версии 8](https://denisdarenskikh.github.io/dgp/#examples) · [Общий архив](https://denisdarenskikh.github.io/dgp/#shared)
 
 ## Работа в реестре
 
