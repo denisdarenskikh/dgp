@@ -3815,8 +3815,10 @@ function onlineSynchronize(s,manifest,actor) {
  return onlineRun(s,added,manifest.cases.length-added.length,actor,t);
 }
 // The public projection and its write capability never enter the local case object.
-const staffAdminName='Администратор проекта';
 const staffAppKey='dgp.role.v1:'+location.pathname.replace(/index\.html$/,'');
+const staffAdminName='Администратор системы';
+const staffAdminLogin='dit-admin';
+const staffPreviousAdminName='Администратор проекта';
 function staffRead(storage,key,fallback) {
  try{return JSON.parse(storage.getItem(staffAppKey+key))??fallback}catch{return fallback}
 }
@@ -3842,9 +3844,10 @@ function staffOverlay(s) {
  for(const c of s.cases) {
   for(const key of ['employee','docAuthor','_workOwner'])if(c[key])c[key]=staffCanonicalName(c[key]);
   const row=staffRow(c.employee||'');
-  if(row?.role===VIEWER&&row.replacement&&[OPERATOR,ADMIN].includes(roles[row.replacement])&&!c.end&&!c.rejected){
+  const replacement=staffCanonicalName(row?.replacement);
+  if(row?.role===VIEWER&&replacement&&[OPERATOR,ADMIN].includes(roles[replacement])&&!c.end&&!c.rejected){
    if(c.docNo&&!c.docAuthor)c.docAuthor=c.employee;
-   c.employee=row.replacement;c.rev++;
+   c.employee=replacement;c.rev++;
   }
  }
  for(const run of s.runs||[])if(run.actor)run.actor=staffCanonicalName(run.actor);
@@ -3867,10 +3870,14 @@ async function staffFetch(path,method='GET',body,token='') {
 }
 function staffApplyPublic(data){
  if(!Array.isArray(data?.staff))throw Error('Некорректный ответ справочника сотрудников.');
- staffAccount.rows=data.staff.filter(x=>typeof x.name==='string'&&[OPERATOR,VIEWER,ADMIN].includes(x.role));
+ staffAccount.rows=data.staff.filter(x=>typeof x.name==='string'&&[OPERATOR,VIEWER,ADMIN].includes(x.role)).map(row=>{
+  if(row.roleLogin!==staffAdminLogin)return row;
+  return {...row,name:staffAdminName,previousNames:[...new Set([...(row.previousNames||[]),staffPreviousAdminName])]};
+ });
 }
 function staffSaveSession(value){
  clearTimeout(staffAccount.expiresTimer);
+ if(value?.login===staffAdminLogin)value={...value,name:staffAdminName};
  if(value?.login)staffAccount.previousLogin=value.login;
  staffAccount.session=value;staffWrite(sessionStorage,'.session',value);
  if(value)staffAccount.expiresTimer=setTimeout(()=>{

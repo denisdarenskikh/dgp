@@ -165,7 +165,8 @@ function send(body, status, origin) {
 }
 
 const staffAdmin = 'Администратор';
-const staffOwnerName = 'Администратор проекта';
+const staffOwnerName = 'Администратор системы';
+const previousStaffOwnerName = 'Администратор проекта';
 const staffRoleSet = new Set([staffAdmin,'Оператор','Наблюдатель']);
 const validEmail = /^[^\s@]{1,120}@[^\s@.]+(?:\.[^\s@.]+)+$/u;
 const staffKey = name => name.trim().replace(/\s+/gu,' ').toLocaleLowerCase('ru-RU').normalize('NFC');
@@ -198,20 +199,25 @@ async function prepareStaffDirectory(env,db) {
   }
   await ready;
 }
-async function initializeStaffDirectory(db) {
-  const initialized=()=>db.prepare('SELECT version FROM dgp_staff_initializations WHERE version=1').first();
+async function applyStaffInitialization(db,version,statements) {
+  const initialized=()=>db.prepare('SELECT version FROM dgp_staff_initializations WHERE version=?').bind(version).first();
   if (await initialized()) return;
+  try {
+    // Both the version marker and the directory changes commit in the same D1 transaction.
+    await db.batch([db.prepare('INSERT INTO dgp_staff_initializations(version) VALUES(?)').bind(version),...statements]);
+  } catch (error) {
+    if (!(await initialized())) throw error;
+  }
+}
+async function initializeStaffDirectory(db) {
   const operator='Моисеев Дмитрий Павлович', oldOperator='Оператор реестра', observer='Наблюдатель';
   const seeds=[['Гордеев Сергей Игоревич','Оператор'],['Волошина Алена Евгеньевна','Наблюдатель'],['Хасанов Михаил Александрович','Оператор']];
   const addLogin=(name,role,login,owner)=>db.prepare(`INSERT INTO dgp_staff_roles(name_key,name,role,owner,role_login)
     SELECT ?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM dgp_staff_roles WHERE role_login=?)
     ON CONFLICT(name_key) DO UPDATE SET role=excluded.role,owner=excluded.owner,role_login=excluded.role_login`)
     .bind(staffKey(name),name,role,owner,login,login);
-  try {
-    await db.batch([
-      // A competing Worker can only see this marker after every directory change has committed.
-      db.prepare('INSERT INTO dgp_staff_initializations(version) VALUES(1)'),
-      addLogin(staffOwnerName,staffAdmin,'dit-admin',1),
+  await applyStaffInitialization(db,1,[
+      addLogin(previousStaffOwnerName,staffAdmin,'dit-admin',1),
       db.prepare(`UPDATE dgp_staff_roles SET role_login='operator',name=?,role='Оператор'
         WHERE name_key=? AND NOT EXISTS(SELECT 1 FROM dgp_staff_roles WHERE name_key=?)`)
         .bind(operator,staffKey(oldOperator),staffKey(operator)),
@@ -222,10 +228,17 @@ async function initializeStaffDirectory(db) {
         FROM dgp_staff_roles WHERE name_key<>?`).bind(staffKey(oldOperator)),
       ...[oldOperator,operator].map(name=>db.prepare(`INSERT OR IGNORE INTO dgp_staff_names(name_key,employee_id,label)
         SELECT ?,name_key,? FROM dgp_staff_roles WHERE role_login='operator'`).bind(staffKey(name),name))
-    ]);
-  } catch (error) {
-    if (!(await initialized())) throw error;
-  }
+  ]);
+  await applyStaffInitialization(db,2,[
+    ...[previousStaffOwnerName,staffOwnerName].map(name=>db.prepare(`INSERT INTO dgp_staff_names(name_key,employee_id,label)
+      SELECT ?,name_key,? FROM dgp_staff_roles WHERE role_login='dit-admin'
+      ON CONFLICT(name_key) DO UPDATE SET label=excluded.label,
+        employee_id=CASE WHEN employee_id=excluded.employee_id THEN employee_id ELSE NULL END`).bind(staffKey(name),name)),
+    db.prepare(`UPDATE dgp_staff_roles SET name=?,version=version+1 WHERE role_login='dit-admin' AND name<>?`)
+      .bind(staffOwnerName,staffOwnerName),
+    db.prepare('UPDATE dgp_staff_roles SET replacement=?,version=version+1 WHERE replacement=?')
+      .bind(staffOwnerName,previousStaffOwnerName)
+  ]);
 }
 async function staffSession(request, env) {
   const token=staffAuthToken(request);
@@ -310,18 +323,19 @@ async function updateStaff(request, db) {
   if ((current?.version||0)!==v.expected || (!current && staffKey(previous)!==key))
     throw new ApiError(409,'Запись изменилась. Обновите справочник сотрудников.');
   if (current?.owner && (name!==staffOwnerName||v.role!==staffAdmin))
-    throw new ApiError(409,'Для учётной записи администратора проекта закреплены имя и роль.');
+    throw new ApiError(409,'Для учётной записи администратора системы закреплены имя и роль.');
   if (current?.role_login && current.role_login!=='operator' && roleAccounts.get(current.role_login)?.role!==v.role)
     throw new ApiError(409,'Роль закреплена за этим логином.');
   const alias=await db.prepare('SELECT employee_id FROM dgp_staff_names WHERE name_key=?').bind(key).first();
   if (alias && alias.employee_id!==current?.name_key) throw new ApiError(409,'Такое ФИО уже используется в справочнике.');
-  const replacement=staffName(v.replacement)||null;
+  let replacement=staffName(v.replacement)||null;
   if (replacement && (!validStaffName(replacement)||staffKey(replacement)===key))
     throw new ApiError(400,'Выберите другого оператора для открытых дел.');
   if (replacement) {
-    const next=await db.prepare(`SELECT r.role FROM dgp_staff_names n JOIN dgp_staff_roles r ON r.name_key=n.employee_id
+    const next=await db.prepare(`SELECT r.name,r.role,r.name_key FROM dgp_staff_names n JOIN dgp_staff_roles r ON r.name_key=n.employee_id
       WHERE n.name_key=?`).bind(staffKey(replacement)).first();
-    if (!next||!['Оператор',staffAdmin].includes(next.role)) throw new ApiError(400,'Выберите действующего оператора.');
+    if (!next||next.name_key===current?.name_key||!['Оператор',staffAdmin].includes(next.role)) throw new ApiError(400,'Выберите другого действующего оператора.');
+    replacement=next.name;
   }
   const id=current?.name_key||key, contact=email===undefined?(current?.contact_email||null):(email||null);
   const save=current?db.prepare(`UPDATE dgp_staff_roles SET name=?,role=?,contact_email=?,replacement=?,version=version+1
@@ -732,7 +746,8 @@ async function saveInspection(request, db, who, id) {
   const projection=checkedPayload({revision:1,check:body.check}).payload;
   const snapshot=workSnapshot(body.snapshot,body.check);
   const proof=await hash(body.proof), writer='device/'+body.writer;
-  const owner=staffKey(body.snapshot.employee || who.name), open=body.check.completedAt===null?1:0;
+  const ownerName=body.snapshot.employee || who.name;
+  const owner=staffKey(ownerName===staffOwnerName?previousStaffOwnerName:ownerName), open=body.check.completedAt===null?1:0;
   const stamp=new Date().toISOString();
   const lookup=()=>db.prepare('SELECT revision,edit_hash,work_version,work_sequence,work_writer,work_owner,work_open,payload,work_snapshot FROM dgp_checks WHERE id=?').bind(id).first();
   const ack=version=>({id,version,sequence:body.sequence});
@@ -781,6 +796,9 @@ function archivedResult(row) {
   const fields=['incoming','serviceNumber','packageId','object','address','applicant','employee','rso','category','kind','basis',
     'actions','act','sheets','border','result','note','docAuthor','sourceRevision','geoTitle','parcelTitle','cads','cadChecks'];
   result.result=Object.fromEntries(fields.filter(key=>snapshot[key]!==undefined).map(key=>[key,snapshot[key]]));
+  for (const key of ['employee','docAuthor']) {
+    if (result.result[key]===previousStaffOwnerName) result.result[key]=staffOwnerName;
+  }
   return result;
 }
 
@@ -958,6 +976,7 @@ async function handle(request, env) {
     return handleCatalog(request,env,db,url,origin);
   if (url.pathname === "/api/health" && request.method === "GET") {
     await db.prepare("SELECT id FROM dgp_checks LIMIT 1").first();
+    await prepareStaffDirectory(env,db);
     return send({status: "ok"}, 200, origin);
   }
   const target=/^\/api\/(records|checks)\/([^/]+)$/.exec(url.pathname);
