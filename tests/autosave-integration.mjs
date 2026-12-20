@@ -1,0 +1,190 @@
+import assert from 'node:assert/strict';
+import {readFileSync, readdirSync} from 'node:fs';
+import {createContext,runInContext} from 'node:vm';
+import {setTimeout as delay} from 'node:timers/promises';
+import {DatabaseSync} from 'node:sqlite';
+import {timingSafeEqual} from 'node:crypto';
+import worker from '../server/archive/worker.mjs';
+
+// Real client mutations and archive protocol, real Worker HTTP handler, temporary SQLite
+// running the repository migrations. Only IndexedDB, R2 and HTTP transport are substituted.
+const page=readFileSync(process.argv[2]||new URL('../index.html',import.meta.url),'utf8');
+function between(start,end) {
+  const a=page.indexOf(start),b=page.indexOf(end,a+start.length);
+  assert.ok(a>=0&&b>a,'Missing client code '+start);
+  return page.slice(a,b);
+}
+function getFn(name) {
+  const a=page.search(new RegExp('^(?:async )?function '+name+'\\(', 'm'));
+  assert.ok(a>=0,'Missing '+name);
+  const lineEnd=page.indexOf('\n',a);
+  if(page.slice(a,lineEnd).endsWith('}'))return page.slice(a,lineEnd);
+  return page.slice(a,page.indexOf('\n}',lineEnd)+2);
+}
+const testPassword=crypto.randomUUID();
+function fixture() {
+  const db=new DatabaseSync(':memory:');
+  const migrations=new URL('../server/archive/drizzle/', import.meta.url);
+  for(const name of readdirSync(migrations).filter(n=>n.endsWith('.sql')).sort())db.exec(readFileSync(new URL(name,migrations),'utf8'));
+  const statement=(sql,args=[])=>({
+    bind:(...values)=>statement(sql,values),
+    first:async()=>db.prepare(sql).get(...args)||null,
+    all:async()=>({results:db.prepare(sql).all(...args)}),
+    run:async()=>({meta:{changes:db.prepare(sql).run(...args).changes}}),
+    execute:()=>({results:db.prepare(sql).all(...args),meta:{changes:db.prepare('SELECT changes() n').get().n}})
+  });
+  const DB={prepare:statement,async batch(stmts){
+    db.exec('BEGIN');try{const results=stmts.map(stmt=>stmt.execute());db.exec('COMMIT');return results;}
+    catch(e){db.exec('ROLLBACK');throw e;}
+  }};
+  crypto.subtle.timingSafeEqual||=((a,b)=>timingSafeEqual(new Uint8Array(a),new Uint8Array(b)));
+  const env={DB,BUCKET:{head:async()=>({size:1}),get:async()=>null},
+    DGP_ADMIN_PASSWORD:testPassword,DGP_OPERATOR_PASSWORD:testPassword,DGP_OBSERVER_PASSWORD:testPassword};
+  async function call(method,path,token='',body) {
+    return worker.fetch(new Request('https://fixture.test/api/'+path,{method,headers:{
+      ...(token?{Authorization:'Bearer '+token}:{}),...(body?{'Content-Type':'application/json'}:{})},
+      body:body?JSON.stringify(body):undefined}), env);
+  }
+  return {db,env,call};
+}
+const fx=fixture(),objects=new Map(),sampleName='REGRESSION-XML-PDF/2026';
+fx.env.BUCKET={
+  async head(k){const b=objects.get(k);return b?{size:b.size}:null},
+  async get(k){const b=objects.get(k);return b?{size:b.size,body:b.stream(),json:async()=>JSON.parse(await b.text())}:null},
+  async put(k,v){const b=v instanceof ReadableStream?await new Response(v).blob():new Blob([v]);objects.set(k,b);return {}}
+};
+async function account(login){
+  const res=await fx.call('POST','staff/login','',{login,password:testPassword});
+  assert.equal(res.status,200);return res.json();
+}
+const op=await account('operator'),admin=await account('dit-admin'),obs=await account('observer');
+const packageCtx=createContext({crypto,TextEncoder,Blob,Uint8Array,DataView,ArrayBuffer,
+  onlineCheck:assert.ok,
+  intakeRequest:async(path,method,body)=>{
+    const headers={Authorization:'Bearer '+op.token,'Content-Type':typeof body==='string'?'application/json':'application/octet-stream',
+       'Content-Length':String(typeof body==='string'?Buffer.byteLength(body):body.size)};
+    const res=await worker.fetch(new Request('https://isolated.example/api/application-packages/'+path,{method,headers,body}),fx.env);
+    assert.ok(res.ok,'Package upload: '+res.status);return res;
+  }
+});
+runInContext(between('const intakeChunkSize=','async function intakeExampleMap(')+
+  getFn('intakeHash')+getFn('intakeParts')+getFn('intakeUpload')+getFn('intakeStoreLargeZip'),packageCtx);
+const raws={'request.xml':'<ServiceApplication><ServiceNumber>'+sampleName+'</ServiceNumber></ServiceApplication>',
+  'attachment-1.pdf':'%PDF-1.6\nsynthetic attachment one\n%%EOF','attachment-2.pdf':'%PDF-1.6\nsynthetic attachment two\n%%EOF'};
+const zip=await packageCtx.intakeStoreLargeZip(Object.entries(raws).map(([path,text])=>({path,size:Buffer.byteLength(text),read:async()=>new Blob([text])})));
+const packaged=await packageCtx.intakeParts(zip);
+await packageCtx.intakeUpload({zip,...packaged});
+const cads=['77:10:1234567:1','77:10:1234567:2'];
+const source={datasetRevision:'isolated-race',cases:[]};
+const resource='Теплоснабжение';
+function tab(who) {
+  const cache={state:{schema:2,version:1,sourceRevision:source.datasetRevision,cases:[],employee:who.name,
+    staff:[op.name,admin.name],roles:{[op.name]:op.role,[admin.name]:admin.role,[obs.name]:obs.role},counters:{},lastNum:200,
+    resources:[resource],catalogs:{ksio:{files:1,count:1,version:1,title:'synthetic'},parcels:{files:1,count:2,version:1,title:'synthetic'}},runs:[]}};
+  const controls={offline:false,loseAck:false,delay:0,log:[]},form={inert:false,elements:[{type:"text",disabled:false},{type:"submit",disabled:false}]};
+  const ctx=createContext({console,crypto,Response,Request,URL,AbortSignal,AbortController,Blob,structuredClone,Date,setTimeout,clearTimeout,
+    navigator:{onLine:true},onlineClock:()=>Math.floor(Date.now()/1000),day:()=> '20.12.2026',roleMayHandle:()=>true,intakeExample:()=>false,staffOverlay:()=>{},
+    staffNow:()=>who,onlineMode:()=>true,isOnlineWorkspace:()=>true,ownCase:()=>true,onlineManifest:async()=>source,
+    intakeExampleMap:async()=>{},onlineReady:async()=>{},catalogHeadState:async()=>{},onlineCatalogData:async kind=>({kind,byCad:new Map(cads.map(n=>[n,{cad:n,act:'Тестовая схема'}]))}),
+    archiveRemember:()=>{},archiveNotifyOtherTabs:()=>{},archiveSchedule:()=>{},toast:()=>{},refreshState:()=>{},
+    $:selector=>selector==='#form'?form:null,
+    window:{DGP_ARCHIVE_ORIGIN:'https://isolated.example',addEventListener(){}},
+    onlineTransaction:async(keys,writable,fn)=>{
+      const copy=structuredClone(cache),values=Object.fromEntries(keys.map(k=>[k,copy[k]]));
+      const result=fn(values,{put:(v,k)=>{copy[k]=structuredClone(v)}});
+      if(writable)Object.assign(cache,copy);
+      return result;
+    },
+    fetch:async(url,init)=>{
+      const path=new URL(url).pathname,method=init?.method||'GET';
+      assert.equal(new URL(url).hostname,'isolated.example');
+      if(controls.offline&&method==='PUT')throw new Error('test network offline');
+      const res=await worker.fetch(new Request(url,init),fx.env);
+      if(method==='PUT') {
+        controls.log.push({status:res.status,path,request:JSON.parse(init.body)});
+        if(controls.delay)await delay(controls.delay);
+        if(controls.loseAck||controls.loseOnPhase===controls.log.at(-1).request.check.phase||
+           (controls.loseOnIssued&&controls.log.at(-1).request.snapshot.docNo)){
+          controls.loseAck=false;delete controls.loseOnPhase;delete controls.loseOnIssued;throw new Error('test lost server confirmation');
+        }
+      }
+      return res;
+    }
+  });
+  const functions=[
+    'phase','onlineCheck','onlineText','onlineExampleCase','onlineActor','onlineVisible','onlineState','onlineOperate','onlineCreateCase',
+    'onlineNextNum','caseIntakeData','onlineRequireCatalogs','onlineAssignFields','onlineIdentify','onlineReviewKey','xmlServiceNumber','defaultDocumentBasis','queueInspection',
+    'registryHistoricSnapshot','mergeRegistry','refreshRegistry','archiveNewId','archiveRandomHex','archivePublicCheck','archiveCadastralNumber',
+    'archivePublicStatus','archiveSendInspection','archiveDeliver','confirmAttachment','onlineApi','runOnlineApi','validate3','drainChecksBeforeLogout','archiveDrain','archiveFlush','archiveLocalInspections','statusText'
+  ];
+  const code=["'use strict';",
+   "const OPERATOR='Оператор',ADMIN='Администратор',onlineContext={},archiveRecordKey='q',registryRejectionKey='r';",
+   "const archiveWritePaths=new Set(['/case','/cases/new','/cases/attach','/examples/repeat']),archiveSourceIds=new Set(),archiveCache=new Map(),archiveDeliveries=new Map(),archiveIdPattern=/^[a-f0-9-]{36}$/;",
+   "let registryPull,registryPullToken='',registryReadAt=0,archiveMutations=0,operation=false,draft=null,writing=null,caseWrite=null,draftTimer,archivePump,archiveAgain=false,archiveForceNext=false;let db={};",
+   between('const recordFields =','function queueInspection('),between('const onlineStage1 =','const onlineContext ='),between('const resTypes =','let clockSkew='),
+   between("const UNKNOWN=","const toText=" ).split('\n').slice(0,1).join('\n'),between('const toText=','const cadKey='),page.match(/^const cadKey=.*$/m)[0],
+   between('function cadRows(c){','function idExport('),page.match(/^const isWaiting =.*$/m)[0],functions.map(getFn).join('\n'),"const api=onlineApi;",
+   between('function editableFields(c){',"window.addEventListener('beforeunload'"),between('async function updateCase(', "document.addEventListener('change'")];
+  runInContext(code.join('\n'),ctx);
+  return {ctx,controls,cache,form,api:ctx.onlineApi,async read(){await ctx.refreshRegistry(source,true);return (await ctx.onlineApi('/state')).cases;}};
+}
+const a=tab(op),b=tab(admin),o=tab(obs);
+const added=await a.api('/cases/new',{resource,object:'Synthetic',incoming:'IN-TEST',cads:cads.slice(0,1),requestId:'synthetic-race-integration',
+  intake:{packageId:packaged.id,serviceNumber:sampleName,applicationDate:'2026-12-20'}});
+const card=added.state.cases[0];
+await a.ctx.updateCase(card,'take');
+for(const t of [a,b,o])assert.equal(t.ctx.statusText((await t.read())[0]),'Данные заявки');
+card.applicant='Получено до сбоя';a.ctx.queueDraft(card);
+a.controls.loseAck=true;
+await assert.rejects(a.ctx.flushDrafts(),e=>e.status===503);
+const id=card.uid;
+assert.equal((await b.read())[0].applicant,'Получено до сбоя');
+a.controls.offline=true;
+await assert.rejects(a.ctx.drainChecksBeforeLogout());
+assert.equal(Object.values(a.cache.q).length,1);
+assert.ok(Object.values(a.cache.q).some(x=>x.savedRevision<x.revision));
+card.applicant='Последняя редакция после сбоя';card.cads=cads;a.ctx.queueDraft(card);
+a.controls.offline=false;
+a.controls.loseOnPhase=2;
+await assert.rejects(a.ctx.updateCase(card,'register',{fields:a.ctx.editableFields(card)}),e=>e.status===503&&e.pendingTransition==='register');
+assert.deepEqual(a.form.elements.map(el=>el.disabled),[true,false]);
+assert.equal((await b.read())[0].id,'2026/000001');
+await a.ctx.updateCase(card,'register',{fields:a.ctx.editableFields(card)});
+assert.equal(card.id,'2026/000001');assert.equal(card.basis,sampleName);
+const identified=(await o.read())[0];assert.equal(o.ctx.statusText(identified),'Идентификация');
+assert.deepEqual([...identified.cads],cads);assert.equal(identified.applicant,card.applicant);
+const stale=(await b.read())[0];
+await a.ctx.updateCase(card,'check');
+await assert.rejects(b.api('/case',{num:stale.num,rev:stale.rev,op:'back'}),e=>e.status===409);
+assert.equal((await o.read())[0].checked,card.checked);
+Object.assign(card,{kind:'Ручной',actions:'Тестовые мероприятия',border:'Не определено',result:'Не определено',note:'Тестовое заключение'});
+a.ctx.queueDraft(card);
+a.controls.delay=300;
+a.form.elements.forEach(el=>{el.disabled=false;}); // the next rendered stage has fresh form controls
+a.controls.loseOnIssued=true;
+await assert.rejects(a.ctx.updateCase(card,'issue',{fields:a.ctx.editableFields(card)}),e=>e.status===503&&e.pendingTransition==='issue');
+assert.deepEqual(a.form.elements.map(el=>el.disabled),[true,false]);
+const lostIssue=(await o.read())[0];
+assert.equal(lostIssue.docNo,'Z 2026/000001');
+await a.ctx.updateCase(card,'issue',{fields:a.ctx.editableFields(card)});
+assert.equal(card.docAt,lostIssue.docAt);
+assert.equal(card.docNo,'Z 2026/000001');
+const finish=a.ctx.updateCase(card,'finish',{route:'Направить в проектный офис',fields:a.ctx.editableFields(card)});
+let allowedToLogout=false;
+const signoutDrain=a.ctx.drainChecksBeforeLogout().then(()=>{allowedToLogout=true;});
+await delay(60);assert.equal(allowedToLogout,false);
+await Promise.all([finish,signoutDrain]);
+assert.equal((await fx.call('POST','staff/logout',op.token,{})).status,200);
+assert.equal((await fx.call('GET','registry',op.token)).status,401);
+const after=tab(await account('observer')),final=(await after.read())[0];
+assert.equal(after.ctx.statusText(final),'Проектный офис');assert.equal(final.docNo,card.docNo);
+assert.equal(final.packageId,packaged.id);assert.equal(final.uid,id);
+assert.equal(a.cache.state.counters['2026'],1);
+assert.equal(final.docNo,lostIssue.docNo);
+const stored=await fx.call('GET','application-packages/files/'+final.packageId,obs.token);
+assert.equal(stored.status,200);
+assert.deepEqual(Buffer.from(await stored.arrayBuffer()),Buffer.from(await zip.arrayBuffer()));
+assert.equal(fx.db.prepare('select count(*) AS n from dgp_checks').get().n,1);
+assert.equal(fx.db.prepare('select count(*) AS n from dgp_registry').get().n,1);
+assert.ok(a.controls.log.every(r=>r.status===200));
+console.log('PASS isolated client + Worker/SQLite: XML and two PDFs survive draft/accept/register/issue/finish/logout and download byte-for-byte; ACK loss followed by changed drafts/retry; offline logout blocked, successful signout revoked session; roles share same card/status, stale editor refused; one persistent case.');

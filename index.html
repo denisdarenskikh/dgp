@@ -2797,7 +2797,7 @@ window.addEventListener('storage',e=>{
 
 'use strict';
 // Сервер хранит данные и проверяет каждое изменение, включая переходы по этапам.
-let operation=false, draft=null, writing=null, draftTimer, lastRuns=[];
+let operation=false, draft=null, writing=null, caseWrite=null, draftTimer, lastRuns=[];
 function roleMayHandle(assigned,roles) {
  const session=staffNow();if(!session||!assigned)return false;
  const assignedRole=roles[assigned];
@@ -2911,31 +2911,44 @@ function editableFields(c){
 function saveHint(text){const label=$('#saveHint');if(label)label.textContent=text}
 function queueDraft(c){
  if(!ownCase(c)||c.docNo||![1,3].includes(phase(c)))return;
- draft=c;clearTimeout(draftTimer);saveHint('Сохранение…');
+ draft??=[];
+ const last=draft.at(-1);
+ if(!last||last.item!==c||last.body)draft.push({item:c});
+ clearTimeout(draftTimer);saveHint('Сохранение…');
  draftTimer=setTimeout(()=>flushDrafts().catch(err=>toast(err.message)),350);
 }
-async function flushDrafts(){
+function flushDrafts(){
  clearTimeout(draftTimer);
- if(writing)await writing;
- if(!draft)return;
- const item=draft;
- draft=null;
- writing=(async()=>{
+ if(writing||!draft)return writing||Promise.resolve();
+ // All callers wait for this drain, including edits queued while a request is in flight.
+ writing=Promise.resolve().then(async()=>{
   try{
-   const row=await api('/case',{num:item.num,op:'draft',rev:item.rev,fields:editableFields(item)});
-   item.rev=row.rev;
-   if(!draft)saveHint(isOnlineWorkspace()?'Сохранено на сервере':'Сохранено');
-  }catch(err){
-   if(db&&!draft && !err.rejected && err.status!==409)draft=item;
-   if(err.rejected||err.status===409)setTimeout(()=>{if(!draft && !writing)refreshState().catch(e=>toast(e.message))},0);
-   saveHint('Не сохранено');throw err;
+   while(draft){
+    const job=draft[0],item=job.item;
+    // Keep an identical request for replay if the server acknowledgement is lost.
+    job.body??={num:item.num,op:'draft',rev:item.rev,fields:editableFields(item)};
+    try{
+     const row=await api('/case',job.body);
+     item.rev=row.rev;
+    }catch(err){
+     if(err.rejected||err.status===409){
+      draft.shift();if(!draft.length)draft=null;
+      setTimeout(()=>{if(!draft&&!writing)refreshState().catch(e=>toast(e.message))},0);
+     }else if(err.status===400||err.status===422){
+      // Rebuild an invalid payload after the operator corrects the fields.
+      delete job.body;
+     }
+     saveHint('Не сохранено');throw err;
+    }
+    draft.shift();if(!draft.length)draft=null;
+   }
+   saveHint(isOnlineWorkspace()?'Сохранено на сервере':'Сохранено');
   }finally{writing=null}
- })();
- await writing;
- if(draft)await flushDrafts();
+ });
+ return writing;
 }
 window.addEventListener('beforeunload',event=>{
- if(draft||writing||(isOnlineWorkspace()&&(archiveMutations || (recordEditor() && Array.from(archiveCache.values()).some(v=>v.revision>v.savedRevision))))){
+ if(draft||writing||caseWrite||(isOnlineWorkspace()&&(archiveMutations || (recordEditor() && Array.from(archiveCache.values()).some(v=>v.revision>v.savedRevision))))){
   event.preventDefault();event.returnValue='';
  }
 });
@@ -2945,12 +2958,20 @@ async function updateCase(c,op,extra={}){
  const form=$('#form');
  if(form)form.inert=true;
  try{
-  await flushDrafts();
-  const data=await api('/case',{num:c.num,rev:c.rev,op,...extra});
+  caseWrite=flushDrafts().then(()=>api('/case',{num:c.num,rev:c.rev,op,...extra}));
+  const data=await caseWrite;
   // При возврате сервер очищает уже не действующие результаты сверки.
   for(const key of Object.keys(c))if(!Object.hasOwn(data,key))delete c[key];
   Object.assign(c,data);
+ }catch(err){
+  if(err.pendingTransition===op&&form){
+   // The transition is already in the durable outbox. Its retry must use the same fields.
+   for(const control of form.elements)if(control.type!=='submit')control.disabled=true;
+   saveHint('Ожидает подтверждения сервера. Повторите сохранение после восстановления связи.');
+  }
+  throw err;
  }finally{
+  caseWrite=null;
   if(form)form.inert=false;
   operation=false;
  }
@@ -3079,6 +3100,7 @@ async function act(a){
  const c=current;
  try{
   if(!db||!canInvoke(a))return;
+  if(operation&&(a==='register'||a==='issue'))return;
   if(accessAction(a)||geoActions(a))return;
   if(a.startsWith('journalDetail-')){runDetail(+a.slice(14));return}
   if(a==='cadAdd'||a.startsWith('cadRemove-')){changeCadRows(c,a);return}
@@ -3237,8 +3259,13 @@ function syncField(c,el,trim=false){
  const v=trim?el.value.trim():el.value;
  if(el.dataset.caseField==='cads'){
   const rows=cadRows(c),i=Number(el.dataset.cadIndex);
-  if(Number.isInteger(i)&&i>=0&&i<rows.length){rows[i]=v;setCads(c,rows)}
- }else c[el.dataset.caseField]=v;
+  if(!Number.isInteger(i)||i<0||i>=rows.length||rows[i]===v)return false;
+  rows[i]=v;setCads(c,rows);
+ }else{
+  if(c[el.dataset.caseField]===v)return false;
+  c[el.dataset.caseField]=v;
+ }
+ return true;
 }
 function stageTimePanel(c){
  const log=visits(c);
@@ -4467,7 +4494,10 @@ if (onlineMode()) {
    };
   }
  } catch {}
- window.addEventListener('online', () => archiveFlush(true));
+ window.addEventListener('online', () => {
+  if(db&&draft&&recordEditor())flushDrafts().catch(e=>toast(e.message));
+  archiveFlush(true);
+ });
  window.addEventListener('pageshow', () => archiveSchedule(0));
  document.addEventListener('visibilitychange',()=>{
   if(document.hidden&&db&&recordEditor())flushDrafts().then(()=>archiveFlush(true)).catch(()=>{});
@@ -4608,6 +4638,7 @@ async function runOnlineApi(path, body) {
   try{await confirmAttachment(attachmentAck)}
   catch(e){
    if(e.rejected)await refreshRegistry(manifest,true).catch(()=>{registryReadAt=0});
+   else if(e.status!==409&&path==='/case'&&['register','issue'].includes(body.op))e.pendingTransition=body.op;
    throw e;
   }
   response=await onlineTransaction(['state'],false,({state})=>{
@@ -6714,7 +6745,7 @@ function draw(){
 }
 window.addEventListener('hashchange',async ()=>{
  if(!db)return;
- try{await flushDrafts();draw()}catch(err){toast(err.message)}
+ try{await flushDrafts();if(caseWrite)await caseWrite;draw()}catch(err){toast(err.message)}
 });
 function timer(c,i=-1){return '<span class="digits" data-t="'+esc(c.uid)+'" data-index="'+i+'">'+fmt(i<0?times(c).total:times(c).parts[i])+'</span>'}
 function tick(){
@@ -6856,8 +6887,9 @@ function card(c){
  if(form){
  const sync=e=>{
   const el=e.target,key=el.dataset.caseField;
-  if(!ownCase(c)||!key||form!==$('#form')||c!==current)return;
-  syncField(c,el);el.setCustomValidity('');queueDraft(c);
+  if(form.inert||!ownCase(c)||!key||form!==$('#form')||c!==current)return;
+  if(syncField(c,el))queueDraft(c);
+  el.setCustomValidity('');
   if(key==='incoming')duplicate(c);
   if(key==='resource'){
    const shown=$('#registrationResource');
@@ -6879,12 +6911,14 @@ function duplicate(c){
 function validForm(){
  requireOperator();
  if(!$('#form'))return true;
+ let changed=false;
  for(const el of $('#form').elements){
  if(!el.dataset.caseField)continue;
- syncField(current,el,true);
+ if(syncField(current,el,true))changed=true;
  if(el.required&&!el.value.trim())el.setCustomValidity('Заполните поле.');
  }
- queueDraft(current);return $('#form').reportValidity();
+ if(changed)queueDraft(current);
+ return $('#form').reportValidity();
 }
 function report(c){
  main.innerHTML='<div class="wrap reportview">'+back('case/'+c.id,'К делу № '+c.id)+'<div class="pagehead"><h1>Заключение</h1><div class="flex">'+(!ownCase(c)?viewBadge():c.end||c.rejected?'':button('Выбрать маршрут','resume','','plain')+button('Отклонить','reject','','deny'))+button('Печать / PDF','print','print','primary')+'</div></div><div class="layout"><div class="surface pagepaper">'+paper(c)+'</div><aside class="stack">'+stageTimePanel(c)+pathBox('Файл заключения',c.outputPath)+sourceInfo(c)+'</aside></div></div>';
