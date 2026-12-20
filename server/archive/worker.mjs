@@ -577,8 +577,10 @@ async function handleCatalog(request,env,db,url,origin) {
 }
 
 // Only a reviewed, published manifest grants public access to a stored document.
-const materialFileLimit = 32 * 1024 * 1024;
-const materialSetLimit = 128 * 1024 * 1024;
+const materialFileLimit = 256 * 1024 * 1024;
+const materialSetLimit = materialFileLimit;
+const materialChunkSize = 8 * 1024 * 1024;
+const materialLimitMessage = 'Лимит — 256 МБ на файл и 256 МБ суммарно на комплект.';
 const materialHashPattern = /^[a-f0-9]{64}$/;
 function materialScheme(value) {
   if(typeof value !== 'string' || value !== value.trim() || !value ||
@@ -586,6 +588,7 @@ function materialScheme(value) {
   return value;
 }
 function materialRow(f) {
+  if(f?.size>materialFileLimit)throw new ApiError(413,materialLimitMessage);
   if (!f || !exactKeys(f,['path','sha','size','type']) || !materialHashPattern.test(f.sha) || !Number.isSafeInteger(f.size) ||
       f.size<1 || f.size>materialFileLimit || typeof f.path!=='string' || f.path.length>360 ||
       /[\\:\x00-\x1f\x7f]/.test(f.path) || f.path.split('/').some(s=>!s || s.trim()!==s || s.startsWith('.') || s.length>150) ||
@@ -595,15 +598,16 @@ function materialRow(f) {
   }
   return {path:f.path,sha:f.sha,size:f.size,type:f.type};
 }
-async function materialPayload(request) {
-  if (Number(request.headers.get('Content-Length'))>materialFileLimit || !request.body) throw new ApiError(413,'Один файл может занимать до 32 МБ.');
+async function materialPayload(request,limit) {
+  const tooLarge=()=>new ApiError(413,materialLimitMessage+' Большие файлы загружаются частями.');
+  if (Number(request.headers.get('Content-Length'))>limit || !request.body) throw tooLarge();
   const reader=request.body.getReader(), chunks=[];
   let size=0;
   try {
     for(;;) {
       const part=await reader.read();if(part.done)break;
       size+=part.value.byteLength;
-      if(size>materialFileLimit){await reader.cancel();throw new ApiError(413,'Один файл может занимать до 32 МБ.');}
+      if(size>limit){await reader.cancel();throw tooLarge();}
       chunks.push(part.value);
     }
   } finally {reader.releaseLock();}
@@ -614,40 +618,122 @@ async function materialPayload(request) {
   for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}
   return bytes;
 }
-function materialInspect(bytes,type) {
+function inspectMaterialSegment(bytes,type,first,last) {
   if(type==='pdf'){
-    if(new TextDecoder().decode(bytes.subarray(0,5))!=='%PDF-' || !new TextDecoder().decode(bytes.subarray(-1024)).includes('%%EOF')) {
-      throw new ApiError(400,'Содержимое файла не похоже на PDF.');
-    }
     const decoder=new TextDecoder('windows-1252');
     for(let i=0;i<bytes.length;i+=65536){
       const section=decoder.decode(bytes.subarray(Math.max(0,i-24),i+65536));
-      if(/\/(?:JavaScript|JS|Launch|EmbeddedFile|RichMedia|Encrypt)\b/.test(section)) {
+      if(/\/(?:JavaScript|JS|Launch|EmbeddedFile|RichMedia|Encrypt)\b/.test(section))
         throw new ApiError(400,'PDF содержит вложение, активное содержимое или защиту чтения.');
-      }
     }
-  } else {
-    try {
+  }else{
+    try{
       const decoder=new TextDecoder('utf-8',{fatal:true});
-      for(let i=0;i<bytes.length;i+=65536){
+      // A segment can begin or end inside a UTF-8 character. Its edges are
+      // validated with the adjacent segment when the manifest is committed.
+      let start=0;
+      if(!first)while(start<Math.min(3,bytes.length) && (bytes[start]&192)===128)start++;
+      for(let i=start;i<bytes.length;i+=65536){
         if(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(decoder.decode(bytes.subarray(i,i+65536),{stream:true})))throw Error();
       }
-      decoder.decode();
-    } catch {throw new ApiError(400,'TXT должен содержать обычный текст в UTF-8.');}
+      if(last)decoder.decode();
+    }catch{throw new ApiError(400,'TXT должен содержать обычный текст в UTF-8.');}
   }
 }
+function materialPdfEnds(first,last,lastEof) {
+  if(!new TextDecoder().decode(first.subarray(0,5)).startsWith('%PDF-') ||
+     (!new TextDecoder().decode(last.subarray(-1024)).includes('%%EOF') && !(lastEof>=5&&lastEof<=1024)))
+    throw new ApiError(400,'Содержимое файла не похоже на PDF.');
+}
 function materialObject(f) {return 'dgp-ksio-documents/'+f.sha+'.'+f.type;}
+function materialChunkKey(type,sha){return 'dgp-ksio-document-parts/'+type+'/'+sha;}
+const materialHex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+const materialUnhex=s=>Uint8Array.from(s.match(/../g)||[],b=>parseInt(b,16));
+async function saveMaterialChunk(req,bucket,id,type,origin) {
+  const bytes=await materialPayload(req,materialChunkSize);
+  if(materialHex(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)))!==id)
+    throw new ApiError(400,'Контрольная сумма части файла не совпала.');
+  inspectMaterialSegment(bytes,type,false,false);
+  const tail=bytes.subarray(-1024);
+  const endMarker=type==='pdf'?new TextDecoder('windows-1252').decode(tail).lastIndexOf('%%EOF'):-1;
+  await bucket.put(materialChunkKey(type,id),bytes,{customMetadata:{
+    first:materialHex(bytes.subarray(0,24)),last:materialHex(bytes.subarray(-24)),
+    eof:String(endMarker<0?-1:tail.length-endMarker)
+  }});
+  return send({size:bytes.length},200,origin);
+}
+async function finishMaterialChunks(req,bucket,id,type,origin) {
+  const {parts}=await parseBody(req,8192);
+  if(!Array.isArray(parts)||!parts.length)throw new ApiError(400,'Не указаны части файла.');
+  if(parts.length>materialFileLimit/materialChunkSize)throw new ApiError(413,materialLimitMessage);
+  if(!parts.every((p,i)=>p && materialHashPattern.test(p.hash) && Number.isSafeInteger(p.size) && p.size>0 &&
+      (i===parts.length-1?p.size<=materialChunkSize:p.size===materialChunkSize)))throw new ApiError(400,'Неверный состав файла.');
+  if(await hash('\x00ksio-'+type+'\n'+parts.map(p=>p.size+':'+p.hash).join('\n'))!==id)throw new ApiError(400,'Состав файла изменился.');
+  const size=parts.reduce((sum,p)=>sum+p.size,0);
+  let previous=null,first=null,last=null,eof=-1,previousEof=-1;
+  for(let i=0;i<parts.length;i++){
+    const p=parts[i],part=await bucket.head(materialChunkKey(type,p.hash)),m=part?.customMetadata;
+    if(!m || p.size!==part.size)throw new ApiError(409,'Одна из частей не загружена. Повторите сохранение.');
+    const lead=materialUnhex(m.first);
+    if(!first){first=lead;inspectMaterialSegment(lead,type,true,false);}
+    if(previous){
+      const edge=new Uint8Array(previous.length+lead.length);
+      edge.set(previous);edge.set(lead,previous.length);
+      inspectMaterialSegment(edge,type,false,false);
+      if(i===parts.length-1 && type==='pdf'){
+        const marker=new TextDecoder('windows-1252').decode(edge).lastIndexOf('%%EOF');
+        if(marker>=0)eof=p.size+previous.length-marker;
+        if(previousEof>=0 && (eof<0 || previousEof+p.size<eof))eof=previousEof+p.size;
+      }
+    }
+    previous=last=materialUnhex(m.last);
+    previousEof=Number(m.eof);
+  }
+  inspectMaterialSegment(last,type,false,true);
+  if(type==='pdf')materialPdfEnds(first,last,previousEof>=0?previousEof:eof);
+  await bucket.put(materialObject({sha:id,type}),JSON.stringify(parts),{customMetadata:{encoding:'parts-v1',bytes:String(size)}});
+  return send({ok:true,size},200,origin);
+}
+function storedMaterialBytes(object) {
+  return object?.customMetadata?.encoding==='parts-v1' ? Number(object.customMetadata.bytes) : object?.size;
+}
+function streamBucketParts(bucket,parts,keyFor){
+  let index=0,reader;
+  return new ReadableStream({
+    async pull(controller){
+      for(;;){
+        if(!reader){
+          if(index===parts.length){controller.close();return;}
+          const object=await bucket.get(keyFor(parts[index++]));
+          if(!object)throw Error('Не удалось получить часть файла.');
+          reader=object.body.getReader();
+        }
+        const {value,done}=await reader.read();
+        if(!done){controller.enqueue(value);return;}
+        reader.releaseLock();reader=null;
+      }
+    },
+    async cancel(reason){if(reader)await reader.cancel(reason);}
+  });
+}
 async function handleSchemeMaterials(request,env) {
  const u=new URL(request.url),path=u.pathname, origin=request.headers.get('Origin');
  if(!path.startsWith('/api/materials/'))return null;
  if(request.method==='GET') await staffSession(request,env);
  if(!env.DB||!env.BUCKET)throw new ApiError(503,'Хранилище материалов КСИО временно недоступно.');
  const db=typeof env.DB.withSession==='function'?env.DB.withSession('first-primary'):env.DB;
+ const upload=/^\/api\/materials\/(chunks|manifests)\/([a-f0-9]{64})\.(pdf|txt)$/.exec(path);
+ if(request.method==='PUT' && upload){
+   await requireCatalogAdmin(request,env);
+   const [,action,id,type]=upload;
+   return action==='chunks'?saveMaterialChunk(request,env.BUCKET,id,type,origin):finishMaterialChunks(request,env.BUCKET,id,type,origin);
+ }
  const file=/^\/api\/materials\/objects\/([a-f0-9]{64})\.(pdf|txt)$/.exec(path);
  if(request.method==='PUT' && file){
    await requireCatalogAdmin(request,env);
-   const [,sha,type]=file,bytes=await materialPayload(request);
-   materialInspect(bytes,type);
+   const [,sha,type]=file,bytes=await materialPayload(request,32*1024*1024);
+   inspectMaterialSegment(bytes,type,true,true);
+   if(type==='pdf')materialPdfEnds(bytes,bytes,-1);
    const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
    if(digest!==sha)throw new ApiError(400,'Контрольная сумма файла не совпала.');
    await env.BUCKET.put(materialObject({sha,type}),bytes);
@@ -659,10 +745,11 @@ async function handleSchemeMaterials(request,env) {
    if(!exactKeys(b,['scheme','baseRevision','files','publicReview']) || b.publicReview!==true || !Number.isSafeInteger(b.baseRevision) ||
       b.baseRevision<0 || !Array.isArray(b.files) || !b.files.length || b.files.length>64)throw new ApiError(400,'Проверьте состав и подтверждение публикации.');
    const scheme=materialScheme(b.scheme),files=b.files.map(materialRow),seen=new Set(files.map(x=>x.path.toLowerCase()));
-   if(seen.size!==files.length || files.reduce((s,f)=>s+f.size,0)>materialSetLimit)throw new ApiError(400,'Проверьте размер комплекта и повторяющиеся имена файлов.');
+   if(files.reduce((s,f)=>s+f.size,0)>materialSetLimit)throw new ApiError(413,materialLimitMessage);
+   if(seen.size!==files.length)throw new ApiError(400,'В комплекте повторяются имена документов.');
    for(let i=0;i<files.length;i+=5){
      const slice=files.slice(i,i+5), heads=await Promise.all(slice.map(f=>env.BUCKET.head(materialObject(f))));
-     if(heads.some((h,j)=>!h||h.size!==slice[j].size))throw new ApiError(409,'Один из загруженных файлов недоступен. Повторите отправку комплекта.');
+     if(heads.some((h,j)=>storedMaterialBytes(h)!==slice[j].size))throw new ApiError(409,'Один из загруженных файлов недоступен. Повторите отправку комплекта.');
    }
    const date=new Date().toISOString(),json=JSON.stringify(files);
    const op=b.baseRevision===0
@@ -691,7 +778,9 @@ async function handleSchemeMaterials(request,env) {
    const headers=send(null,200,origin).headers;
    headers.set('Content-Type','application/octet-stream');
    headers.set('Content-Disposition',"attachment; filename*=UTF-8''"+encodeURIComponent(f.path.split('/').pop()));
-   return new Response(obj.body,{headers});
+   headers.set('Content-Length',String(f.size));
+   const body=obj.customMetadata?.encoding==='parts-v1'?streamBucketParts(env.BUCKET,await obj.json(),p=>materialChunkKey(f.type,p.hash)):obj.body;
+   return new Response(body,{headers});
  }
  throw new ApiError(404,'Ресурс материалов не найден.');
 }
@@ -748,83 +837,225 @@ function sameClosedInspection(before,after) {
   return [...keys].every(k=>caseMaterialFields.has(k) || sameSnapshotField(before[k],after[k]));
 }
 async function validatePackageLink(db,bucket,who,previous,next) {
-  if(previous?.serviceNumber && next.serviceNumber!==previous.serviceNumber && (next.packageId || previous.packageId))
+  if(previous?.serviceNumber && next.serviceNumber!==previous.serviceNumber)
     throw new ApiError(409,'Идентификатор mos.ru не соответствует текущей заявке.');
   if((previous?.packageId||'')===(next.packageId||''))return false;
   if(!next.packageId)throw new ApiError(409,'В карточке уже есть комплект файлов. Обновите карточку и повторите изменение.');
+  if(!next.serviceNumber?.trim())throw new ApiError(400,'В XML должен быть указан Единый номер обращения (ServiceNumber).');
   if(previous?.applicationDate && previous.applicationDate!==next.applicationDate)
     throw new ApiError(409,'Дата текущей заявки уже сохранена.');
-  const employee=previous?.employee || next.employee;
-  if(employee){
-    const key=staffKey(employee);
-    const r=await db.prepare(`SELECT role FROM dgp_staff_roles WHERE name_key=?
-      OR name_key=(SELECT employee_id FROM dgp_staff_names WHERE name_key=?)`).bind(key,key).first();
-    if(r?.role!=='Оператор' && !(r?.role===staffAdmin && who.role===staffAdmin))
-      throw new ApiError(403,'Для этой заявки нужны права назначенного сотрудника.');
-  }
   if(!bucket)throw new ApiError(503,'Хранилище файлов заявок недоступно.');
   if(!await bucket.head(manifestKey(next.packageId)))throw new ApiError(409,'Сервер не нашёл загруженный комплект заявки.');
   return true;
 }
-// The originating browser keeps the write capability; the archive has read-only views.
-async function saveInspection(request, db, bucket, who, id) {
-  if (!['Оператор',staffAdmin].includes(who.role)) throw new ApiError(403,'Для сохранения нужна роль оператора или администратора.');
+const registrySeeds=new Map([
+  ['archive-ws-01',101],['archive-ws-02',102],['archive-dr-03',103],['archive-dr-04',104],
+  ['archive-el-05',105],['archive-el-06',106],['archive-ht-07',107],['archive-ht-08',108],['archive-ht-09',109]
+]);
+function registrySeed(check) {
+  return registrySeeds.get(check.source)===check.localNumber?check.source:null;
+}
+
+// Import existing snapshots and early archive-only results in one transaction on first access.
+// Old browsers sometimes saved unrelated records with the same local number, or several
+// copies of the same initial example. Retain every archive entry and publish one working
+// record per original example. A closed result takes priority over an idle seed copy.
+async function prepareRegistry(db,env) {
+  if(await db.prepare('SELECT version FROM dgp_registry_initializations WHERE version=1').first())return;
+  const catalog=env?.BUCKET?await env.BUCKET.get(examplePackageKey):null;
+  const exampleNumbers=new Map(exampleServiceNumbers(env||{},catalog?(await catalog.json()).items:[])
+    .map(x=>[x.exampleId,x.serviceNumber?.trim()||null]));
+  const seedRows=Array.from(registrySeeds,()=>'(?,?,?)').join(',');
+  const parameters=Array.from(registrySeeds,([key,num])=>[key,num,exampleNumbers.get(key)||null]).flat();
+  await db.batch([db.prepare(`WITH seeds(name,num,service) AS (VALUES ${seedRows}),
+    candidates AS (
+      SELECT c.id,c.created_at,c.updated_at,c.work_snapshot IS NOT NULL AS has_snapshot,
+        json_extract(c.payload,'$.localNumber') AS local_num,
+        json_extract(c.payload,'$.caseNumber') AS case_no,
+        lower(nullif(trim(json_extract(c.work_snapshot,'$.serviceNumber')),'')) AS service,
+        CASE WHEN json_extract(c.payload,'$.completedAt') IS NOT NULL THEN 6
+             WHEN json_extract(c.payload,'$.documentNumber') IS NOT NULL THEN 5
+             ELSE json_extract(c.payload,'$.phase') END AS progress, s.name AS original_seed
+      FROM dgp_checks c LEFT JOIN seeds s ON s.name=json_extract(c.payload,'$.source')
+        AND s.num=json_extract(c.payload,'$.localNumber')
+      WHERE NOT EXISTS(SELECT 1 FROM dgp_registry_initializations WHERE version=1)
+    ), seed_services AS (
+      SELECT name,lower(service) AS service FROM seeds WHERE service IS NOT NULL UNION
+      SELECT original_seed,service FROM candidates WHERE original_seed IS NOT NULL AND service IS NOT NULL
+    ), identities AS (
+      SELECT *,coalesce(original_seed,(SELECT min(name) FROM seed_services x WHERE x.service=c.service)) AS seed
+      FROM candidates c
+    ), copies AS (
+      SELECT *,row_number() OVER(PARTITION BY coalesce('seed/'||seed,'portal/'||service,'record/'||id)
+        ORDER BY progress DESC,updated_at DESC,has_snapshot DESC,created_at,id) AS chosen,
+        coalesce((SELECT s.num FROM seeds s WHERE s.name=c.seed),local_num) AS preferred
+      FROM identities c
+    ), numbers AS (
+      SELECT *,row_number() OVER(PARTITION BY preferred ORDER BY (seed IS NOT NULL) DESC,created_at,id) AS for_num,
+        row_number() OVER(PARTITION BY case_no ORDER BY progress DESC,created_at,id) AS for_case
+      FROM copies WHERE chosen=1
+    ), assigned AS (
+      SELECT *,CASE WHEN for_num=1 AND (seed IS NOT NULL OR preferred NOT IN (SELECT num FROM seeds))
+                    THEN preferred END AS kept FROM numbers
+    )
+    INSERT INTO dgp_registry(registry_number,record_id,seed,case_number)
+    SELECT coalesce(kept,max(109,(SELECT coalesce(max(preferred),0) FROM assigned))
+      +sum(CASE WHEN kept IS NULL THEN 1 ELSE 0 END) OVER(ORDER BY created_at,id)),id,seed,
+      CASE WHEN for_case=1 THEN case_no END FROM assigned`).bind(...parameters),
+    // A legacy winner can predate XML attachments. Preserve the portal number from another
+    // stored copy of the same original even when the advanced snapshot has no XML field.
+    db.prepare(`WITH seeds(name,num,service) AS (VALUES ${seedRows}),
+      known AS (
+        SELECT r.record_id,r.seed,coalesce(nullif(trim(json_extract(c.work_snapshot,'$.serviceNumber')),''),
+          s.service,(SELECT nullif(trim(json_extract(p.work_snapshot,'$.serviceNumber')),'') FROM dgp_checks p
+            WHERE json_extract(p.payload,'$.source')=s.name AND json_extract(p.payload,'$.localNumber')=s.num
+            AND nullif(trim(json_extract(p.work_snapshot,'$.serviceNumber')),'') IS NOT NULL
+            ORDER BY p.updated_at DESC,p.id LIMIT 1)) AS service
+        FROM dgp_registry r JOIN dgp_checks c ON c.id=r.record_id LEFT JOIN seeds s ON s.name=r.seed
+      )
+      INSERT OR IGNORE INTO dgp_registry_service_numbers(service_number,record_id)
+      SELECT service,coalesce('seed/'||seed,record_id) FROM known WHERE service IS NOT NULL AND
+        NOT EXISTS(SELECT 1 FROM dgp_registry_initializations WHERE version=1)`).bind(...parameters),
+    db.prepare('INSERT OR IGNORE INTO dgp_registry_initializations(version) VALUES(1)')]);
+}
+
+async function listRegistry(db,params) {
+  const size=params.get('limit')||'20', cursor=params.get('cursor')||'0';
+  if(!/^[1-9]\d?$/.test(size)||Number(size)>50||!/^\d{1,15}$/.test(cursor))
+    throw new ApiError(400,'Недопустимая страница реестра.');
+  // Bound page bytes as well as row count: a case can have up to 1000 cadastral rows.
+  const rows=(await db.prepare(`WITH page AS (
+    SELECT r.registry_number,r.seed,c.id,c.payload,c.work_version,c.work_snapshot FROM dgp_registry r
+    JOIN dgp_checks c ON c.id=r.record_id WHERE r.registry_number>? ORDER BY r.registry_number LIMIT ?
+  ), sizes AS (
+    SELECT *,row_number() OVER(ORDER BY registry_number) AS pos,
+      sum(length(CAST(payload AS BLOB))+coalesce(length(CAST(work_snapshot AS BLOB)),0)) OVER(ORDER BY registry_number) AS bytes
+    FROM page
+  )
+    SELECT registry_number,seed,id,payload,work_version,work_snapshot, EXISTS(
+      SELECT 1 FROM dgp_registry x WHERE x.registry_number>sizes.registry_number) AS more
+    FROM sizes WHERE pos=1 OR bytes<=1500000 ORDER BY registry_number`).bind(Number(cursor),Number(size)).all()).results;
+  const items=rows.map(r=>({id:r.id,registryNumber:r.registry_number,seed:r.seed,version:r.work_version,
+    check:JSON.parse(r.payload),snapshot:r.work_snapshot?Object.fromEntries(Object.entries(JSON.parse(r.work_snapshot))
+      .filter(([k])=>workStrings.has(k)||workNumbers.has(k)||workOther.has(k))):null}));
+  return {items,nextCursor:rows.at(-1)?.more?String(items.at(-1).registryNumber):null};
+}
+
+function registerInspection(db,id,check) {
+  const seed=registrySeed(check),num=check.localNumber;
+  // D1 chooses the fallback number in the same transaction as the snapshot INSERT.
+  return db.prepare(`INSERT INTO dgp_registry(registry_number,record_id,seed,case_number)
+    SELECT CASE WHEN (? IS NOT NULL OR ? NOT BETWEEN 101 AND 109)
+      AND NOT EXISTS(SELECT 1 FROM dgp_registry WHERE registry_number=?) THEN ?
+      ELSE max(109,coalesce((SELECT max(registry_number) FROM dgp_registry),0))+1 END,?,?,?
+    WHERE NOT EXISTS(SELECT 1 FROM dgp_registry WHERE record_id=?)`)
+    .bind(seed,num,num,num,id,seed,check.caseNumber,id);
+}
+
+async function canonicalRegistryConflict(db,seed) {
+  const existing=seed && await db.prepare('SELECT record_id,registry_number FROM dgp_registry WHERE seed=?').bind(seed).first();
+  return new ApiError(409,'Заявка уже есть в реестре. Откройте её актуальную карточку.',
+    {code:'registryConflict',...(existing?{recordId:existing.record_id,registryNumber:existing.registry_number}:{})});
+}
+
+async function registryBatch(db,statements,seed) {
+  try{return await db.batch(statements);}
+  catch(error){
+    const detail=String(error?.message)+' '+String(error?.cause?.message||'');
+    if(detail.includes('dgp_registry.seed'))throw await canonicalRegistryConflict(db,seed);
+    if(detail.includes('dgp_registry.case_number'))throw new ApiError(409,
+      'Этот номер дела уже занят. Обновите реестр и повторите регистрацию.',{code:'caseNumberConflict'});
+    throw error;
+  }
+}
+
+async function requireCaseEditor(db,who,employee) {
+  if(!employee || employee==='Оператор · общий вход')return;
+  const key=staffKey(employee);
+  const r=await db.prepare(`SELECT role FROM dgp_staff_roles WHERE name_key=?
+    OR name_key=(SELECT employee_id FROM dgp_staff_names WHERE name_key=?)`).bind(key,key).first();
+  if(r?.role!=='Оператор' && !(r?.role===staffAdmin && who.role===staffAdmin))
+    throw new ApiError(403,'Для этой заявки нужны права назначенного сотрудника.');
+}
+
+async function saveInspection(request,db,env,who,id,shared=false) {
+  if(!['Оператор',staffAdmin].includes(who.role))throw new ApiError(403,'Для сохранения нужна роль оператора или администратора.');
   const body=await parseBody(request,workSnapshotBytes);
-  if (!workPlain(body) || !Number.isSafeInteger(body.base) || body.base<0 ||
-      !uuidV4.test(body.writer) || !Number.isSafeInteger(body.sequence) || body.sequence<1 ||
-      !/^[a-f0-9]{64}$/.test(body.proof||'')) workInvalid();
-  const projection=checkedPayload({revision:1,check:body.check}).payload;
-  const snapshot=workSnapshot(body.snapshot,body.check);
-  const proof=await hash(body.proof), writer='device/'+body.writer;
-  const ownerName=body.snapshot.employee || who.name;
-  const owner=staffKey(ownerName===staffOwnerName?previousStaffOwnerName:ownerName), open=body.check.completedAt===null?1:0;
+  if(!workPlain(body)||!Number.isSafeInteger(body.base)||body.base<0||!uuidV4.test(body.writer)||
+    !Number.isSafeInteger(body.sequence)||body.sequence<1||!/^[a-f0-9]{64}$/.test(body.proof||''))workInvalid();
+  const projection=checkedPayload({revision:1,check:body.check}).payload,snapshot=workSnapshot(body.snapshot,body.check);
+  if((body.snapshot.exampleId||'manual')!==body.check.source)workInvalid();
+  const proof=await hash(body.proof),writer='device/'+body.writer,seed=registrySeed(body.check);
+  const ownerName=body.snapshot.employee||who.name;
+  const owner=staffKey(ownerName===staffOwnerName?previousStaffOwnerName:ownerName),open=body.check.completedAt===null?1:0;
   const stamp=new Date().toISOString();
-  const lookup=()=>db.prepare('SELECT revision,edit_hash,work_version,work_sequence,work_writer,work_owner,work_open,payload,work_snapshot FROM dgp_checks WHERE id=?').bind(id).first();
-  const ack=version=>({id,version,sequence:body.sequence});
-  const mismatch=()=>{throw new ApiError(409,'Версия проверки изменилась. Данные в этом браузере сохранены.');};
-  function replay(row) {
-    if (row?.work_writer!==writer || row.edit_hash!==proof || row.work_sequence<body.sequence) return false;
-    if (row.work_sequence===body.sequence && (row.work_snapshot!==snapshot || row.payload!==projection)) mismatch();
+  const lookup=()=>db.prepare(`SELECT c.revision,c.edit_hash,c.work_version,c.work_sequence,c.work_writer,c.work_open,
+    c.payload,c.work_snapshot,r.registry_number,r.seed FROM dgp_checks c LEFT JOIN dgp_registry r ON r.record_id=c.id
+    WHERE c.id=?`).bind(id).first();
+  const ack=r=>({id,version:r.work_version,registryNumber:r.registry_number,sequence:body.sequence});
+  const mismatch=()=>{throw new ApiError(409,'Заявка была изменена. Обновите карточку и повторите действие.',{code:'registryConflict',recordId:id});};
+  function replay(r){
+    if(r?.work_writer!==writer||r.edit_hash!==proof||r.work_sequence<body.sequence)return false;
+    if(r.work_sequence===body.sequence && (r.work_snapshot!==snapshot||r.payload!==projection))mismatch();
     return true;
   }
   let row=await lookup();
-  if (!row) {
-    if (body.base!==0) mismatch();
-    await validatePackageLink(db,bucket,who,null,body.snapshot);
-    const insert=await db.prepare(`INSERT INTO dgp_checks
+  const serviceNumber=body.snapshot.serviceNumber;
+  if(!row){
+    if(body.base!==0)mismatch();
+    await requireCaseEditor(db,who,body.snapshot.employee);
+    await validatePackageLink(db,env.BUCKET,who,null,body.snapshot);
+    if(serviceNumber)await assertServiceNumberAvailable(db,env,{serviceNumber,id,seed});
+    const insert=db.prepare(`INSERT INTO dgp_checks
       (id,edit_hash,revision,created_at,updated_at,payload,work_owner,work_version,work_snapshot,work_writer,work_sequence,work_open)
       VALUES (?,?,1,?,?,?,?,1,?,?,?,?) ON CONFLICT(id) DO NOTHING`)
-      .bind(id,proof,stamp,stamp,projection,owner,snapshot,writer,body.sequence,open).run();
-    if (insert.meta.changes) return ack(1);
+      .bind(id,proof,stamp,stamp,projection,owner,snapshot,writer,body.sequence,open);
+    await registryBatch(db,[insert,registerInspection(db,id,body.check),
+      ...(serviceNumber?[serviceNumberClaim(db,id,serviceNumber)]:[])],seed);
     row=await lookup();
   }
-  if (replay(row)) return ack(row.work_version);
-  // Earlier releases kept a token on the first device. A restored legacy case may
-  // only have the already-registered writer and its version; accept that once.
-  const legacyWriter=row?.work_writer && !row.work_writer.startsWith('device/') &&
-    row.work_writer.endsWith('|'+body.writer) && row.work_version===body.base;
-  if (!row || (row.edit_hash!==proof && !legacyWriter)) throw new ApiError(403,'Редактирование доступно в браузере этой проверки.');
+  if(!row)mismatch();
+  if(!row.registry_number)throw await canonicalRegistryConflict(db,seed);
+  if(replay(row))return ack(row);
   const legacy=!row.work_writer?.startsWith('device/');
-  const storedCheck=JSON.parse(row.payload), closed=storedCheck.completedAt;
-  const previous=row.work_snapshot?JSON.parse(row.work_snapshot):null;
-  const changedPackage=await validatePackageLink(db,bucket,who,previous,body.snapshot);
-  if (closed){
+  const legacyWriter=legacy&&row.work_writer?.endsWith('|'+body.writer)&&row.work_version===body.base;
+  if(!shared && row.edit_hash!==proof && !legacyWriter)
+    throw new ApiError(403,'Откройте актуальную карточку в реестре.');
+  const previous=row.work_snapshot?JSON.parse(row.work_snapshot):null,storedCheck=JSON.parse(row.payload);
+  if(shared && !previous)throw new ApiError(409,'Для этой исторической проверки сохранился только результат. Доступен просмотр.');
+  if(body.check.source!==storedCheck.source || body.check.registeredAt!==storedCheck.registeredAt
+      || (previous?.id && previous.id!==body.snapshot.id))mismatch();
+  await requireCaseEditor(db,who,previous?.employee||body.snapshot.employee);
+  const changedPackage=await validatePackageLink(db,env.BUCKET,who,previous,body.snapshot);
+  const newService=serviceNumber && serviceNumber!==previous?.serviceNumber;
+  if(newService)await assertServiceNumberAvailable(db,env,{serviceNumber,id,seed:row.seed||seed});
+  if(storedCheck.completedAt){
     if(!sameSnapshotField(storedCheck,body.check))mismatch();
     if(previous){
-      if(!changedPackage || !sameClosedInspection(previous,body.snapshot))mismatch();
+      if(!changedPackage||!sameClosedInspection(previous,body.snapshot))mismatch();
     }else if(!legacy)mismatch();
   }
-  if(changedPackage && row.work_version!==body.base)mismatch();
-  if ((row.work_writer!==writer && row.work_version!==body.base) ||
-      (row.work_writer===writer && row.work_sequence>=body.sequence)) mismatch();
-  const change=await db.prepare(`UPDATE dgp_checks SET edit_hash=?,revision=revision+1,updated_at=?,payload=?,work_owner=?,
+  const sameWriter=row.work_writer===writer&&row.edit_hash===proof;
+  if(row.work_version!==body.base && (shared || !sameWriter || changedPackage))mismatch();
+  if(sameWriter && row.work_sequence>=body.sequence)mismatch();
+  const save=db.prepare(`UPDATE dgp_checks SET edit_hash=?,revision=revision+1,updated_at=?,payload=?,work_owner=?,
     work_version=work_version+1,work_snapshot=?,work_writer=?,work_sequence=?,work_open=?
-    WHERE id=? AND ((work_version=? AND revision=?) OR (edit_hash=? AND work_writer=? AND work_sequence<? AND work_open=1 AND ?=1))
-    RETURNING work_version`)
-    .bind(proof,stamp,projection,owner,snapshot,writer,body.sequence,open,id,row.work_version,row.revision,proof,writer,body.sequence,changedPackage?0:1).all();
-  if (change.results.length) return ack(change.results[0].work_version);
+    WHERE id=? AND work_version=? AND revision=? RETURNING work_version`)
+    .bind(proof,stamp,projection,owner,snapshot,writer,body.sequence,open,id,row.work_version,row.revision);
+  // Claim the case number only if the corresponding snapshot can be committed at this version.
+  const statements=[];
+  if(body.check.caseNumber && body.check.caseNumber!==storedCheck.caseNumber){
+    statements.push(db.prepare(`UPDATE dgp_registry SET case_number=? WHERE record_id=?
+      AND EXISTS(SELECT 1 FROM dgp_checks WHERE id=? AND work_version=? AND revision=?)`)
+      .bind(body.check.caseNumber,id,id,row.work_version,row.revision));
+  }
+  const saveIndex=statements.length;
+  statements.push(save);
+  if(newService)statements.push(serviceNumberClaim(db,id,serviceNumber));
+  const result=await registryBatch(db,statements,seed);
+  if(result[saveIndex].results.length)return ack({...row,work_version:result[saveIndex].results[0].work_version});
   row=await lookup();
-  if (replay(row)) return ack(row.work_version);
+  if(replay(row))return ack(row);
   mismatch();
 }
 
@@ -844,8 +1075,10 @@ function archivedResult(row) {
 }
 
 const packagePrefix = '/api/application-packages/';
-const packageChunkSize = 4 * 1024 * 1024;
-const packageMaxParts = 24;
+const packageSmallChunk = 4 * 1024 * 1024;
+const packageChunkSize = 2 * packageSmallChunk;
+// Up to 256 MiB of application content plus ZIP headers and UTF-8 file paths.
+const packageMaxParts = 72;
 const packageHex = /^[a-f0-9]{64}$/;
 function chunkKey(id){return 'private-applications/chunks/'+id}
 function manifestKey(id){return 'private-applications/packages/'+id+'.json'}
@@ -910,6 +1143,63 @@ function exampleServiceNumbers(env,sourceItems){
     ?[{exampleId,serviceNumber}]:[];
  });
 }
+function duplicateServiceNumber(number='') {
+ const label=number?'Единым номером обращения «'+number+'»':'данным Единым номером обращения';
+ return new ApiError(409,'Заявка с '+label+' уже есть в Реестре.',{code:'duplicate_service_number'});
+}
+function serviceNumberClaim(db,id,number) {
+ // Included in the very same D1 batch as INSERT/UPDATE of the canonical case.
+ // Conditional selection also protects failed optimistic writes from reserving a number.
+ return db.prepare(`INSERT INTO dgp_registry_service_numbers(service_number,record_id)
+   SELECT trim(json_extract(c.work_snapshot,'$.serviceNumber')),coalesce('seed/' || r.seed,c.id)
+   FROM dgp_checks c JOIN dgp_registry r ON r.record_id=c.id
+   WHERE c.id=? AND trim(json_extract(c.work_snapshot,'$.serviceNumber')) COLLATE NOCASE=?
+   ON CONFLICT(record_id) DO UPDATE SET service_number=excluded.service_number`).bind(id,number.trim());
+}
+async function assertServiceNumberAvailable(db,env,{serviceNumber,id='',seed=null}) {
+ const number=typeof serviceNumber==='string' && serviceNumber.trim();
+ if(!number || number.length>320)throw new ApiError(400,'В XML должен быть указан Единый номер обращения (ServiceNumber).');
+ if(id){
+  const registered=await db.prepare('SELECT seed FROM dgp_registry WHERE record_id=?').bind(id).first();
+  if(registered)seed=registered.seed;
+ }
+ const reserved=await db.prepare(`SELECT record_id FROM dgp_registry_service_numbers
+   WHERE service_number=? AND record_id NOT IN (?,?) LIMIT 1`).bind(number,id,seed?'seed/'+seed:'').first();
+ if(reserved)throw duplicateServiceNumber(number);
+ const exists=await db.prepare(`SELECT r.record_id FROM dgp_checks c JOIN dgp_registry r ON r.record_id=c.id
+   WHERE trim(json_extract(c.work_snapshot,'$.serviceNumber')) COLLATE NOCASE=? AND c.id<>? LIMIT 1`)
+   .bind(number,id).first();
+ if(exists)throw duplicateServiceNumber(number);
+ // Version 8 examples are present in the registry before anyone opens them.
+ // Their portal numbers come from the private package catalogue, outside the public distribution.
+ if(!env.BUCKET)throw new ApiError(503,'Справочник исходных заявок временно недоступен.');
+ const originals=await env.BUCKET.get(examplePackageKey);
+ const items=originals?(await originals.json()).items:[];
+ const examples=exampleServiceNumbers(env,items);
+ const original=seed && examples.find(x=>x.exampleId===seed)?.serviceNumber?.trim();
+ if(original && original.toUpperCase()!==number.toUpperCase())throw new ApiError(409,'Единый номер обращения не совпадает с исходным XML этой заявки.');
+ if(examples.some(x=>x.exampleId!==seed && x.serviceNumber?.trim().toUpperCase()===number.toUpperCase()))
+  throw duplicateServiceNumber(number);
+}
+async function reserveOriginalServiceNumbers(env,items) {
+ const db=staffDb(env);
+ await prepareRegistry(db,env);
+ const claims=[];
+ for(const {exampleId,serviceNumber} of items){
+  const record=await db.prepare('SELECT record_id FROM dgp_registry WHERE seed=?').bind(exampleId).first();
+  await assertServiceNumberAvailable(db,env,{serviceNumber,id:record?.record_id||'',seed:exampleId});
+  const owner='seed/'+exampleId,number=serviceNumber.trim();
+  // An immutable ZIP always owns this number, including a retry after an interrupted R2 update.
+  claims.push(db.prepare(`INSERT INTO dgp_registry_service_numbers(service_number,record_id) VALUES(?,?)
+    ON CONFLICT(record_id) DO NOTHING`).bind(number,owner));
+ }
+ await db.batch(claims);
+ for(const {exampleId,serviceNumber} of items){
+  const saved=await db.prepare('SELECT service_number FROM dgp_registry_service_numbers WHERE record_id=?').bind('seed/'+exampleId).first();
+  if(saved?.service_number?.toUpperCase()!==serviceNumber.trim().toUpperCase())
+    throw new ApiError(409,'Единый номер обращения уже зарегистрирован для этого исходного комплекта.');
+ }
+}
 async function applicationPackages(request,env,url,origin){
  const actor=await staffSession(request,env);
  if(!env.BUCKET)throw new ApiError(503,'Хранилище файлов заявок недоступно.');
@@ -932,6 +1222,7 @@ async function applicationPackages(request,env,url,origin){
       typeof x.serviceNumber==='string'&&x.serviceNumber.length<=320))
     throw new ApiError(400,'Проверьте состав комплектов.');
    for(const item of items)if(!await bucket.head(manifestKey(item.packageId)))throw new ApiError(409,'Один из комплектов не загружен.');
+   await reserveOriginalServiceNumbers(env,items);
    for(let attempt=0;attempt<5;attempt++){
     const current=await bucket.get(examplePackageKey);
     const previous=current?(await current.json()).items:[];
@@ -959,10 +1250,13 @@ async function applicationPackages(request,env,url,origin){
   return send({size},200,origin);
  }
  if(type==='manifests'&&request.method==='PUT'){
-  const {parts}=await parseBody(request,8192);
-  if(!Array.isArray(parts)||!parts.length||parts.length>packageMaxParts ||
-    !parts.every((v,i)=>v&&packageHex.test(v.hash)&&Number.isInteger(v.size)&&v.size>0&&v.size<=packageChunkSize&&(i===parts.length-1||v.size===packageChunkSize)))
+  const {parts}=await parseBody(request,12288);
+  if(Array.isArray(parts) && parts.length>packageMaxParts)throw new ApiError(413,'Лимит — 256 МБ на файл и комплект заявки.');
+  if(!Array.isArray(parts)||!parts.length ||
+    !parts.every((v,i)=>v&&packageHex.test(v.hash)&&Number.isInteger(v.size)&&v.size>0&&v.size<=packageChunkSize&&
+      (parts.length===1 || ([packageSmallChunk,packageChunkSize].includes(parts[0].size) && (i===parts.length-1?v.size<=parts[0].size:v.size===parts[0].size)))))
    throw new ApiError(400,'Неверный состав ZIP.');
+  if(parts.reduce((s,p)=>s+p.size,0)>packageMaxParts*packageSmallChunk)throw new ApiError(413,'Лимит — 256 МБ на файл и комплект заявки.');
   const canonical=parts.map(p=>p.size+':'+p.hash).join('\n');
   if(await hash(canonical)!==id)throw new ApiError(400,'Идентификатор комплекта не совпадает с составом.');
   if(!await bucket.head(manifestKey(id))){
@@ -975,23 +1269,7 @@ async function applicationPackages(request,env,url,origin){
   const file=await bucket.get(manifestKey(id));
   if(!file)throw new ApiError(404,'Файлы заявки отсутствуют в хранилище.');
   const parts=await file.json();
-  let index=0,reader;
-  const stream=new ReadableStream({
-   async pull(controller){
-    for(;;){
-     if(!reader){
-      if(index===parts.length){controller.close();return;}
-      const part=await bucket.get(chunkKey(parts[index++].hash));
-      if(!part)throw Error('Не удалось получить часть файла.');
-      reader=part.body.getReader();
-     }
-     const {value,done}=await reader.read();
-     if(!done){controller.enqueue(value);return;}
-     reader.releaseLock();reader=null;
-    }
-   },
-   async cancel(reason){if(reader)await reader.cancel(reason)}
-  });
+  const stream=streamBucketParts(bucket,parts,p=>chunkKey(p.hash));
   const headers=new Headers(send(null,200,origin).headers);
   headers.set('Content-Type','application/zip');headers.set('Content-Disposition','attachment; filename="application.zip"');
   headers.set('Content-Length',String(parts.reduce((s,p)=>s+p.size,0)));
@@ -1016,16 +1294,34 @@ async function handle(request, env) {
   if (url.pathname === "/api/catalogs" || url.pathname.startsWith("/api/catalogs/"))
     return handleCatalog(request,env,db,url,origin);
   if (url.pathname === "/api/health" && request.method === "GET") {
-    await db.prepare("SELECT id FROM dgp_checks LIMIT 1").first();
+    await db.prepare(`SELECT c.id,r.registry_number,n.service_number FROM dgp_checks c
+      LEFT JOIN dgp_registry r ON r.record_id=c.id
+      LEFT JOIN dgp_registry_service_numbers n ON n.record_id=c.id LIMIT 0`).all();
     await prepareStaffDirectory(env,db);
     return send({status: "ok"}, 200, origin);
   }
-  const target=/^\/api\/(records|checks)\/([^/]+)$/.exec(url.pathname);
-  if (url.pathname!=='/api/checks' && (!target || !uuidV4.test(target[2]))) throw new ApiError(404,'Запись не найдена.');
+  if(url.pathname==='/api/registry/service-number' && request.method==='POST') {
+    const who=await staffSession(request,env);
+    if(!['Оператор',staffAdmin].includes(who.role))throw new ApiError(403,'Для добавления заявки нужны права оператора или администратора.');
+    const {serviceNumber,id='',seed=null}=await parseBody(request);
+    if((id!=='' && !uuidV4.test(id)) || (seed!==null && !originalApplications.some(x=>x.exampleId===seed)))
+      throw new ApiError(400,'Некорректная ссылка на заявку.');
+    await prepareRegistry(db,env);
+    await assertServiceNumberAvailable(db,env,{serviceNumber,id,seed});
+    return send({available:true},200,origin);
+  }
+  const target=/^\/api\/(records|checks|registry)\/([^/]+)$/.exec(url.pathname);
+  if (!['/api/registry','/api/checks'].includes(url.pathname) && (!target || !uuidV4.test(target[2]))) throw new ApiError(404,'Запись не найдена.');
   const who=await staffSession(request,env);
+  if(url.pathname==='/api/registry' && request.method==='GET'){
+    await prepareRegistry(db,env);
+    return send(await listRegistry(db,url.searchParams),200,origin);
+  }
   if (url.pathname==='/api/checks' && request.method==='GET') return send(await listChecks(db,url.searchParams),200,origin);
-  if (target?.[1]==='records' && request.method==='PUT')
-    return send(await saveInspection(request,db,env.BUCKET,who,target[2]),200,origin);
+  if (['records','registry'].includes(target?.[1]) && request.method==='PUT'){
+    await prepareRegistry(db,env);
+    return send(await saveInspection(request,db,env,who,target[2],target[1]==='registry'),200,origin);
+  }
   if (target?.[1]==='checks' && request.method==='GET') {
     const row=await db.prepare('SELECT id,revision,created_at,updated_at,payload,work_snapshot FROM dgp_checks WHERE id=?').bind(target[2]).first();
     if (!row) throw new ApiError(404,'Проверка отсутствует.');
@@ -1039,9 +1335,12 @@ export default {
     try {
       return await handle(request, env);
     } catch (error) {
+      if([error,error?.cause,error?.cause?.cause].some(e=>String(e?.message||'').includes('UNIQUE constraint failed: dgp_registry_service_numbers.service_number')))
+        error=duplicateServiceNumber();
       const known = error instanceof ApiError;
       return send({error: known ? error.message : "Общий архив временно недоступен.", ...(known ? error.extra : {})},
         known ? error.status : 503, request.headers.get("Origin"));
     }
   },
 };
+

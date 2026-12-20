@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Реестр заявок — ДГП 8.1</title>
+<title>ИС ИЦМ</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB2aWV3Qm94PSIwIDAgNDIgNDIiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGcgZmlsbD0iIzIwNTZjYSI+PHBhdGggZD0iTTIgMzZWMTVsOS01djI2eiIvPjxwYXRoIGQ9Ik0xNCAzNlY3bDEwLTV2MzR6Ii8+PHBhdGggZD0iTTI3IDM2VjEybDEwIDV2MTl6IiBmaWxsPSIjNTg4ZmY3Ii8+PHBhdGggZD0iTTAgMzcuNWg0MFY0MUgweiIvPjwvZz48L3N2Zz4K">
 <style>
 *{box-sizing:border-box}
@@ -90,6 +90,9 @@ dialog::backdrop{background:#0b1c3e68;backdrop-filter:blur(2px)}dialog header{di
 .btn.smallbtn{min-height:36px;font-size:.875rem;padding:6px 10px}
 .inbox .smallbtn{padding:5px 8px}.inbox .actpair{gap:6px}.inbox .elapsed{width:93px}
 .steps{grid-template-columns:repeat(4,minmax(0,1fr))}
+.steps a.step{text-decoration:none;min-width:0}
+.steps a.step:hover div,.steps a.step[aria-current=step] div{text-decoration:underline;text-underline-offset:4px}
+.steps a.step:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 .facts{display:flex;justify-content:space-between;gap:13px;background:#f3f7fd;border:1px solid #e0e9fa;border-radius:11px;padding:12px 16px;flex-wrap:wrap;margin-bottom:16px}
 .facts b{display:block;font-variant-numeric:tabular-nums;font-weight:600;margin-top:3px}.facts small{margin:0}
 .pagehead h1,.pagehead>div{min-width:0;overflow-wrap:anywhere}
@@ -1087,21 +1090,22 @@ dialog.exampleReaderDialog{width:min(980px,96vw)}
 @media(max-width:600px){.history-fields{grid-template-columns:minmax(110px,40%) 1fr}.history-panel{min-width:0}.history-scroll td,.history-scroll th{padding:8px}.history-scroll{overflow:auto}}
 </style>
 <style>.role-entry{display:grid;place-items:start center;padding-block:clamp(2rem,8vh,6rem)}.role-entry .panel{width:min(27rem,100%);box-sizing:border-box}.role-entry h1{font-size:clamp(1.7rem,4vw,2.1rem)}html[data-online] .role-locked #siteSecondary{display:none}.role-entry .btn{width:100%}#staffAdminForm [data-transfer][hidden]{display:none!important}</style>
-<style>.scheme-files{display:grid;gap:.45rem;margin-top:.5rem;padding:.8rem;border:1px solid var(--line);border-radius:.7rem}.scheme-files strong{overflow-wrap:anywhere}.scheme-files p{margin:0}.scheme-files button[hidden]{display:none!important}.scheme-files .actpair{display:flex;flex-wrap:wrap;gap:.5rem}</style>
+<style>.scheme-files{display:grid;gap:.45rem;margin-top:.5rem;padding:.8rem;border:1px solid var(--line);border-radius:.7rem}.scheme-files strong{overflow-wrap:anywhere}.scheme-files p{margin:0}.scheme-files button[hidden]{display:none!important}.scheme-files .actpair{display:flex;flex-wrap:wrap;gap:.5rem}#schemeUploadForm .scheme-approval{display:flex;align-items:flex-start;gap:.55rem;cursor:pointer}#schemeUploadForm .scheme-approval input[type=checkbox]{appearance:auto;display:inline-block;flex:0 0 1rem;width:1rem;height:1rem;min-height:0;padding:0;margin:.15rem 0 0;accent-color:var(--green,#087a5a)}.scheme-review-file{display:flex;align-items:center;gap:.5rem;margin:.35rem 0}.scheme-review-file .btn{overflow-wrap:anywhere;white-space:normal}.scheme-review-file .plain{margin-left:auto}.scheme-review-mark{flex:0 0 1.25rem;text-align:center;color:#657582}.scheme-review-mark[data-opened=true]{color:#08724e;font-weight:700}</style>
 <style>
 #siteSecondary{display:none}
-html[data-online] #siteSecondary{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:.45rem 1.25rem;border-top:1px solid var(--line);padding-block:.75rem 1rem;margin-top:1rem}
+html[data-online] #siteSecondary,#siteSecondary:has(#journalFooter:not([hidden])){display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:.45rem 1.25rem;border-top:1px solid var(--line);padding-block:.75rem 1rem;margin-top:1rem}
 #siteSecondary a{font-size:.8125rem;line-height:1.55;color:var(--muted);text-decoration:underline;text-underline-offset:.2em}
+html:not([data-online]) #siteSecondary a:not(#journalFooter),#siteSecondary [hidden]{display:none}
 #siteSecondary a:hover,#siteSecondary a:focus-visible{color:var(--ink)}
 .guide .guideDownload{margin-top:1.2rem;padding-top:1rem;border-top:1px solid var(--line)}
-@media print{html[data-online] #siteSecondary{display:none}}
+@media print{#siteSecondary{display:none!important}}
 </style>
 </head>
 <body>
 <header id="top"></header>
 <main id="main"></main>
 <footer id="siteSecondary" class="wrap" aria-label="Дополнительные разделы">
- <a href="#examples">Кейсы версии 8</a><a href="#shared">Общий архив</a>
+ <a href="#examples">Кейсы версии 8</a><a href="#shared">Общий архив</a><a id="journalFooter" href="#journal" hidden>Журнал актуализаций</a>
 </footer>
 <dialog id="dialog" aria-labelledby="modalTitle"></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -1114,7 +1118,7 @@ const PARCEL_DIR_PLACEHOLDER='C:\\ДГП\\Участки\\GeoJSON\\';
 const UNKNOWN='Не определено', FOUND='Определено', UNCHECKED='Не проверялось';
 const geoTitle=['Статус','Категория объекта','Предварительная идентификация по общей базе','Соответствие кадастровому номеру КСИО','Идентификатор КСИО','Время (этап 2)'];
 const idExportHeaders=['Статус проверки КСИО','Категория объекта (этап 2)',geoTitle[3],geoTitle[4],geoTitle[2],
- 'Строка совпадения в общей базе','Кадастровый номер в общей базе','Строка совпадения в КСИО','Кадастровый номер в КСИО'];
+ 'Строки совпадений в общей базе','Кадастровые номера в общей базе','Строки совпадений в КСИО','Кадастровые номера в КСИО'];
 const toText=x=>typeof x==='string'?x.trim():typeof x==='number'&&Number.isSafeInteger(x)?String(x):'';
 const cadKey=s=>toText(s).replace(/[\s:]/gu,'');
 const property=(p,wanted)=>{
@@ -1203,20 +1207,34 @@ function cadRows(c){
  return rows.map(v=>typeof v==='string'?v:toText(v));
 }
 const fixedIdentification=c=>c.checked!=null||c.rejected!=null||c.end!=null;
-function firstMatch(c,index,rows=cadRows(c)){
- const full=index?.kind==='parcels';
+function catalogEvidence(c,index,rows,kind){
+ const full=kind==='parcels', field=full?'parcel':'ksio';
  if(fixedIdentification(c)){
-  const record=full?c.parcelMatch:c.match;
-  const row=full?c.parcelRow:c.matchRow;
-  return {record:record??null,row:record?(row??(rows.findIndex(v=>cadKey(v)===cadKey(record.cad))+1||1)):null};
+  const record=(full?c.parcelMatch:c.match)??null;
+  const row=record?(full?c.parcelRow:c.matchRow) || rows.findIndex(v=>cadKey(v)===cadKey(record.cad))+1 || 1:null;
+  const known=Array.isArray(c.cadChecks)||Object.hasOwn(c,full?'parcelMatch':'match');
+  const matched=rows.map((cad,i)=>{
+   const stored=c.cadChecks?.[i];
+   if(stored && Object.hasOwn(stored,field))return stored[field];
+   if(!known||!cadKey(cad))return null;
+   // Old snapshots only recorded the first hit. Later rows have no saved verdict.
+   return row && i+1>row?null:row===i+1;
+  });
+  return {record,row,known,matched};
  }
- for(const [i,cad] of rows.entries()){
-  const k=cadKey(cad),record=k&&index?.byCad?.get(k);
-  if(record)return {record,row:i+1};
- }
- return {record:null,row:null};
+ const known=!!index?.byCad?.size&&!index.unavailable;
+ const records=rows.map(cad=>known&&cadKey(cad)?index.byCad.get(cadKey(cad)):null);
+ const first=records.findIndex(Boolean);
+ return {record:first<0?null:records[first],row:first<0?null:first+1,known,
+  matched:records.map((r,i)=>known&&cadKey(rows[i])?!!r:null),records};
 }
-function matchAt(c,index){return firstMatch(c,index).record}
+function matchAt(c,index){return catalogEvidence(c,index,cadRows(c),index?.kind).record}
+function matchingRows(checks,field){
+ return checks.flatMap((r,i)=>r[field]===true?[{cad:r.cad,row:i+1}]:[]);
+}
+function matchingText(hits){
+ return hits.map(hit=>'Строка '+hit.row+' · '+hit.cad).join('\n');
+}
 function resultsOf(c,match,rows=cadRows(c)){
  const category=toText(c.category);
  return {status:!rows.some(cadKey)?'Невозможно':match?FOUND:UNKNOWN,
@@ -1227,33 +1245,29 @@ function resultsOf(c,match,rows=cadRows(c)){
 // После перехода к сверке не пересчитываем историю по новым справочникам.
 function dualResult(c,ksio=geo,full=parcels){
  const fixed=fixedIdentification(c);
- const rows=cadRows(c),km=firstMatch(c,ksio,rows),pm=firstMatch(c,full,rows);
- const parcelKnown=fixed?(Object.hasOwn(c,'parcelMatch')||Array.isArray(c.cadChecks)):!!full?.byCad?.size&&!full.unavailable;
- const ksioKnown=fixed||!!ksio?.byCad?.size&&!ksio.unavailable;
- const checks=rows.map((cad,i)=>{
-  const k=cadKey(cad);
-  if (!k && onlineMode() && (!fixed || c.sourceRevision))
-   return {cad,parcel:null,ksio:null,act:''};
-  if(fixed){
-   const rec=c.cadChecks?.[i];
-   return {cad,parcel:parcelKnown?(rec?.parcel??pm.row===i+1):null,
-    ksio:rec?.ksio??km.row===i+1,act:rec?.act??(km.row===i+1?km.record?.act:'')};
-  }
-  const found=k&&ksioKnown&&ksio.byCad.get(k);
-  return {cad,parcel:parcelKnown?!!k&&full.byCad.has(k):null,ksio:ksioKnown?!!found:null,act:found?.act||''};
- });
- const info=resultsOf(c,km.record,rows);
+ const rows=cadRows(c),km=catalogEvidence(c,ksio,rows,'ksio'),pm=catalogEvidence(c,full,rows,'parcels');
+ const parcelKnown=pm.known,ksioKnown=km.known;
+ const checks=rows.map((cad,i)=>({
+  cad,parcel:pm.matched[i],ksio:km.matched[i],
+  act:fixed?(c.cadChecks?.[i]?.act??(km.row===i+1?km.record?.act:'')??''):(km.records[i]?.act||'')
+ }));
+ const hasKsio=checks.some(row=>row.ksio===true);
+ const info=resultsOf(c,hasKsio?(km.record||{}):null,rows);
+ const names=[...new Set(checks.filter(r=>r.ksio&&r.act).map(r=>r.act))];
+ if(names.length)info.act=names.join(' · ');
  if(!ksioKnown)Object.assign(info,{status:UNCHECKED,match:UNCHECKED,act:UNCHECKED});
  const noInput=onlineMode() && (!fixed || c.sourceRevision) && !rows.some(cadKey);
  if(noInput)Object.assign(info,{match:UNCHECKED,act:UNCHECKED});
- const parcelStatus=parcelKnown&&!noInput?(pm.record?FOUND:UNKNOWN):UNCHECKED;
+ const parcelStatus=parcelKnown&&!noInput?(checks.some(row=>row.parcel===true)?FOUND:UNKNOWN):UNCHECKED;
  return {rows,km,pm,checks,info,parcelStatus,parcelKnown,ksioKnown,fixed};
 }
 function idExport(c,index=geo,full=parcels){
  if(c.saved==null)return idExportHeaders.map(()=>'');
- const {km,pm,info,parcelStatus,rows}=dualResult(c,index,full);
+ const {info,parcelStatus,checks}=dualResult(c,index,full);
+ const parcelHits=matchingRows(checks,'parcel'),ksioHits=matchingRows(checks,'ksio');
  return [info.status,info.category,info.match,info.act,parcelStatus,
-  pm.row||'',pm.row?rows[pm.row-1]:'',km.row||'',km.row?rows[km.row-1]:''];
+  parcelHits.map(hit=>hit.row).join('\n'),parcelHits.map(hit=>hit.cad).join('\n'),
+  ksioHits.map(hit=>hit.row).join('\n'),ksioHits.map(hit=>hit.cad).join('\n')];
 }
 
 'use strict';
@@ -1274,9 +1288,9 @@ const day = n => df.format(n*1000);
 const clock = n => tf.format(n*1000);
 const stamp = n => day(n)+' в '+clock(n);
 const keyOf = s => s.trim().toLocaleLowerCase('ru').replace(/\s+/g,'');
-const openCase = c => c.start!=null && !c.rejected && !c.end;
-const isWaiting = c => !c.rejected && c.start==null;
-function phase(c){return c.rejected?-1:c.end!=null?4:c.checked!=null?3:c.saved!=null?2:c.start!=null?1:0}
+const openCase = c => c._registryReadOnly ? phase(c)>0 && phase(c)<4 : c.start!=null && !c.rejected && !c.end;
+const isWaiting = c => c._registryReadOnly ? phase(c)===0 : !c.rejected && c.start==null;
+function phase(c){if(c._registryReadOnly&&Number.isInteger(c._archivedPhase))return c._archivedPhase;return c.rejected?-1:c.end!=null?4:c.checked!=null?3:c.saved!=null?2:c.start!=null?1:0}
 function visits(c){
  return c.stageLog?.length?c.stageLog:[c.start,c.saved,c.checked]
     .map((at,i)=>({stage:i+1,at})).filter(v=>v.at!=null);
@@ -1300,8 +1314,9 @@ function validate3(c){
 }
 
 function paper(c) {
-  const matchInfo=i=>i?'Строка '+i+' · '+cadRows(c)[i-1]:'Не определено';
-  c={...c,serviceNumber:xmlServiceNumber(c),cad:printableCads(c),parcelEvidence:matchInfo(c.parcelRow),ksioEvidence:matchInfo(c.matchRow)};
+  const evidence=dualResult(c).checks;
+  const matchInfo=field=>matchingText(matchingRows(evidence,field))||'Не определено';
+  c={...c,serviceNumber:xmlServiceNumber(c),cad:printableCads(c),parcelEvidence:matchInfo('parcel'),ksioEvidence:matchInfo('ksio')};
   const clean = value => String(value ?? '').trim().replace(/[&<>"']/g, ch =>
     ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
   const field = key => clean(c[key]) || '<span class="rp-blank">Не указано</span>';
@@ -1418,7 +1433,7 @@ function registry(){
  <div class="toolbar"><div class="search">${icon('search',20)}<input autocomplete="off" type="search" id="q" value="${esc(filters.q)}" placeholder="Номер заявки или дела, имя папки, объект" aria-label="Найти заявку"></div>
  ${sel('res','Все ресурсы',db.resources,filters.res)}
  ${sel('status','Все статусы',[...(docs?[]:['Без исполнителя','Назначена',stages[0],stages[1]]),stages[2],'Завершённые','Проектный офис','Возвращено в РСО','Отклонена'],filters.status)}
- ${button('Выгрузить','export','export')}</div>
+ ${button(docs?'Выгрузить':'Выгрузить заявки','export','export')}</div>
  <div id="results"></div></section></div>`;
  $('#q').oninput=e=>{filters.q=e.target.value;rows()};
  ['res','status'].forEach(k=>$('#'+k).onchange=e=>{filters[k]=e.target.value;rows()});
@@ -1441,7 +1456,7 @@ function filtered(){
  const value=c=>filters.by==='time'?times(c).total: c[filters.by]??'';
  return selected.sort((a,b)=>filters.dir*String(value(a)).localeCompare(String(value(b)),'ru',{numeric:true}));
 }
-const canAssign=c=>canEdit()&&isWaiting(c)&&(!c.employee||ownCase(c));
+const canAssign=c=>canEdit()&&!c._registryReadOnly&&isWaiting(c)&&(!c.employee||ownCase(c));
 function owner(c){
  if(!canAssign(c))return esc(c.employee)||'<span class="muted">Не назначен</span>';
  return '<select autocomplete="off" aria-label="Сотрудник МСР для заявки № '+esc(c.number)+'" class="assignee" data-owner="'+c.uid+'">'+opt(operators(),c.employee,c.employee?'':'Назначить')+'</select>';
@@ -1533,7 +1548,7 @@ function onlineRecordedWalkthrough(exampleId) {
   steps=[
    ['08:20','Откройте материалы заявки и проверьте реквизиты объекта по выпискам.'],
    ['10:25','На этапе «Данные заявки» оставьте три номера в порядке записи: 77:01:0001071:51, 77:01:0001071:3100 и 77:01:0001071:3150. Сохраните заявку.'],
-   ['10:51','Откройте идентификацию. В справочниках версии 8 все три участка найдены в общей базе, совпадений по КСИО нет. Перейдите к сверке. До оформления документа можно вернуться к данным и повторить идентификацию.'],
+   ['10:51','Откройте идентификацию. В справочниках версии 8 все три участка найдены в общей базе, совпадений по КСИО нет. Нажмите «Перейти к заключению». До оформления документа можно вернуться к данным и повторить идентификацию.'],
    ['11:53','Выберите «Не входит в границы КСИО» и «Не определено», затем «Вернуть в РСО» и подтвердите возврат без заключения.']
   ];
  }else if(exampleId==='archive-el-06'){
@@ -1541,7 +1556,7 @@ function onlineRecordedWalkthrough(exampleId) {
    ['14:35','Откройте материалы заявки на кассовый модуль и проверьте реквизиты. Оба кадастровых номера далее введены вручную для демонстрации.'],
    ['17:12','Укажите 5020001010256 и сохраните заявку. В справочниках версии 8 номер найден в общей базе участков. Совпадений по КСИО нет.'],
    ['17:34','Нажмите «Назад к данным заявки», замените номер на 5027002040553 и сохраните. При повторной идентификации номер найден в обеих базах. Идентификатор КСИО — ФЯ_Тп1Щрб.'],
-   ['18:45','Перейдите к сверке. Проверьте основание и реквизиты акта, укажите листы 96, 97. Выберите «Входит в границы КСИО» и «Установлено несоответствие КСИО».'],
+   ['18:45','Нажмите «Перейти к заключению». Проверьте основание и реквизиты акта, укажите листы 96, 97. Выберите «Входит в границы КСИО» и «Установлено несоответствие КСИО».'],
    ['20:10','Сформируйте заключение, выберите «Направить в проектный офис» и подтвердите. Результат можно открыть в общем архиве.']
   ];
  }else return '';
@@ -1573,7 +1588,7 @@ function waitingCard(c){
 function rejectedCard(c){
  const facts=[['Этап отклонения',c.rejectStage?stages[c.rejectStage-1]:'Приём заявки']];
  if(c.start!=null)facts.push(['Время в работе',fmt(times(c).total)]);
- main.innerHTML=`<div class="wrap">${back()}<div class="pagehead"><h1>Заявка № ${esc(c.number)}</h1>${status(c)}</div>${isOnlineWorkspace()?onlineCaseFiles(c):''}
+ main.innerHTML=`<div class="wrap">${back()}<div class="pagehead"><h1>Заявка № ${esc(c.number)}</h1>${status(c)}</div>${stepper(c)}${isOnlineWorkspace()?onlineCaseFiles(c):''}
  <div class="layout"><div class="stack"><section class="surface panel"><h2>Заявка отклонена</h2>${pairs(facts)}</section>
  <div class="stack inactiveparts">${stages.map((s,i)=>'<section class="surface panel"><h3>'+s+'</h3>'+(i>=c.rejectStage?'<p>Этап недоступен</p>':i===0?serviceNumberRow(c)+pairs([['Номер дела',c.id||'Не присвоен']])+values(c,['incoming','object','resource','applicant','address','rso','category','cad']):i===1?identification(c):decision(c)+(c.docNo?'<a href="#paper/'+(isOnlineWorkspace()?c.uid:c.id)+'">Открыть заключение '+esc(c.docNo)+'</a>':''))+'</section>').join('')}</div></div>${sourceInfo(c)}</div></div>`;
 }
@@ -1787,10 +1802,10 @@ function renderCatalogRows(only){
 }
 
 function resultCells(c,result=dualResult(c)){
- const {info,pm,km,parcelStatus,rows}=result;
+ const {info,parcelStatus,checks}=result;
  return [info.status,info.category,parcelStatus,info.match,info.act].map((s,i)=>{
-  const hit=i===2?pm:i===3?km:null;
-  const detail=hit?.row?'<small>Строка '+hit.row+' · '+esc(rows[hit.row-1])+'</small>':'';
+  const hits=i===2?matchingRows(checks,'parcel'):i===3?matchingRows(checks,'ksio'):[];
+  const detail=hits.map(hit=>'<small>Строка '+hit.row+' · '+esc(hit.cad)+'</small>').join('');
   const style=s===UNCHECKED?'notStarted':s===UNKNOWN||s==='Невозможно'?'geoMiss':'geoOk';
   return '<td data-col="'+geoTitle[i]+'" class="'+style+'"><span>'+esc(s)+detail+'</span></td>';
  }).join('')+'<td data-col="'+geoTitle[5]+'">'+timer(c,1)+'</td>';
@@ -1803,18 +1818,19 @@ function identification(c){
   const source=fixed?(full?c.parcelTitle:c.geoTitle):(full?parcels.title:geo.title);
   const title=full?'Предварительная идентификация':'Сверка с КСИО';
   const sub=full?'Общая база участков':'Кадастровый номер КСИО';
-  const label=hit.row?'Строка '+hit.row+' · '+esc(rows[hit.row-1]):status===UNCHECKED?'':rows.some(cadKey)?'Совпадений нет':'Номер не указан';
+  const hits=matchingRows(checks,full?'parcel':'ksio');
+  const label=hits.length?hits.map(v=>'Строка '+v.row+' · '+esc(v.cad)).join('<br>'):status===UNCHECKED?'':rows.some(cadKey)?'Совпадений нет':'Номер не указан';
   const evidence=status===UNCHECKED?'':[source,hit.record?.file!==source&&hit.record?.file].filter(Boolean).join(' · ');
-  return `<div class="cadVerdict ${hit.row?'hit':status===UNCHECKED?'incomplete':'miss'}">
+  return `<div class="cadVerdict ${hits.length?'hit':status===UNCHECKED?'incomplete':'miss'}">
   <small>${sub}</small><h3>${title}</h3>
-  <div class="cadState">${icon(hit.row?'check':'info',17)}${status}</div>
+  <div class="cadState">${icon(hits.length?'check':'info',17)}${status}</div>
   ${label?'<strong>'+label+'</strong>':''}
   ${evidence?'<small>'+esc(evidence)+'</small>':''}</div>`;
  }
- function marker(found,priority){
+ function marker(found){
   if(found==null)return '<span class="cadNeutral">'+UNCHECKED+'</span>';
-  if(!found)return '<span class="cadNeutral">'+UNKNOWN+'</span>';
-  return '<span class="cadHit'+(priority?' priority':'')+'">'+icon('check',15)+(priority?'Выбрано':'Найдено')+'</span>';
+  if(!found)return '<span class="cadNeutral">Не найдено</span>';
+  return '<span class="cadHit">'+icon('check',15)+'Найдено</span>';
  }
  const materials=(phase(c)===2||isOnlineWorkspace())?ksioMaterials(c,km.record):'';
  return `<div class="ident dualIdent">
@@ -1827,8 +1843,8 @@ function identification(c){
  <div class="cadReviewHead"><div>Кадастровый номер</div><div>Общая база</div><div>КСИО</div></div>
  ${checks.map((r,i)=>`<div class="cadReviewRow">
   <div><span class="cadOrd">${i+1}</span><div>${esc(r.cad)||'Не указан'}${r.ksio?'<small>'+esc(toText(r.act)||UNKNOWN)+'</small>':''}</div></div>
-  <div data-col="Общая база">${marker(r.parcel,pm.row===i+1)}</div>
-  <div data-col="КСИО">${marker(r.ksio,km.row===i+1)}</div>
+  <div data-col="Общая база">${marker(r.parcel)}</div>
+  <div data-col="КСИО">${marker(r.ksio)}</div>
  </div>`).join('')}
  </div>
  <div class="cadStatusLine"><span>Статус КСИО · <b>${info.status}</b></span><span>Категория объекта · <b>${info.category}</b></span></div>
@@ -1871,13 +1887,12 @@ function idForm(c){
  const ok=catalogsLoaded(),match=matchAt(c,geo);
  const notice=!catalogReady()?'Обновите страницу для получения актуальных данных.':!ok?'Для продолжения необходимы обе рабочие базы. Обновите страницу для повторной загрузки.':
   !cadRows(c).some(cadKey)?'Кадастровый номер не указан. Вернитесь к данным заявки, чтобы его добавить.':
-  !match?'Совпадение в КСИО не найдено. Проверьте номера или перейдите к ручной сверке.':
-  !match.act?'Первое совпадение в КСИО не содержит названия. Проверьте реквизиты на следующем этапе.':'';
+  !match?'Совпадение в КСИО не найдено. Проверьте номера или перейдите к заключению.':'';
  return `<section class="surface panel dualPanel"><div class="stageTitle"><h2>${visits(c).filter(v=>v.stage===2).length>1?"Повторная идентификация":"Идентификация заявки"}</h2>${stageBackButton(c)}</div>
- <p class="intro">Каждый номер проверяется в двух базах. В каждой из них учитывается первое совпадение.</p>
+ <p class="intro">Каждый кадастровый номер проверяется отдельно по общей базе участков и по КСИО. Результаты для всех номеров приведены в таблице.</p>
  ${notice?callout(notice,'warn'):''}
  ${identification(c)}
- <footer class="identifyNext">${ok?button('Перейти к сверке','checkcase','check','primary'):!catalogReady()?button('Обновить','refreshState','reset','primary'):''}</footer>
+ <footer class="identifyNext">${ok?button('Перейти к заключению','checkcase','right','primary'):!catalogReady()?button('Обновить','refreshState','reset','primary'):''}</footer>
  ${identificationExport(c)}
  <details class="cadSourceOptions" ${ok?'':'open'}><summary>Источники GeoJSON</summary>
  ${['parcels','ksio'].map(kind=>`<div class="sourcePick"><div><small>${catalogViews[kind].label}</small><b>${sourceName(kind)}</b></div>${kind==='parcels'?parcelLoadButton():geoLoadButton()}</div>`).join('')}
@@ -2083,8 +2098,8 @@ function accessAction(a){
 }
 function readonlyStage(c,p){
  if(p===1)return '<section class="surface panel"><h2>Данные заявки</h2>'+serviceNumberRow(c)+values(c,['incoming','object','applicant','resource','rso','address','category','cad'])+'</section>';
- if(p===2)return '<section class="surface panel"><h2>Идентификация заявки</h2>'+identification(c,matchAt(c,geo))+identificationExport(c)+'</section>';
- if(p===3)return '<section class="surface panel"><h2>Сверка с КСИО</h2>'+(c.docNo?'<div class="doclink">'+button('Открыть заключение','paper-'+(isOnlineWorkspace()?c.uid:c.id),'doc','primary')+'</div>':'<p class="intro">Заключение ещё не сформировано.</p>')+decision(c)+'</section>';
+ if(p===2)return '<section class="surface panel"><h2>Идентификация заявки</h2>'+identification(c)+identificationExport(c)+'</section>';
+ if(p===3)return '<section class="surface panel"><h2>Заключение</h2>'+(c.docNo?'<div class="doclink">'+button('Открыть заключение','paper-'+(isOnlineWorkspace()?c.uid:c.id),'doc','primary')+'</div>':'<p class="intro">Заключение ещё не сформировано.</p>')+decision(c)+'</section>';
  return completed(c);
 }
 
@@ -2398,7 +2413,7 @@ function teamView(m){
  }).join('');
  const unranked=order==='load'?'нет дел в работе':'нет завершённых дел';
  const table=people.length?'<table class="ranking"><thead><tr>'+header+'</tr></thead><tbody>'+rows+'</tbody></table><div class="dTableNote">'+sym('info',16)+'<span>Прочерк вместо места означает, что у сотрудника '+unranked+'. Время рассчитано по завершённым делам. Нажмите на имя, чтобы открыть подробности.</span></div>':noData(m.items.length?'У этих заявок пока нет ответственного':'Рейтинг появится после добавления операторов в справочник.');
- const score=pane(isOnlineWorkspace()?'Рейтинг по текущим делам в этом браузере':'Рейтинг сотрудников',table,'dataTable rankPane',modes,note);
+ const score=pane(isOnlineWorkspace()?'Рейтинг по текущим делам реестра':'Рейтинг сотрудников',table,'dataTable rankPane',modes,note);
  const timed=people.filter(p=>p.done.length), maxMean=Math.max(1,...timed.map(p=>p.mean));
  const legend='<div class="dLegend">'+stageShort.map((s,i)=>'<span>'+colorDot(stageColors[i])+s+'</span>').join('')+'</div>';
  const plot=timed.map(p=>{
@@ -2784,7 +2799,7 @@ function roleMayHandle(assigned,roles) {
  const assignedRole=roles[assigned];
  return assignedRole===OPERATOR&&[OPERATOR,ADMIN].includes(session.role) || assignedRole===ADMIN&&session.role===ADMIN;
 }
-const ownCase=c=>canEdit()&&!!c&&(isOnlineWorkspace()?roleMayHandle(c.employee,db.roles):c.employee===db.employee);
+const ownCase=c=>canEdit()&&!!c&&!c._registryReadOnly&&(isOnlineWorkspace()?roleMayHandle(c.employee,db.roles):c.employee===db.employee);
 async function api(path,body){
  if(isOnlineWorkspace())return onlineApi(path,body);
  if(standalone())return standaloneApi(path,body);
@@ -2809,7 +2824,7 @@ function useState(data){
  db=data;
  clockSkew=data.serverTime-Math.floor(Date.now()/1000);
  nav=[...navBase];
- if(canEdit()&&!standalone())nav.push(['journal','Журнал актуализаций','clock']);
+ $('#journalFooter').hidden=!(canEdit()&&!standalone());
  if(!canEdit())lastRuns=[];
 }
 async function boot(){
@@ -2852,7 +2867,7 @@ setInterval(async()=>{
   if(draft||writing||operation)return;
   if(v.role!==(isOnlineWorkspace()?staffNow()?.role:roleOf(db.employee))){await refreshState();toast('Роль текущего сотрудника изменена');return}
   if(v.version===db.version||dlg.open||document.activeElement?.matches('input,textarea,select'))return;
-  if(current&&ownCase(current)&&openCase(current))return;
+  if(!isOnlineWorkspace()&&current&&ownCase(current)&&openCase(current))return;
   const old=page, pos=scrollY, data=await api('/state');
   if(!db||old!==page||dlg.open||operation||draft||writing||document.activeElement?.matches('input,textarea,select'))return;
   useState(data);
@@ -2905,9 +2920,10 @@ async function flushDrafts(){
   try{
    const row=await api('/case',{num:item.num,op:'draft',rev:item.rev,fields:editableFields(item)});
    item.rev=row.rev;
-   if(!draft)saveHint(isOnlineWorkspace()&&recordEditor()?'Сохранено на этом компьютере':'Сохранено');
+   if(!draft)saveHint(isOnlineWorkspace()?'Сохранено на сервере':'Сохранено');
   }catch(err){
-   if(db&&!draft)draft=item;
+   if(db&&!draft && !err.rejected && err.status!==409)draft=item;
+   if(err.rejected||err.status===409)setTimeout(()=>{if(!draft && !writing)refreshState().catch(e=>toast(e.message))},0);
    saveHint('Не сохранено');throw err;
   }finally{writing=null}
  })();
@@ -3093,7 +3109,7 @@ async function act(a){
    case 'all':case 'clear':filters=blankFilters();registry();break;
    case 'documents':go('docs');break;
    case 'stats':go('analytics');break;
-   case 'export':exportCSV();break;
+   case 'export':if(isOnlineWorkspace())await exportRegistryExcel();else exportCSV();break;
    case 'addref':refDialog();break;
    case 'register':{
     if(!validForm())break;
@@ -3105,7 +3121,7 @@ async function act(a){
    }
    case 'checkcase':
     if(!catalogsLoaded()){toast('Дождитесь загрузки рабочих баз для идентификации.');break}
-    await updateCase(c,'check',{geoVersion:geo.version,parcelVersion:parcels.version});draw();break;
+    await updateCase(c,'check',{geoVersion:geo.version,parcelVersion:parcels.version});go('case/'+c.uid);break;
    case 'issue':if(!validForm())break;validate3(c);await updateCase(c,'issue',{fields:editableFields(c)});go('paper/'+c.id);toast('Заключение сформировано');break;
    case 'resume':go('case/'+c.id);break;
    case 'print':printDoc(c);break;
@@ -3190,7 +3206,7 @@ function renderCadInputs(c){
 function cadFields(c){
  return `<section class="cadGroup full" aria-labelledby="cadTitle">
  <div class="cadHead"><h3 id="cadTitle">Кадастровые номера</h3>${button('Добавить номер','cadAdd','plus','plain smallbtn')}</div>
- <small>В каждой базе учитывается первое совпадение сверху вниз.</small>
+ <small>Система проверит каждый введённый номер в обеих базах.</small>
  <div id="cadRows">${renderCadInputs(c)}</div></section>`;
 }
 function setCads(c,rows){
@@ -3316,7 +3332,7 @@ document.addEventListener('click',async event=>{
 });
 
 'use strict';
-// Учебные дела и справочники принадлежат браузеру. Одна транзакция сохраняет
+// Рабочая копия реестра синхронизируется с D1. Одна транзакция сохраняет
 // и результат операции, и новую версию записи, в том числе при работе в двух вкладках.
 window.DGP_ARCHIVE_ORIGIN = "https://dgp-icm-archive.denis-darenskikh.chatgpt.site";
 const onlineMode = () => document.documentElement.hasAttribute('data-online');
@@ -3567,7 +3583,7 @@ function onlineSourceState(s,manifest,t) {
  s.sourceRevision=manifest.datasetRevision;
 }
 function onlineArchiveSeeds(s,manifest) {
- const added=[],known=new Set(s.cases.map(c=>c.exampleId)), t=onlineClock();
+ const added=[],known=new Set(s.cases.map(c=>c._registrySeed||c.exampleId)), t=onlineClock();
  for (const source of manifest.cases) {
   if (known.has(source.exampleId)) continue;
   const primary=manifest.archiveEvents.find(event=>event.exampleId===source.exampleId && !event.duplicateOf);
@@ -3587,7 +3603,7 @@ function onlineReady(manifest) {
  if(onlineContext.readyRevision!==manifest.datasetRevision){onlineContext.ready=null;onlineContext.readyRevision=manifest.datasetRevision}
  if (!onlineContext.ready) onlineContext.ready=(async()=>{
   const current=s=>s?.schema===2 && s.manualRegistryFields===true && s.sourceRevision===manifest.datasetRevision &&
-   manifest.cases.every(source=>s.cases.some(c=>c.exampleId===source.exampleId));
+   manifest.cases.every(source=>s.cases.some(c=>(c._registrySeed||c.exampleId)===source.exampleId));
   if (await onlineTransaction(['state'],false,({state})=>current(state))) return;
   await onlineTransaction(['state'],true,({state},store)=>{
    if (current(state)) return;
@@ -3631,6 +3647,10 @@ function onlineActor(s) {
 }
 function onlineVisible(c, actor, s) {
  const visible={...c};
+ if(c._registryNumber)visible.number=String(c._registryNumber).padStart(5,'0');
+ if(c._registryId)visible.uid=c._registryId;
+ delete visible._registryConfirmed;delete visible._pendingLogin;
+ if(c._registrySeed)visible.exampleId=c._registrySeed;
  if(intakeExample(c))Object.assign(visible,{serviceNumber:intakeServiceNumber(c),packageId:intakePackage(c)});
  // Apply the XML default to pre-update drafts whose basis was still the old automatic value.
  if(!c.docNo && !c.end && !c.rejected && c.checked!=null && c._defaultBasis!==undefined &&
@@ -3643,7 +3663,9 @@ function onlineVisible(c, actor, s) {
  return visible;
 }
 function onlineState(s,actor) {
- return {employee:actor,staff:s.staff,roles:s.roles,cases:s.cases.map(c=>onlineVisible(c,actor,s)),
+ const login=staffNow()?.login||actor;
+ const cards=s.cases.map(c=>Object.hasOwn(c,'_pendingLogin') && c._pendingLogin!==login ? c._registryConfirmed : c).filter(Boolean);
+ return {employee:actor,staff:s.staff,roles:s.roles,cases:cards.map(c=>onlineVisible(c,actor,s)),
   resources:s.resources,version:s.version,serverTime:onlineClock(),geo:s.catalogs.ksio,parcels:s.catalogs.parcels,
   sourceRevision:s.sourceRevision,exampleCatalogId:s.exampleCatalogId,enabledMaterialIds:s.enabledMaterialIds||[],configured:true,paths:null,defaultPaths:null,destinations:null};
 }
@@ -3716,6 +3738,7 @@ function defaultDocumentBasis(c){
 function onlineOperate(s,actor,body,values) {
  const c=s.cases.find(row=>row.num===body.num);
  onlineCheck(c,'Заявка не найдена.',404);
+ onlineCheck(!c._registryReadOnly,'Эта историческая запись доступна для просмотра.',403);
  if(intakeExample(c))Object.assign(c,{serviceNumber:intakeServiceNumber(c),packageId:intakePackage(c)});
  onlineCheck(c.rev===body.rev,'Заявка уже изменена. Обновите страницу.',409);
  const stage=phase(c),op=body.op;
@@ -3787,7 +3810,7 @@ function onlineOperate(s,actor,body,values) {
 }
 function canAttachCase(c,roles=db?.roles) {
  const signed=staffNow();
- return !!c && !!signed && [OPERATOR,ADMIN].includes(signed.role) &&
+ return !!c && !c._registryReadOnly && !!signed && [OPERATOR,ADMIN].includes(signed.role) &&
   (!c.employee || roleMayHandle(c.employee,roles||{}));
 }
 function caseIntakeData(intake) {
@@ -3799,7 +3822,6 @@ function onlineAttachCase(s,body,entry) {
  const c=s.cases.find(row=>row.num===body.num);
  onlineCheck(c,'Заявка не найдена.',404);
  onlineCheck(canAttachCase(c,s.roles),'Для этой заявки нужны права назначенного сотрудника.',403);
- onlineCheck(!entry || entry.token,'Редактирование доступно в исходном браузере этой проверки.',403);
  const intake=caseIntakeData(body.intake),current=intakePackage(c),service=intakeServiceNumber(c);
  onlineCheck(!service || intake.serviceNumber===service,'Идентификатор mos.ru не соответствует текущей заявке.',409);
  // A retry after losing an acknowledgement must keep the original case number and revision.
@@ -3813,7 +3835,7 @@ function onlineAttachCase(s,body,entry) {
 }
 function onlineCreateCase(s,actor,body) {
  const token=onlineText(body.requestId,90,true);
- onlineCheck(/^[a-zA-Z0-9_-]{12,90}$/.test(token),'Обновите форму, чтобы создать новую проверку.');
+ onlineCheck(/^[a-zA-Z0-9_-]{12,90}$/.test(token),'Обновите форму, чтобы добавить заявку.');
  const original=s.cases.find(c=>c.localRequestId===token);
  if(original){
   onlineCheck(!body.intake || original.packageId===body.intake.packageId,'Эта проверка уже создана. Дополнительные файлы можно прикрепить в её карточке.',409);
@@ -3888,7 +3910,7 @@ async function staffFetch(path,method='GET',body,token='') {
     headers:{...(body===undefined?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})},
     ...(body===undefined?{}:{body:JSON.stringify(body)})});
   const obj=await result.json();
-  if(!result.ok){let e=new Error(obj.error||'Не удалось обратиться к справочнику сотрудников.');e.status=result.status;throw e}
+  if(!result.ok){let e=new Error(obj.error||'Не удалось обратиться к серверу.');e.status=result.status;e.code=obj.code;throw e}
   return obj;
  }catch(e){if(e.name==='AbortError'||e instanceof TypeError)throw Error('Не удалось соединиться со справочником сотрудников. Проверьте подключение.');throw e}
  finally{clearTimeout(timeout)}
@@ -3933,7 +3955,6 @@ function staffBeginLogin(message=''){
  if(dlg.open)dlg.close();
  document.body.classList.add('role-locked');
  $('#paperHost').replaceChildren();current=null;db=null;nav=[];
- document.title='Вход — ИС ИЦМ';
  $('#top').innerHTML='<div class="wrap head"><div class="brand">'+wordmark()+'</div></div>';
  main.innerHTML='<div class="wrap role-entry"><section class="surface panel stack"><h1>Вход в ИС ИЦМ</h1><p>Введите логин и пароль своей роли.</p>'+
   '<form id="roleSignIn" class="stack"><label class="field">Логин<input name="login" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" required></label>'+
@@ -4067,6 +4088,7 @@ const recordEditor = () => {
  const who=staffNow();return who && [OPERATOR,ADMIN].includes(who.role) ? who : null;
 };
 function queueInspection(c,revision,values,store,attaching=false) {
+ if(c._registryReadOnly)return null;
  const rows=values[archiveRecordKey]??={};
  let e=rows[c.num];
  const frozen=attaching && e?.check.completedAt && e.work?.snapshot;
@@ -4075,13 +4097,7 @@ function queueInspection(c,revision,values,store,attaching=false) {
  if(!e)e=rows[c.num]={num:c.num,id:archiveNewId(),token:archiveRandomHex(32),revision:0,savedRevision:0};
  const snapshot=frozen?{...frozen,packageId:c.packageId,serviceNumber:c.serviceNumber,applicationDate:c.applicationDate}:
   Object.fromEntries(recordFields.filter(k=>c[k]!==undefined).map(k=>[k,c[k]]));
- if(e.work?.snapshot && e.revision===e.savedRevision && !e.token && JSON.stringify(snapshot)===JSON.stringify(e.work.snapshot)
-    && JSON.stringify(check)===JSON.stringify(e.check))return null;
- if(!e.token){
-  // Legacy remote copies never held the originating browser's write key.
-  // Keep the earlier server record and retain later local edits in a separate record.
-  e=rows[c.num]={num:c.num,id:archiveNewId(),token:archiveRandomHex(32),revision:0,savedRevision:0};
- }
+ if(!e.token)e.token=archiveRandomHex(32);
  if(e.work?.serverArchive && JSON.stringify(snapshot)===JSON.stringify(e.work.snapshot) &&
     JSON.stringify(check)===JSON.stringify(e.check))return null;
  const w=e.work||{base:0,writer:archiveNewId()};
@@ -4090,6 +4106,111 @@ function queueInspection(c,revision,values,store,attaching=false) {
  store.put(rows,archiveRecordKey);
  return archivePublicStatus(e);
 }
+// Confirmed registry records are shared by all roles; IndexedDB also keeps drafts awaiting delivery.
+function registryHistoricSnapshot(row,source) {
+ const check=row.check,at=iso=>iso?Math.floor(Date.parse(iso)/1000):null;
+ const received=at(check.registeredAt),closed=at(check.completedAt);
+ const c=onlineExampleCase(source||{origin:'manual'},row.registryNumber,received);
+ c.resource=check.resource;c.id=check.caseNumber||'';c.docNo=check.documentNumber||'';c.docDate=check.documentDate||'';
+ c.result=check.outcome||'';c.border=check.border||'';
+ c.cads=check.evidence.map(v=>v.cad).filter(Boolean);
+ c.cadChecks=check.evidence.filter(v=>v.cad).map(v=>({cad:v.cad,ksio:v.ksio,parcel:v.parcel,act:''}));
+ c._archivedPhase=check.phase;
+ if(check.phase===4)c.end=closed;
+ if(check.phase===-1)c.rejected=closed;
+ if(check.workflow && routes.includes(check.workflow))c.route=check.workflow;
+ return c;
+}
+function mergeRegistry(rows,manifest,values,store) {
+ const s=values.state,entries=values[archiveRecordKey]||{};
+ if(!s)return;
+ const ids=new Map(Object.values(entries).map(e=>[e.id,e])),seen=new Set(rows.map(r=>r.id));
+ const seeds=new Map(manifest.cases.map(v=>[v.exampleId,v]));
+ let changed=false;
+ for(const row of rows){
+  const source=seeds.get(row.seed||row.check.source),seed=!!source && (row.seed===source.exampleId || source.num===row.check.localNumber);
+  const service=row.snapshot?.serviceNumber?.trim().toLowerCase();
+  let entry=ids.get(row.id), c=entry&&s.cases.find(v=>v.num===entry.num);
+  if(!c && seed)c=s.cases.find(v=>v._registrySeed===source.exampleId || v.exampleId===source.exampleId && (v.num===source.num || entries[v.num]?.check?.localNumber===source.num));
+  if(!c && service)c=s.cases.find(v=>v.serviceNumber?.trim().toLowerCase()===service && (!entries[v.num]||!seen.has(entries[v.num].id)));
+  if(c && !entry)entry=entries[c.num];
+  if(c && entry?.id===row.id && entry.savedRevision===entry.revision && entry.work?.base>=row.version && c._registryVersion>=row.version)continue;
+  const num=c?.num || (s.cases.some(v=>v.num===row.registryNumber)?onlineNextNum(s):row.registryNumber);
+  const fields=row.snapshot||registryHistoricSnapshot(row,source);
+  const previousRev=c?.rev||0,requestId=c?.localRequestId;
+  // Replace the whole snapshot: returning to a previous stage may have removed match fields.
+  const next={...fields,num,uid:'in'+num,rev:previousRev+1,_registryId:row.id,
+   _registryNumber:row.registryNumber,_registryVersion:row.version,_registryReadOnly:!row.snapshot,_registrySeed:seed?source.exampleId:null};
+  if(requestId)next.localRequestId=requestId;
+  if(c && entry && entry.savedRevision<entry.revision){
+   // Other signed-in roles read the last server version while this editor's local draft waits.
+   if(c._registryConfirmed?._registryId!==row.id || c._registryConfirmed?._registryVersion!==row.version){
+    c._registryConfirmed=next;c._pendingLogin??='';changed=true;
+   }
+   continue;
+  }
+  if(c)s.cases[s.cases.indexOf(c)]=next;else s.cases.push(next);
+  const keep=entry?.id===row.id?entry:null;
+  const seq=keep?.savedRevision||0;
+  entries[num]={num,id:row.id,token:keep?.token||archiveRandomHex(32),revision:seq,savedRevision:seq,
+   attempts:0,due:0,error:null,check:row.check,work:{writer:keep?.work?.writer||archiveNewId(),
+   base:row.version,serverArchive:true,snapshot:fields,blocked:null}};
+  if(entry && entry.id!==row.id)archiveCache.delete(num);
+  changed=true;
+ }
+ // Older clients could already have saved the same source application in multiple records.
+ // Only hide acknowledged local copies when D1 has a canonical record for the same application.
+ const byService=new Set(rows.map(r=>r.snapshot?.serviceNumber?.trim().toLowerCase()).filter(Boolean));
+ const seeded=new Set(rows.map(r=>r.seed||(seeds.get(r.check.source)?.num===r.check.localNumber?r.check.source:null)).filter(Boolean));
+ s.cases=s.cases.filter(c=>{
+  const e=entries[c.num];
+  if(!e && seeded.has(c.exampleId) && seeds.get(c.exampleId)?.num===c.num && !c.localRequestId && !c.employee && !c.start && !c.end && !c.rejected){
+   changed=true;return false;
+  }
+  if(!e || seen.has(e.id) || !e.work?.base || e.savedRevision<e.revision)return true;
+  if(!byService.has(c.serviceNumber?.trim().toLowerCase()) && !(seeded.has(c.exampleId)&&seeds.get(c.exampleId)?.num===e.check?.localNumber))return true;
+  delete entries[c.num];archiveCache.delete(c.num);changed=true;return false;
+ });
+ if(changed){
+  for(const c of s.cases){
+   const match=/^(\d{4})\/(\d+)$/.exec(c.id||'');
+   if(match)s.counters[match[1]]=Math.max(s.counters[match[1]]||0,Number(match[2]));
+  }
+  s.version++;store.put(s,'state');store.put(entries,archiveRecordKey);
+ }
+}
+let registryPull,registryPullToken='',registryReadAt=0;
+function refreshRegistry(manifest,force=false){
+ const token=staffNow()?.token;
+ onlineCheck(token,'Для просмотра реестра войдите в систему.',401);
+ if(registryPull&&registryPullToken===token)return registryPull;
+ if(!force && registryPullToken===token && Date.now()-registryReadAt<850)return Promise.resolve();
+ registryPullToken=token;
+ const task=(async()=>{
+  const rows=[],cursors=new Set();let cursor='';
+  do{
+   const url=new URL('/api/registry',window.DGP_ARCHIVE_ORIGIN);
+   if(cursor)url.searchParams.set('cursor',cursor);
+   const res=await fetch(url,{headers:{Authorization:'Bearer '+token},cache:'no-store',credentials:'omit',
+    referrerPolicy:'no-referrer',redirect:'error',signal:AbortSignal.timeout(20000)});
+   if(!res.ok)throw Object.assign(Error(res.status===401?'Сеанс завершён. Войдите в систему.':'Не удалось получить актуальный реестр с сервера. Повторите подключение.'),{status:res.status});
+   const data=await res.json();
+   onlineCheck(Array.isArray(data.items),'Сервер вернул неполные данные реестра.');
+   for(const r of data.items){
+    onlineCheck(archiveIdPattern.test(r.id)&&Number.isSafeInteger(r.registryNumber)&&r.registryNumber>0&&Number.isSafeInteger(r.version)&&r.version>=0&&r.check?.schema==='dgp-check/v1','Сервер вернул некорректную запись реестра.');
+    rows.push(r);
+   }
+   cursor=data.nextCursor||'';
+   onlineCheck(!cursor||!cursors.has(cursor),'Сервер повторил страницу реестра. Повторите подключение.');cursors.add(cursor);
+  }while(cursor);
+  onlineCheck(staffNow()?.token===token,'Сеанс изменился. Откройте реестр повторно.',401);
+  await onlineTransaction(['state',archiveRecordKey],true,(values,store)=>mergeRegistry(rows,manifest,values,store));
+  registryReadAt=Date.now();
+ })();
+ registryPull=task;
+ return task.finally(()=>{if(registryPull===task)registryPull=null});
+}
+
 async function archiveLocalInspections() {
  if(!recordEditor())return;
  const changes=await onlineTransaction(['state',archiveRecordKey],true,(values,store)=>{
@@ -4122,22 +4243,56 @@ async function archiveSendInspection(entry){
  let ack=null,err=null;
  try{
   const body=JSON.stringify({base:w.base,writer:w.writer,sequence:entry.revision,proof:entry.token,check:entry.check,snapshot:w.snapshot});
-  const response=await fetch(new URL('/api/records/'+entry.id,window.DGP_ARCHIVE_ORIGIN),{
+  const response=await fetch(new URL('/api/registry/'+entry.id,window.DGP_ARCHIVE_ORIGIN),{
    method:'PUT',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal,
    headers:{Authorization:'Bearer '+who.token,'Content-Type':'application/json'},body,keepalive:new Blob([body]).size<58000});
   const data=await response.json();
-  if(!response.ok)throw Object.assign(Error(data.error||'Сервер отклонил сохранение.'),{status:response.status});
+  if(!response.ok)throw Object.assign(Error(data.error||'Сервер отклонил сохранение.'),{status:response.status,code:data.code});
   if(data.id!==entry.id || data.sequence!==entry.revision || !Number.isSafeInteger(data.version) || data.version<1)
    throw Error('Сервер не подтвердил версию проверки.');
   ack=data;
  }catch(error){err=error}finally{clearTimeout(timeout)}
- const status=await onlineTransaction([archiveRecordKey],true,(values,store)=>{
+ const status=await onlineTransaction(['state',archiveRecordKey,registryRejectionKey],true,(values,store)=>{
   const rows=values[archiveRecordKey],e=rows?.[entry.num];
   if(!e || e.id!==entry.id || e.work?.writer!==w.writer)return null;
   if(ack){
    e.work.base=Math.max(e.work.base,ack.version);
    e.savedRevision=Math.max(e.savedRevision,entry.revision);
-   if(e.savedRevision>=e.revision){e.error=null;e.attempts=0;e.due=0;e.work.blocked=null;}
+   if(e.savedRevision>=e.revision){
+    e.error=null;e.attempts=0;e.due=0;e.work.blocked=null;delete e.work.undo;
+    const c=values.state?.cases.find(v=>v.num===entry.num);
+    if(c){
+     delete c._pendingLogin;delete c._registryConfirmed;
+     c._registryVersion=ack.version;c._registryId=e.id;c._registryNumber=ack.registryNumber||c._registryNumber||c.num;
+     values.state.version++;store.put(values.state,'state');
+    }
+   }
+  }else if([400,403,404,409,413,422].includes(err.status) && e.revision===entry.revision && e.work.base===w.base){
+   const state=values.state,undo=e.work.undo,log=values[registryRejectionKey]||{};
+   log[e.id]={sequence:e.revision,message:err.message,status:err.status,code:err.code||'',at:Date.now(),snapshot:w.snapshot};
+   // Keep recent conflicting local inputs for recovery. They never become the shared registry state.
+   const old=Object.keys(log).sort((a,b)=>log[b].at-log[a].at).slice(30);
+   for(const id of old)delete log[id];
+   store.put(log,registryRejectionKey);
+   if(state){
+    const index=state.cases.findIndex(c=>c.num===entry.num);
+    if(index>=0 && undo){
+     if(undo.card)state.cases[index]=undo.card;else state.cases.splice(index,1);
+    }
+    if(undo?.entry){
+     rows[entry.num]=undo.entry;
+     rows[entry.num].revision=rows[entry.num].savedRevision=e.revision;
+    }else if(!undo && e.work.base){
+     e.savedRevision=e.revision;e.error=null;e.work.blocked=null;
+     if(index>=0)state.cases[index]._registryVersion=-1;
+    }else{
+     delete rows[entry.num];
+     if(!undo && index>=0 && state.cases[index].localRequestId)state.cases.splice(index,1);
+    }
+    state.version++;store.put(state,'state');
+   }
+   archiveCache.delete(entry.num);registryReadAt=0;
+   store.put(rows,archiveRecordKey);return archivePublicStatus(rows[entry.num]);
   }else if(e.savedRevision<entry.revision && e.work.base===w.base){
    if(err.status===409)e.work.blocked='conflict';
    e.error=err.status?err.message:'Нет подтверждения сервера. Изменения сохранены в этом браузере.';
@@ -4167,6 +4322,7 @@ async function drainChecksBeforeLogout(){
 }
 
 const archiveRecordKey = 'common-archive-outbox-v1';
+const registryRejectionKey='registry-rejected-edits-v1';
 const archiveCache = new Map();
 const archiveWritePaths = new Set(['/case', '/cases/new', '/cases/attach', '/examples/repeat']);
 const archiveSourceIds = new Set([
@@ -4225,8 +4381,8 @@ function archivePublicStatus(entry) {
 function archiveRemember(status) {
  if (!status) return;
  const old = archiveCache.get(status.num);
- if (old && (old.revision > status.revision || old.savedRevision > status.savedRevision)) return;
- if (old && old.revision === status.revision && old.savedRevision === status.savedRevision && old.error === status.error && old.blocked===status.blocked && old.recoveries===status.recoveries && old.personal===status.personal) return;
+ if (old?.id===status.id && (old.revision > status.revision || old.savedRevision > status.savedRevision)) return;
+ if (old?.id===status.id && old.revision === status.revision && old.savedRevision === status.savedRevision && old.error === status.error && old.blocked===status.blocked && old.recoveries===status.recoveries && old.personal===status.personal) return;
  archiveCache.set(status.num, status);
  window.dispatchEvent(new CustomEvent('dgp-archive-sync', {detail:{num:status.num,id:status.id}}));
 }
@@ -4244,9 +4400,11 @@ async function confirmAttachment(wanted) {
   if(active){await active;entry=await read();continue;}
   await archiveDeliver(entry);entry=await read();break;
  }
+ const rejected=await onlineTransaction([registryRejectionKey],false,d=>d[registryRejectionKey]?.[wanted.id]);
+ if(rejected?.sequence===wanted.revision)throw Object.assign(Error(rejected.message),{status:rejected.status,code:rejected.code,rejected:true});
  if(entry?.id===wanted.id && entry.savedRevision>=wanted.revision)return;
  archiveSchedule(3000);
- throw Object.assign(Error(entry?.error || 'Файлы приняты. Связь с заявкой ожидает подтверждения сервера. Повторите сохранение после восстановления связи.'),{status:entry?.work?.blocked?409:503});
+ throw Object.assign(Error(entry?.error || 'Данные этой заявки ожидают подтверждения сервера. Повторите сохранение после восстановления связи.'),{status:entry?.work?.blocked?409:503});
 }
 function archiveNotifyOtherTabs(num) {
  try { archiveChannel?.postMessage({num}); } catch {}
@@ -4330,10 +4488,11 @@ async function runOnlineApi(path, body) {
  const manifest=await onlineManifest();
  await Promise.all([onlineReady(manifest),intakeExampleMap()]);
  const writable=body!==undefined&&path!=='/profile', keys=['state'];
+ if(path==='/state'||path==='/version'||(writable&&archiveWritePaths.has(path)))await refreshRegistry(manifest);
  const tracksCheck=writable && archiveWritePaths.has(path);
  if(tracksCheck)keys.push(archiveRecordKey);
  let archiveChange,attachmentAck;
- const attaching=path==='/cases/attach',confirm=attaching || path==='/cases/new'&&!!body?.intake;
+ const attaching=path==='/cases/attach',confirm=tracksCheck;
  const kind=path==='/parcels'?'parcels':path==='/catalog'?'ksio':null;
  const sources={};
  if ((kind && writable)||['/reset-examples','/examples/catalogs'].includes(path))
@@ -4364,14 +4523,21 @@ async function runOnlineApi(path, body) {
   }
   onlineCheck(!submittedBy||actor===submittedBy,'Профиль изменён. Повторите действие для текущего сотрудника.',409);
   onlineCheck(canWrite,'Для этого действия нужна роль «Оператор».',403);
-  if(attaching){
-   const entry=values[archiveRecordKey]?.[body.num],current=s.cases.find(c=>c.num===body.num);
-   if(entry?.work?.serverArchive && entry.savedRevision<entry.revision && current?.packageId!==body.intake?.packageId){
-    onlineCheck(canAttachCase(current,s.roles) && entry.token,'Для этой заявки нужны права назначенного сотрудника.',403);
-    // The previous request may already be committed with its ACK lost. Replay it
-    // before replacing its snapshot so the package edit uses the actual D1 version.
+  let undo;
+  if(tracksCheck){
+   const current=body.num?s.cases.find(c=>c.num===body.num):path==='/cases/new'?
+    s.cases.find(c=>c.localRequestId===body.requestId):
+    s.cases.find(c=>c.exampleId===body.exampleId && !c.rejected && !c.end);
+   const entry=current&&values[archiveRecordKey]?.[current.num];
+   if(entry?.work?.serverArchive && entry.savedRevision<entry.revision){
+    // Replay a request whose network acknowledgement was lost before changing its snapshot.
     return {priorAttachmentAck:archivePublicStatus(entry)};
    }
+   if(current && entry?.work?.requestKey===JSON.stringify([path,body]) && entry.savedRevision===entry.revision){
+    const visible=onlineVisible(current,actor,s);
+    return path==='/case'?visible:{state:onlineState(s,actor),uid:visible.uid};
+   }
+   undo={card:current?structuredClone(current):null,entry:entry?structuredClone(entry):null};
   }
   const t=onlineClock();
   let result, run, nextUid;
@@ -4413,7 +4579,13 @@ async function runOnlineApi(path, body) {
    const c=nextUid?s.cases.find(item=>item.uid===nextUid):s.cases.find(item=>item.num===body.num);
    if (c) {
     archiveChange=queueInspection(c,s.sourceRevision,values,store,attaching);
-    if(confirm)attachmentAck=archivePublicStatus(values[archiveRecordKey][c.num]);
+    const entry=values[archiveRecordKey]?.[c.num];
+    if(archiveChange && entry){
+     entry.work.undo=undo;entry.work.requestKey=JSON.stringify([path,body]);
+     c._pendingLogin=staffNow().login||actor;c._registryConfirmed=undo.card;
+     store.put(values[archiveRecordKey],archiveRecordKey);
+    }
+    if(confirm && entry && (archiveChange || entry.savedRevision<entry.revision))attachmentAck=archivePublicStatus(entry);
    }
   }
   s.version++;
@@ -4428,7 +4600,19 @@ async function runOnlineApi(path, body) {
   response=await apply();
  }
  if(archiveChange){archiveRemember(archiveChange);archiveNotifyOtherTabs(archiveChange.num);if(!confirm)archiveFlush()}
- if(attachmentAck)await confirmAttachment(attachmentAck);
+ if(attachmentAck){
+  try{await confirmAttachment(attachmentAck)}
+  catch(e){
+   if(e.rejected)await refreshRegistry(manifest,true).catch(()=>{registryReadAt=0});
+   throw e;
+  }
+  response=await onlineTransaction(['state'],false,({state})=>{
+   const actor=onlineActor(state),c=state.cases.find(v=>v.num===attachmentAck.num);
+   if(!c)return response;
+   const visible=onlineVisible(c,actor,state);
+   return path==='/case'?visible:{state:onlineState(state,actor),uid:visible.uid};
+  });
+ }
  if (path==='/profile') {
   onlineContext.profile=body.name;
   try {sessionStorage.setItem(onlineProfileKey(),body.name)} catch {}
@@ -5155,13 +5339,31 @@ function onlineCurrentCase(id){
  const related=db.cases.filter(c=>c.exampleId===id);
  return [...related].reverse().find(c=>!c.end&&!c.rejected)||related[related.length-1];
 }
-const intakeChunkSize=4*1024*1024, intakeLimit=24*intakeChunkSize;
+const intakeChunkSize=4*1024*1024, intakeLimit=256*1024*1024;
+const intakeSizeRule='Лимит — 256 МБ на файл и 256 МБ суммарно на документы одной заявки.';
+const intakeZipLimit=intakeLimit+32*1024*1024; // ZIP headers and UTF-8 filenames in an uncompressed package.
+function intakeCheckApplicationSize(entries){
+ onlineCheck(entries.every(f=>Number.isSafeInteger(f.size)&&f.size>=0&&f.size<=intakeLimit)&&
+  entries.reduce((sum,f)=>sum+f.size,0)<=intakeLimit,intakeSizeRule);
+}
 const intakeBranches={ТС:'Теплоснабжение',ВС:'Водоснабжение',ВО:'Водоотведение',ЭС:'Электроснабжение'};
 const intakeServiceCodes={'057002':'ТС','061201':'ВС','068601':'ВО','057101':'ЭС'};
 const intakeExamples={token:'',until:0,items:new Map(),loading:null};
-function intakeExample(c){return c?.exampleId && intakeExamples.items.get(c.exampleId)}
+function intakeExample(c){const id=c?._registrySeed||c?.exampleId;return id&&intakeExamples.items.get(id)}
 function intakeServiceNumber(c){return c?.serviceNumber || intakeExample(c)?.serviceNumber || ''}
 function intakePackage(c){return c?.packageId || intakeExample(c)?.packageId || ''}
+async function intakeVerifyNumber(serviceNumber,c=null){
+ onlineCheck(serviceNumber,'В XML должен быть указан Единый номер обращения (ServiceNumber).');
+ // Adding a PDF to an existing XML keeps the card's original portal number.
+ if(c && intakeServiceNumber(c)===serviceNumber)return;
+ const body={serviceNumber};
+ if(c){
+  const status=await archiveStatus(c.num);
+  if(status?.id)body.id=status.id;
+  if(c.exampleId?.startsWith('archive-') && c.num===100+Number(c.exampleId.slice(-2)))body.seed=c.exampleId;
+ }
+ await staffFetch('/api/registry/service-number','POST',body,staffNow()?.token);
+}
 async function intakeExampleMap(){
  const token=staffNow()?.token;
  if(!token)return;
@@ -5186,18 +5388,18 @@ async function intakeHash(bytes){
  return Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
 }
 async function intakeParts(blob){
- onlineCheck(blob.size>0&&blob.size<=intakeLimit,'Размер ZIP одной заявки должен быть не более 96 МБ.');
- const parts=[];
- for(let at=0;at<blob.size;at+=intakeChunkSize){
-  const chunk=blob.slice(at,at+intakeChunkSize);
+ onlineCheck(blob.size>0&&blob.size<=intakeZipLimit,intakeSizeRule);
+ const parts=[],chunkBytes=blob.size>96*1024*1024?2*intakeChunkSize:intakeChunkSize;
+ for(let at=0;at<blob.size;at+=chunkBytes){
+  const chunk=blob.slice(at,at+chunkBytes);
   parts.push({size:chunk.size,hash:await intakeHash(await chunk.arrayBuffer())});
  }
  const id=await intakeHash(new TextEncoder().encode(parts.map(p=>p.size+':'+p.hash).join('\n')));
  return {parts,id};
 }
-async function intakeUpload(bundle){
+async function intakeUpload(bundle,progress){
  let at=0;
- for(const p of bundle.parts){await intakeRequest('chunks/'+p.hash,'PUT',bundle.zip.slice(at,at+p.size));at+=p.size;}
+ for(const p of bundle.parts){await intakeRequest('chunks/'+p.hash,'PUT',bundle.zip.slice(at,at+p.size));at+=p.size;if(progress)progress(Math.floor(100*at/bundle.zip.size));}
  await intakeRequest('manifests/'+bundle.id,'PUT',JSON.stringify({parts:bundle.parts}));
 }
 function intakePath(raw){
@@ -5216,6 +5418,15 @@ function intakeFileSet(entries,allowRepeatedPaths=false){
  }
 }
 async function intakeXml(blob,validateSyntax=false){
+ onlineCheck(blob.size<=intakeLimit,intakeSizeRule);
+ if(blob.size>8*1024*1024){
+  const worker=new Worker(new URL('assets/application-xml-worker.js',onlineRoot()));
+  try{return await new Promise((resolve,reject)=>{
+   worker.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data.result);
+   worker.onerror=()=>reject(Error('Не удалось открыть обработчик XML. Обновите страницу и повторите загрузку.'));
+   worker.postMessage({blob,serviceCodes:intakeServiceCodes});
+  });}finally{worker.terminate();}
+ }
  const bytes=new Uint8Array(await blob.arrayBuffer());
  const declaration=new TextDecoder('ascii').decode(bytes.slice(0,200));
  const enc=bytes[0]===255&&bytes[1]===254||bytes[1]===0?'utf-16le':bytes[0]===254&&bytes[1]===255||bytes[0]===0?'utf-16be':(declaration.match(/encoding\s*=\s*["']([^"']+)/i)?.[1]||'utf-8');
@@ -5243,17 +5454,47 @@ async function intakeOpenZip(blob,keep){
  }));
  if(entries.length||!keep)intakeFileSet(entries);return entries;
 }
+// STORE ZIP keeps original Blob data in slices; only a bounded part is read for CRC at a time.
+async function intakeStoreLargeZip(entries){
+ const table=new Uint32Array(256);
+ for(let i=0;i<256;i++){
+  let n=i;for(let bit=0;bit<8;bit++)n=n&1?0xedb88320^(n>>>1):n>>>1;
+  table[i]=n;
+ }
+ const body=[],directory=[];let offset=0,dirSize=0;
+ for(const f of entries){
+  const blob=await f.read(),name=new TextEncoder().encode(f.path);
+  onlineCheck(blob.size===f.size,'Размер исходного документа изменился.');
+  let crc=0xffffffff;
+  for(let i=0;i<blob.size;i+=intakeChunkSize){
+   const bytes=new Uint8Array(await blob.slice(i,i+intakeChunkSize).arrayBuffer());
+   for(let j=0;j<bytes.length;j++)crc=table[(crc^bytes[j])&255]^(crc>>>8);
+  }
+  crc=(crc^0xffffffff)>>>0;
+  const local=new DataView(new ArrayBuffer(30));local.setUint32(0,0x04034b50,true);
+  local.setUint16(4,20,true);local.setUint16(6,0x800,true);local.setUint16(12,10273,true);
+  local.setUint32(14,crc,true);local.setUint32(18,blob.size,true);local.setUint32(22,blob.size,true);local.setUint16(26,name.length,true);
+  const central=new DataView(new ArrayBuffer(46));central.setUint32(0,0x02014b50,true);central.setUint16(4,20,true);
+  new Uint8Array(central.buffer,6,26).set(new Uint8Array(local.buffer,4,26));central.setUint32(42,offset,true);
+  body.push(local.buffer,name,blob);directory.push(central.buffer,name);offset+=30+name.length+blob.size;dirSize+=46+name.length;
+ }
+ const end=new DataView(new ArrayBuffer(22));end.setUint32(0,0x06054b50,true);end.setUint16(8,entries.length,true);
+ end.setUint16(10,entries.length,true);end.setUint32(12,dirSize,true);end.setUint32(16,offset,true);
+ return new Blob([...body,...directory,end.buffer],{type:'application/zip'});
+}
 async function intakePack(entries,compression='STORE'){
+ if(entries.reduce((sum,f)=>sum+f.size,0)>16*1024*1024)return intakeStoreLargeZip(entries);
  const Zip=await schemeZipLibrary(),zip=new Zip();
  for(const entry of entries)zip.file(entry.path,await (await entry.read()).arrayBuffer(),{date:new Date(2000,0,1),createFolders:false});
  return zip.generateAsync({type:'blob',compression});
 }
-async function intakeAttachFiles(files,existingPackageId='',expectedServiceNumber='',baseArchive=null){
+async function intakeAttachFiles(files,existingPackageId='',expectedServiceNumber='',baseArchive=null,verifyNumber=null){
  const selected=Array.from(files,file=>{
   const path=intakePath(file.webkitRelativePath||file.name);
   onlineCheck(/\.(xml|pdf)$/i.test(path),'Выберите XML заявки и приложения в формате PDF.');
   return {path,size:file.size,read:async()=>file};
  });
+ intakeCheckApplicationSize(selected);
  intakeFileSet(selected,true);
  const savedArchive=existingPackageId?await (await intakeRequest('files/'+existingPackageId)).blob():baseArchive;
  const saved=savedArchive?await intakeOpenZip(savedArchive):[];
@@ -5267,16 +5508,22 @@ async function intakeAttachFiles(files,existingPackageId='',expectedServiceNumbe
    prior=matches[0];
   }
   if(prior){
-   const digest=async item=>intakeHash(await (await item.read()).arrayBuffer());
-   const same=prior.size===entry.size&&await digest(prior)===await digest(entry);
+   let same=prior.size===entry.size;
+   if(same){
+    const [previous,current]=await Promise.all([prior.read(),entry.read()]);
+    for(let i=0;same&&i<previous.size;i+=intakeChunkSize){
+     const hashes=await Promise.all([previous,current].map(async b=>intakeHash(await b.slice(i,i+intakeChunkSize).arrayBuffer())));
+     same=hashes[0]===hashes[1];
+    }
+   }
    onlineCheck(same,'В комплекте уже есть файл «'+entry.path+'» с другим содержимым. Для нового приложения выберите другое имя.');
   }else byPath.set(entry.path,entry);
  }
  const entries=[...byPath.values()];
- intakeFileSet(entries);
+ intakeCheckApplicationSize(entries);intakeFileSet(entries);
  let application=null;
  for(const entry of entries.filter(item=>/\.xml$/i.test(item.path))){
-  onlineCheck(entry.size<=40*1024*1024,'XML превышает 40 МБ.');
+  onlineCheck(entry.size<=intakeLimit,intakeSizeRule);
   const attrs=await intakeXml(await entry.read(),true);
   if(!attrs)continue;
   onlineCheck(!expectedServiceNumber||attrs.serviceNumber===expectedServiceNumber,'Номер заявки на mos.ru в XML не совпадает с номером в карточке. Выберите XML этой заявки.');
@@ -5285,13 +5532,13 @@ async function intakeAttachFiles(files,existingPackageId='',expectedServiceNumbe
   application={serviceNumber:attrs.serviceNumber,applicationDate:attrs.applicationDate,cads:attrs.cads,resource:intakeBranches[branch]||''};
  }
  onlineCheck(application,'Выберите исходный XML заявки с корневым элементом ServiceApplication вместе с её приложениями.');
+ if(verifyNumber)await verifyNumber(application.serviceNumber);
  let packageId=existingPackageId;
  if(!packageId||entries.length!==saved.length){
   let zip=savedArchive;
   if(entries.length!==saved.length){
    entries.sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0);
-   const size=entries.reduce((total,entry)=>total+entry.size,0);
-   zip=await intakePack(entries,size>=intakeLimit?'DEFLATE':'STORE');
+   zip=await intakePack(entries);
   }
   const parts=await intakeParts(zip);
   await intakeUpload({zip,...parts});
@@ -5303,7 +5550,7 @@ async function intakeReadEntries(entries,outerName,zipBlob,depth,onBundle){
  intakeFileSet(entries);
  const apps=[];
  for(const e of entries.filter(e=>/\.xml$/i.test(e.path))){
-  onlineCheck(e.size<=40*1024*1024,'XML превышает 40 МБ.');
+  onlineCheck(e.size<=intakeLimit,intakeSizeRule);
   const attrs=await intakeXml(await e.read());if(attrs)apps.push({entry:e,attrs});
  }
  if(apps.length){
@@ -5317,6 +5564,7 @@ async function intakeReadEntries(entries,outerName,zipBlob,depth,onBundle){
   const dirs=[...groups.keys()].sort((a,b)=>b.length-a.length);
   for(const [dir,a] of groups){
    const selected=groups.size===1?entries:entries.filter(e=>dirs.find(d=>e.path.startsWith(d))===dir);
+   intakeCheckApplicationSize(selected);
    const archive=groups.size===1&&zipBlob?zipBlob:await intakePack(selected);
    const path=(outerName+'/'+a.entry.path).replaceAll('\\','/');
    const branch=path.match(/(?:^|\/)(ТС|ВС|ВО|ЭС)(?=\/|_)/i)?.[1]?.toUpperCase()||a.attrs.branch;
@@ -5393,7 +5641,7 @@ async function intakeLinkOriginals(files,report){
 }
 function intakeOpenForm(){
  if(!canEdit())return;
- modal('Загрузить заявки',`<form id="intakeForm" class="stack"><p>Выберите ZIP или 7z с заявками. Можно также выбрать XML заявки вместе с файлами или папку с материалами. Каждый комплект будет сохранён целиком.</p>
+ modal('Загрузить заявки',`<form id="intakeForm" class="stack"><p>Выберите ZIP или 7z с заявками. Можно также выбрать XML заявки вместе с файлами или папку с материалами. Каждый комплект будет сохранён целиком. ${intakeSizeRule}</p>
  ${staffHasAdmin()?'<label class="field">Действие<select name="mode"><option value="new">Зарегистрировать новые заявки</option><option value="originals">Привязать оригиналы к примерам версии 8</option></select></label>':''}
  <p id="intakeOriginalHint" hidden>Выберите исходный архив версии 8, ТС.7z или отдельные оригинальные ZIP. Система свяжет совпавшие пакеты с существующими карточками. Материалы будут доступны всем трём ролям.</p>
  <label class="field">Файлы<input type="file" id="intakeInput" multiple></label>
@@ -5422,19 +5670,31 @@ function intakeOpenForm(){
     toast('Совпало пакетов: '+result.matched+' · добавлено комплектов: '+result.added);return;
    }
    const accept=async bundle=>{
-    const resource=override||bundle.resource;onlineCheck(resource,'Ресурс не определён по папке или XML. Выберите его в списке.');
-    Object.assign(bundle,await intakeParts(bundle.zip));
-    if(added.has(bundle.id)||duplicates.has(bundle.id)){duplicates.add(bundle.id);return;}
-    info.textContent='Сохраняем файлы заявки '+(bundle.serviceNumber||'без номера')+'…';
-    await intakeUpload(bundle);
-    const response=await api('/cases/new',{requestId:'upload-'+bundle.id,object:'',resource,cads:bundle.cads,
-     intake:{packageId:bundle.id,serviceNumber:bundle.serviceNumber,applicationDate:bundle.applicationDate}});
-    useState(response.state);added.add(bundle.id);
+    try{
+     await intakeVerifyNumber(bundle.serviceNumber);
+     const resource=override||bundle.resource;onlineCheck(resource,'Ресурс не определён по папке или XML. Выберите его в списке.');
+     Object.assign(bundle,await intakeParts(bundle.zip));
+     info.textContent='Сохраняем файлы заявки '+bundle.serviceNumber+'…';
+     await intakeUpload(bundle,n=>{info.textContent='Загрузка файлов заявки · '+n+' %';});
+     const response=await api('/cases/new',{requestId:'upload-'+bundle.id,object:'',resource,cads:bundle.cads,
+      intake:{packageId:bundle.id,serviceNumber:bundle.serviceNumber,applicationDate:bundle.applicationDate}});
+     useState(response.state);added.add(bundle.id);
+    }catch(error){
+     if(error.code!=='duplicate_service_number')throw error;
+     duplicates.add(bundle.serviceNumber);
+    }
    };
    const entries=files.map(f=>({path:intakePath(f.webkitRelativePath||f.name),size:f.size,read:async()=>f}));
    await intakeReadEntries(entries,'Выбранные файлы',null,0,accept);
    await archiveFlush(true);
-   dlg.close();go('registry');draw();toast('Обработано заявок: '+added.size+(duplicates.size?' · повторные пакеты пропущены':''));
+   if(duplicates.size){
+    const listed=[...duplicates];
+    info.textContent=(added.size?'Добавлено заявок: '+added.size+'. ':'')+
+     (listed.length===1?'Заявка с Единым номером обращения «'+listed[0]+'» уже есть в Реестре.':
+      'В Реестре уже есть заявки со следующими Едиными номерами обращения: '+listed.join(', ')+'.');
+    return;
+   }
+   dlg.close();go('registry');draw();toast('Добавлено заявок: '+added.size);
   }catch(err){info.textContent=(added.size?'Уже обработано: '+added.size+'. ':'')+(err.message||'Ошибка загрузки. Повторите операцию.');}
   finally{operation=false;archiveMutations--;submit.disabled=false;if(close)close.disabled=false;dlg.removeEventListener('cancel',prevent);}
  };
@@ -5467,7 +5727,7 @@ function attachmentPicker(hasPackage=false){
  return `<div class="stack"><div class="actpair"><button type="button" class="btn" data-attach-pick aria-describedby="attachFileHelp">${icon('folder',17)}Прикрепить файлы заявки</button>
  <span hidden><button type="button" class="btn plain" data-attach-clear>Очистить выбор</button></span></div>
  <input type="file" accept=".xml,.pdf" multiple hidden data-attach-input aria-label="XML и PDF заявки">
- <small id="attachFileHelp" class="muted">${hasPackage?'Можно добавить PDF к сохранённому комплекту заявки.':'Выберите XML заявки и её PDF-приложения.'} Файлы можно выбрать сразу или за несколько раз.</small>
+ <small id="attachFileHelp" class="muted">${hasPackage?'Можно добавить PDF к сохранённому комплекту заявки.':'Выберите XML заявки и её PDF-приложения.'} Файлы можно выбрать сразу или за несколько раз. ${intakeSizeRule}</small>
  <div data-attach-selected aria-live="polite"></div></div>`;
 }
 function bindAttachmentForm(form,save){
@@ -5484,7 +5744,11 @@ function bindAttachmentForm(form,save){
   pick.onclick=()=>input.click();
   clear.onclick=()=>{files=[];showSelection();pick.focus()};
   input.onchange=()=>{
-   if(input.files.length)files=files.concat(Array.from(input.files));
+   if(input.files.length){
+    const chosen=files.concat(Array.from(input.files));
+    try{intakeCheckApplicationSize(chosen);}catch(err){input.value='';error.textContent=err.message;return;}
+    files=chosen;
+   }
    input.value='';
    showSelection();
   };
@@ -5529,7 +5793,7 @@ function attachFilesToCase(num){
   onlineCheck(c&&canAttachCase(c),'Нет прав на изменение этой заявки.');
   const rev=c.rev,previousPackageId=intakePackage(c);
   const publishedBase=previousPackageId?null:await intakePublishedBase(c);
-  const uploaded=await intakeAttachFiles(files,previousPackageId,intakeServiceNumber(c),publishedBase);
+  const uploaded=await intakeAttachFiles(files,previousPackageId,intakeServiceNumber(c),publishedBase,number=>intakeVerifyNumber(number,c));
   const intake={packageId:uploaded.packageId,serviceNumber:uploaded.serviceNumber,applicationDate:uploaded.applicationDate};
   message.textContent='Сохраняем привязку к заявке № '+c.number+'…';
   let response;
@@ -5558,7 +5822,7 @@ function onlineCaseFiles(c){
  return `<section class="surface online-case-files"><div><h2>Материалы заявки</h2>${serviceNumberRow(c)}<p>${esc(a?.title || (available?'Комплект загружен в реестр':'Файлы не прикреплены'))}</p></div><div class="actpair">${attach}${available?intakeDownloadButton(c):''}${a?`<button type="button" class="btn" data-online-group="${esc(a.exampleId)}">${icon('folder',18)}Открыть файлы</button>`:''}${a&&isWaiting(c)&&canEdit()&&!c.employee?onlineStartButton(a.exampleId,c,'Взять в работу'):''}</div></section>`+onlineRecordedWalkthrough(c.exampleId);
 }
 function onlineRegistryNote(){
- return '<div class="online-reg-note">'+icon('info',17)+'<span>Данные проверок сохраняются на сервере. Итоги доступны в общем архиве после входа.</span></div>';
+ return '<div class="online-reg-note">'+icon('info',17)+'<span>Реестр показывает последний сохранённый статус заявки для всех ролей. Итоги доступны также в общем архиве.</span></div>';
 }
 function onlineCatalogLink(){
  return '<p class="online-reg-note">'+icon('folder',18)+'<span>Для проверки используется исходная пара баз из архива версии 8.</span></p>';
@@ -5638,15 +5902,23 @@ function schemeSaveBlob(blob,name){
  setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 async function schemeDownloadDocs(name,report,knownSet){
- const Zip=await schemeZipLibrary(),zip=new Zip(),set=knownSet||await schemeFiles(name),folder=schemeFolder(name);
+ const set=knownSet||await schemeFiles(name),folder=schemeFolder(name);
  let files;
  if(set.files.length){
-  files=set.files.map((f,i)=>({path:f.path,load:()=>schemeRequest('files/'+i+'?scheme='+encodeURIComponent(name)+'&revision='+set.revision)}));
+  files=set.files.map((f,i)=>({path:f.path,size:f.size,load:()=>schemeRequest('files/'+i+'?scheme='+encodeURIComponent(name)+'&revision='+set.revision)}));
  }else{
   const demo=schemeStaticSet(name);
   if(!demo)throw Error('Для этого КСИО папка документов пока пуста.');
   files=demo.files.map(f=>({path:f.title,load:()=>onlineSource(f.url)}));
  }
+ if(set.files.length && files.reduce((total,f)=>total+f.size,0)>16*1024*1024){
+  const entries=files.map((f,i)=>({path:folder+'/'+f.path,size:f.size,read:async()=>{
+   report('Подготовка архива · файл '+(i+1)+' из '+files.length);
+   const response=await f.load();if(!response.ok)throw Error('Файл комплекта недоступен.');return response.blob();
+  }}));
+  return {blob:await intakeStoreLargeZip(entries),name:folder+'.zip'};
+ }
+ const Zip=await schemeZipLibrary(),zip=new Zip();
  for(const [i,f] of files.entries()){
   report('Подготовка архива · файл '+(i+1)+' из '+files.length);
   const response=await f.load();if(!response.ok)throw Error('Файл комплекта недоступен.');
@@ -5682,11 +5954,18 @@ function schemeSafePath(path){
   !/[\\:\x00-\x1f\x7f]/.test(path)&&!/(?:переписк|письм|паспорт|(?:^|[\s_/-])e-?mail|\.xlsx?\b|\.xlsm\b)/i.test(path)&&
   path.split('/').every(s=>s&&s.trim()===s&&s.length<=150&&!s.startsWith('.'));
 }
+const schemeUploadLimit=256*1024*1024,schemeChunkSize=8*1024*1024;
+const schemeLimitMessage='Лимит — 256 МБ на файл и 256 МБ суммарно на комплект.';
+function checkSchemeLimits(entries){
+ if(entries.length>64)throw Error('В комплекте может быть до 64 документов.');
+ if(entries.some(f=>!Number.isSafeInteger(f.size)||f.size<=0))throw Error('Выберите непустые файлы.');
+ if(entries.some(f=>f.size>schemeUploadLimit)||entries.reduce((s,f)=>s+f.size,0)>schemeUploadLimit)throw Error(schemeLimitMessage);
+}
 async function schemeFileChoices(list){
  const entries=[];
  for(const raw of list){
   if(/\.zip$/i.test(raw.name)){
-   if(raw.size>134217728)throw Error('Загружайте архивы размером до 128 МБ.');
+   if(raw.size>schemeUploadLimit)throw Error(schemeLimitMessage);
    const Zip=await schemeZipLibrary(),z=await Zip.loadAsync(await raw.arrayBuffer());
    const all=Object.values(z.files);
    if(all.length>256)throw Error('В этом архиве слишком много файлов.');
@@ -5694,7 +5973,7 @@ async function schemeFileChoices(list){
     if(f.dir)continue;
     if(f.name!==f.unsafeOriginalName||!schemeSafePath(f.name))throw Error('Удалите из архива посторонние файлы. Разрешены только технические PDF и TXT.');
     const size=f._data?.uncompressedSize;
-    if(!Number.isSafeInteger(size)||size<=0||size>33554432)throw Error('Размер одного документа должен быть не больше 32 МБ.');
+    checkSchemeLimits([{size}]);
     entries.push({path:f.name,size,load:()=>new Promise((resolve,reject)=>{
       const stream=f.internalStream('uint8array'),chunks=[];let total=0;
       stream.on('data',chunk=>{
@@ -5710,7 +5989,8 @@ async function schemeFileChoices(list){
    entries.push({path:raw.name,size:raw.size,load:()=>Promise.resolve(raw)});
   }
  }
- if(!entries.length||entries.length>64||entries.some(f=>f.size<=0||f.size>33554432)||entries.reduce((s,f)=>s+f.size,0)>134217728)throw Error('Допустимо до 64 файлов, по 32 МБ каждый и до 128 МБ на комплект.');
+ if(!entries.length)throw Error('Выберите документы КСИО.');
+ checkSchemeLimits(entries);
  if(new Set(entries.map(f=>f.path.toLowerCase())).size!==entries.length)throw Error('В комплекте повторяются имена документов.');
  return entries;
 }
@@ -5731,52 +6011,103 @@ async function schemeManager(name){
  if(download)download.onclick=async()=>{download.disabled=true;const label=$('#schemeManagerStatus');try{const f=await schemeDownloadDocs(name,t=>label.textContent=t);schemeSaveBlob(f.blob,f.name);label.textContent='Архив готов.';}catch(err){label.textContent=err.message;}finally{download.disabled=false;}};
  const upload=$('#schemeManageFiles');if(upload)upload.onclick=async()=>{try{if(await window.DGP_ADMIN_AUTH.ensure())schemeUpload(name,set.revision);}catch(err){toast(err.message||'Требуется роль администратора.');}};
 }
+async function schemeUploadDocument(file,headers,progress){
+ const blob=await file.load(),type=/\.pdf$/i.test(file.path)?'pdf':'txt';
+ if(blob.size!==file.size)throw Error('Размер документа изменился. Выберите его заново.');
+ const parts=[];
+ let sha;
+ for(let at=0;at<blob.size;at+=schemeChunkSize){
+  const piece=blob.slice(at,at+schemeChunkSize);
+  const digest=await intakeHash(await piece.arrayBuffer());
+  const single=blob.size<=schemeChunkSize;
+  await schemeRequest((single?'objects/':'chunks/')+digest+'.'+type,{method:'PUT',headers,body:piece});
+  if(single)sha=digest;
+  parts.push({hash:digest,size:piece.size});
+  progress(at+piece.size);
+ }
+ if(!sha){
+  sha=await intakeHash(new TextEncoder().encode('\x00ksio-'+type+'\n'+parts.map(p=>p.size+':'+p.hash).join('\n')));
+  await schemeRequest('manifests/'+sha+'.'+type,{method:'PUT',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({parts})});
+ }
+ return {path:file.path,sha,size:blob.size,type};
+}
 function schemeUpload(name,baseRevision){
- modal('Загрузить комплект документов','<form id="schemeUploadForm" class="stack"><h3>'+esc(name)+'</h3><p>Выберите технические PDF/TXT или ZIP с этими файлами. Выбранные документы заменят общий комплект по этому идентификатору и будут доступны после входа в систему. До 32 МБ на файл, до 128 МБ на комплект.</p>'+
- '<label class="field">Документы КСИО<input type="file" name="files" required multiple accept=".zip,.txt,.pdf"></label><div id="schemeReview"></div>'+
- '<label><input type="checkbox" name="approved" required> Я проверил(а) каждый документ и разрешаю доступ пользователям системы. Комплект не содержит заявок, персональных данных, переписки или исходных Excel.</label>'+
+ modal('Загрузить комплект документов','<form id="schemeUploadForm" class="stack"><h3>'+esc(name)+'</h3><p>Выберите технические PDF/TXT или ZIP. Файлы можно добавлять за несколько раз. После сохранения этот список заменит комплект выбранного КСИО. До 64 документов. '+schemeLimitMessage+'</p>'+
+ '<label class="field">Добавить документы КСИО<input type="file" name="files" multiple accept=".zip,.txt,.pdf"></label><div id="schemeReview"></div>'+
+ '<label class="scheme-approval"><input type="checkbox" name="approved" required><span>Я проверил(а) каждый документ и разрешаю доступ пользователям системы. Комплект не содержит заявок, персональных данных, переписки или исходных Excel.</span></label>'+
  '<p role="status" id="schemeUploadStatus"></p><button type="submit" class="btn primary" disabled>Сохранить общий комплект</button></form>',button('Закрыть','dismiss'),true);
  const form=$('#schemeUploadForm'),panel=$('#schemeReview'),status=$('#schemeUploadStatus'),save=form.querySelector('button[type=submit]');
- let list=[],reviewed=new Set(),selection=0;
- function validate(){save.disabled=!list.length||reviewed.size!==list.length||!form.approved.checked;}
- form.approved.onchange=validate;
- form.files.onchange=async()=>{
-  const epoch=++selection;list=[];reviewed.clear();form.approved.checked=false;validate();panel.textContent='';status.textContent='Читаем состав…';
-  try{
-   const chosen=await schemeFileChoices(Array.from(form.files.files));
-   if(epoch!==selection||!form.isConnected)return;
-   list=chosen;status.textContent='Откройте каждый документ для просмотра.';
-   list.forEach((f,i)=>{
-    const row=document.createElement('p'),read=document.createElement('button');read.type='button';read.className='btn';read.textContent=f.path+' · '+Math.ceil(f.size/1024)+' КБ';
-    read.onclick=async()=>{
-      const preview=window.open('about:blank','_blank');
-      if(!preview){status.textContent='Разрешите открыть вкладку для просмотра документа и нажмите на него снова.';return;}
-      preview.opener=null;
-      try{const blob=await f.load(),mime=/\.pdf$/i.test(f.path)?'application/pdf':'text/plain;charset=utf-8';
-       const url=URL.createObjectURL(new Blob([blob],{type:mime}));preview.location.replace(url);setTimeout(()=>URL.revokeObjectURL(url),600000);
-       reviewed.add(i);read.textContent=f.path+' · открыт для просмотра';validate();
-      }catch(err){preview.close();status.textContent=err.message;}
-    };
-    row.append(read);panel.append(row);
-   });
-  }catch(err){if(epoch===selection)status.textContent=err.message;}
+ const input=form.elements.namedItem('files'),approved=form.elements.namedItem('approved');
+ let list=[],reviewed=new Set(),pending=0,selection=Promise.resolve(),saving=false;
+ function validate(){save.disabled=saving||pending>0||!list.length||reviewed.size!==list.length||!approved.checked;}
+ approved.onchange=validate;
+ function render(){
+  panel.replaceChildren();
+  for(const f of list){
+   const row=document.createElement('div'),mark=document.createElement('span');
+   const read=document.createElement('button'),remove=document.createElement('button');
+   row.className='scheme-review-file';mark.className='scheme-review-mark';mark.setAttribute('role','img');
+   function markOpened(){
+    const opened=reviewed.has(f);
+    mark.textContent=opened?'✓':'—';
+    mark.dataset.opened=opened?'true':'false';
+    mark.title=opened?'Документ открыт для просмотра':'Ещё не открыт';
+    mark.setAttribute('aria-label',mark.title);
+   }
+   markOpened();
+   read.type='button';read.className='btn';read.textContent=f.path+' · '+Math.ceil(f.size/1024).toLocaleString('ru-RU')+' КБ';
+   read.onclick=async()=>{
+    const preview=window.open('about:blank','_blank');
+    if(!preview){status.textContent='Разрешите открыть вкладку и нажмите на документ снова.';return;}
+    preview.opener=null;
+    try{
+     const blob=await f.load(),mime=/\.pdf$/i.test(f.path)?'application/pdf':'text/plain;charset=utf-8';
+     const url=URL.createObjectURL(blob.slice(0,blob.size,mime));preview.location.replace(url);
+     setTimeout(()=>URL.revokeObjectURL(url),600000);
+     if(list.includes(f)){reviewed.add(f);render();validate();}
+    }catch(err){preview.close();status.textContent=err.message;}
+   };
+   remove.type='button';remove.className='btn plain';remove.textContent='Убрать';remove.setAttribute('aria-label','Убрать '+f.path);
+   remove.onclick=()=>{list=list.filter(doc=>doc!==f);reviewed.delete(f);approved.checked=false;render();validate();};
+   row.append(mark,read,remove);panel.append(row);
+  }
+ }
+ input.onchange=()=>{
+  const files=Array.from(input.files);input.value='';
+  if(!files.length)return;
+  pending++;validate();status.textContent='Читаем список документов…';
+  selection=selection.then(async()=>{
+   try{
+    const next=await schemeFileChoices(files);
+    if(!form.isConnected)return;
+    const paths=new Set(list.map(f=>f.path.toLowerCase()));
+    const additions=next.filter(f=>!paths.has(f.path.toLowerCase()));
+    const combined=list.concat(additions);checkSchemeLimits(combined);
+    if(additions.length){list=combined;approved.checked=false;render();}
+    const repeated=next.length-additions.length;
+    status.textContent='В комплекте: '+list.length+'. Откройте каждый документ для просмотра.'+(repeated?' Имена уже в списке: '+repeated+'. Чтобы заменить файл, сначала уберите его из списка.':'');
+   }catch(err){if(form.isConnected)status.textContent=err.message;}
+   finally{pending--;validate();}
+  });
  };
  form.onsubmit=async e=>{
-  e.preventDefault();if(save.disabled||!form.approved.checked||!form.reportValidity())return;
-  for(const control of form.elements)control.disabled=true;
+  e.preventDefault();if(save.disabled||!approved.checked||!form.reportValidity())return;
+  saving=true;const controls=[...dlg.querySelectorAll('button:enabled,input:enabled')];
+  for(const control of controls)control.disabled=true;
+  const prevent=e=>e.preventDefault();dlg.addEventListener('cancel',prevent);archiveMutations++;
   try{
-   const headers=await window.DGP_ADMIN_AUTH.headers(),items=[];
+   const headers=await window.DGP_ADMIN_AUTH.headers(),items=[],total=list.reduce((s,f)=>s+f.size,0);
+   let uploaded=0;
    for(const [i,f] of list.entries()){
-    status.textContent='Загрузка '+(i+1)+' из '+list.length+' · '+f.path;
-    const blob=await f.load(),buffer=await blob.arrayBuffer();
-    const digest=await crypto.subtle.digest('SHA-256',buffer),sha=Array.from(new Uint8Array(digest),c=>c.toString(16).padStart(2,'0')).join(''),type=/\.pdf$/i.test(f.path)?'pdf':'txt';
-    await schemeRequest('objects/'+sha+'.'+type,{method:'PUT',headers,body:blob});
-    items.push({path:f.path,size:buffer.byteLength,sha,type});
+    const progress=n=>{status.textContent='Загрузка '+(i+1)+' из '+list.length+' · '+f.path+' · '+Math.floor(100*(uploaded+n)/total)+' %';};
+    progress(0);items.push(await schemeUploadDocument(f,headers,progress));uploaded+=f.size;
    }
+   status.textContent='Сохраняем состав комплекта…';
    await schemeRequest('sets',{method:'PUT',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({scheme:name,files:items,baseRevision,publicReview:true})});
    toast('Комплект КСИО опубликован.');await schemeManager(name);
    document.querySelectorAll('[data-scheme-row]').forEach(row=>{if(row.dataset.schemeRow===name)void schemeDescribe(row);});
-  }catch(err){status.textContent=err.message;for(const control of form.elements)control.disabled=false;validate();}
+  }catch(err){status.textContent=err.message;}
+  finally{archiveMutations--;saving=false;dlg.removeEventListener('cancel',prevent);for(const control of controls)control.disabled=false;validate();}
  };
 }
 document.addEventListener('click',async e=>{
@@ -6188,7 +6519,7 @@ async function v8ShowGeometry(kind,chunkIndex,cad){
 function v8NewCase(){
  if(!canEdit())return;
  const id=typeof crypto.randomUUID==='function'?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
- modal('Новая проверка',`<form id="v8NewCase" class="stack"><label class="field">Ресурс<select name="resource" required>${opt(db.resources,'','Выберите ресурс')}</select></label><label class="field">Объект<input name="object" required maxlength="320" placeholder="Наименование объекта"></label><label class="field">Входящий номер<input name="incoming" maxlength="320"></label><label class="field">Кадастровые номера<textarea name="cads" rows="2" placeholder="По одному номеру в строке"></textarea></label>${isOnlineWorkspace()?attachmentPicker():''}<p role="status"></p><p class="accessError" role="alert"></p></form>`,button('Отмена','dismiss')+'<button type="submit" form="v8NewCase" class="btn primary">Создать проверку</button>');
+ modal('Добавить заявку',`<form id="v8NewCase" class="stack"><label class="field">Ресурс<select name="resource" required>${opt(db.resources,'','Выберите ресурс')}</select></label><label class="field">Объект<input name="object" required maxlength="320" placeholder="Наименование объекта"></label><label class="field">Входящий номер<input name="incoming" maxlength="320"></label><label class="field">Кадастровые номера<textarea name="cads" rows="2" placeholder="По одному номеру в строке"></textarea></label>${isOnlineWorkspace()?attachmentPicker():''}<p role="status"></p><p class="accessError" role="alert"></p></form>`,button('Отмена','dismiss')+'<button type="submit" form="v8NewCase" class="btn primary">Добавить заявку</button>');
  const form=$('#v8NewCase');
  let preparedSelection,uploaded;
  bindAttachmentForm(form,async(files,data,message)=>{
@@ -6196,19 +6527,19 @@ function v8NewCase(){
   const body={...data,object:data.object.trim(),incoming:data.incoming.trim(),requestId:id,cads};
   if(files.length){
    if(files!==preparedSelection){
-    uploaded=await intakeAttachFiles(files);
+    uploaded=await intakeAttachFiles(files,'','',null,intakeVerifyNumber);
     preparedSelection=files;
    }
    body.intake={packageId:uploaded.packageId,serviceNumber:uploaded.serviceNumber,applicationDate:uploaded.applicationDate};
    if(!cads.length)body.cads=uploaded.cads||[];
-   message.textContent='Создаём проверку с выбранными файлами…';
+   message.textContent='Добавляем заявку с выбранными файлами…';
   }
   const response=await api('/cases/new',body);
   useState(response.state);
   if(form.isConnected&&dlg.open){dlg.close();go('case/'+response.uid)}
  });
 }
-function v8NewButton(){return canEdit()?`<button class="btn primary" data-v8-new>${icon('plus',17)}Новая проверка</button>`:''}
+function v8NewButton(){return canEdit()?`<button class="btn primary" data-v8-new>${icon('plus',17)}Добавить заявку</button>`:''}
 document.addEventListener('click',event=>{
  const t=event.target.closest('[data-v8-branch],[data-v8-page],[data-v8-raw],[data-v8-geocad],[data-v8-new]');if(!t||t.disabled)return;
  if(t.hasAttribute('data-v8-new')){v8NewCase();return}
@@ -6222,13 +6553,13 @@ document.addEventListener('click',event=>{
 function onlineExamplesPage(){return v8CasesPage()}
 function onlineHelp(){
  if(isOnlineWorkspace()){
-  const guide=`<div class="guide"><h3>Принять заявку</h3><p>В форме «Новая проверка» нажмите «Прикрепить файлы заявки» и выберите XML вместе со всеми PDF. В уже созданной проверке эта кнопка находится в блоке «Материалы заявки». Для импорта готового архива используйте «Реестр заявок → Загрузить заявки». В карточке заполните входящий идентификатор, объект и заявителя. Номер с mos.ru указан в материалах заявки.</p>
+  const guide=`<div class="guide"><h3>Принять заявку</h3><p>В форме «Добавить заявку» нажмите «Прикрепить файлы заявки» и выберите XML вместе со всеми PDF. В уже созданной проверке эта кнопка находится в блоке «Материалы заявки». Для импорта готового архива используйте «Реестр заявок → Загрузить заявки». В карточке заполните входящий идентификатор, объект и заявителя. Номер с mos.ru указан в материалах заявки.</p>
   <h3>Проверить участки</h3><p>Сохраните реквизиты и кадастровые номера. На этапе «Идентификация» откройте результаты сравнения по каждому участку. Если схема найдена, её можно скачать кнопкой «Выгрузить КСИО».</p>
   <h3>Зафиксировать результат</h3><p>Укажите вывод по границам и соответствию КСИО, сформируйте заключение и выберите маршрут. Сохранённый результат доступен после входа по ссылке «Общий архив» внизу страницы.</p>
   <p class="guideDownload"><a href="docs/is-icm-online-guide.pdf" download>Скачать подробную инструкцию по работе с системой (PDF)</a></p></div>`;
   modal('Как провести проверку',guide,button('Закрыть','dismiss','','primary'));return;
  }
- modal('Как провести проверку онлайн',`<div class="guide"><h3>1. Выберите заявку</h3><p>Откройте раздел «Примеры» и нажмите «Начать проверку». Исходные GeoJSON уже подключены. В карточке доступны материалы учебной заявки.</p><h3>2. Сверьте участки</h3><p>Проверьте реквизиты и кадастровые номера, сохраните заявку и изучите совпадения по общей базе и по КСИО. Откройте материалы для подходящего идентификатора.</p><h3>3. Зафиксируйте решение</h3><p>На этапе сверки укажите основание и оба результата проверки. Сформируйте заключение, выберите получателя и подтвердите решение. Готовый документ можно прочитать в карточке дела.</p><h3>Повторная проверка</h3><p>После окончания откройте «Примеры» и нажмите «Пройти ещё раз». Предыдущее дело сохранится. Учебный реестр и изменения доступны в этом браузере.</p></div>`,button('Закрыть','dismiss','','primary'));
+ modal('Как провести проверку онлайн',`<div class="guide"><h3>1. Выберите заявку</h3><p>Откройте раздел «Примеры» и нажмите «Начать проверку». Исходные GeoJSON уже подключены. В карточке доступны материалы учебной заявки.</p><h3>2. Сверьте участки</h3><p>Проверьте реквизиты и кадастровые номера, сохраните заявку и изучите совпадения по общей базе и по КСИО. Откройте материалы для подходящего идентификатора.</p><h3>3. Зафиксируйте решение</h3><p>На этапе сверки укажите основание и оба результата проверки. Сформируйте заключение, выберите получателя и подтвердите решение. Готовый документ можно прочитать в карточке дела.</p><h3>Повторная проверка</h3><p>После окончания откройте «Примеры» и нажмите «Пройти ещё раз». Предыдущее дело сохранится. Актуальные статусы и результаты доступны в общем реестре после входа под любой ролью.</p></div>`,button('Закрыть','dismiss','','primary'));
 }
 function onlineOpenApplication(id,edition){
  const app=onlineExamplesData.applications.find(a=>a.exampleId===id);
@@ -6272,7 +6603,6 @@ function onlineResultLink(path){
 }
 function onlineResult(c){
  const title=c.docNo?'Итоговое заключение':'Уведомление о возврате';
- document.title=title+' — ДГП';
  const area=c.docNo?paper(c):`<article class="online-notice-paper"><h2>${title}</h2><p>Заявка возвращена в РСО по итогам проверки.</p>${pairs([['Дело',c.id],['Входящая заявка',c.incoming],['Объект',c.object],['Заявитель',c.applicant],['Кадастровые номера',printableCads(c)],['Решение',c.route],['Основание',c.basis],['Результат сверки',c.result],['Комментарий',c.note],['Сотрудник',c.employee],['Дата',stamp(c.end)]])}</article>`;
  main.innerHTML=`<div class="wrap reportview">${back('case/'+c.uid,'К делу № '+c.id)}<div class="pagehead"><div><h1>${title}</h1><p>${esc(c.route)} · ${esc(stamp(c.end))}</p></div></div><div class="surface pagepaper">${area}</div></div>`;
 }
@@ -6342,9 +6672,8 @@ const navBase=[['registry','Реестр заявок','list'],['docs','Закл
 const initials=s=>s.trim().split(/\s+/).map(w=>w[0]).slice(0,2).reverse().join('').toUpperCase();
 function paintNav(active){
  $('#top').innerHTML=`<div class="wrap head"><a class="brand" href="#registry" aria-label="ДГП, реестр заявок">${wordmark()}</a><nav>${nav.map(([key,title,ic],i)=>`<a href="#${key}" ${key===active?'aria-current="page"':''}>${icon(ic,22)}<span><em>0${i+1}</em>${title}</span></a>`).join('')}</nav><div class="tools">${themeControl()}${glyph('Как работать с заявками','help','help')}${userControl()}</div></div>`;
- document.title=(nav.find(n=>n[0]===active)?.[1]||'Заявка')+' — ДГП';
 }
-const getCase=id=>id?db.cases.find(c=>c.uid===id||c.id===id):null;
+const getCase=id=>id?db.cases.find(c=>c.uid===id||c.id===id||'in'+c.num===id):null;
 let page='registry', current=null, fromAnalytics=false;
 const blankFilters=()=>({q:'',status:'',res:'',employee:'',by:'',dir:1,scope:''});
 let filters=blankFilters();
@@ -6357,10 +6686,11 @@ function draw(){
  page=route.split('/')[0]||'registry';current=null;
 
  if(page==='case'&&old!=='case'&&old!=='paper')fromAnalytics=old==='analytics';
- if(page==='case')current=getCase(route.slice(5));
+ if(page==='case')current=getCase(route.slice(5).split('?')[0]);
  if(page==='paper')current=getCase(route.slice(6));
  if(page==='online-document'&&isOnlineWorkspace())current=db.cases.find(c=>String(c.num)===route.slice(16)&&c.end);
- if(!current&&!nav.some(n=>n[0]===page)){
+ const footerPage=(isOnlineWorkspace()&&['examples','shared'].includes(page)) || (page==='journal'&&canEdit()&&!standalone());
+ if(!current&&!footerPage&&!nav.some(n=>n[0]===page)){
   history.replaceState(null,'','#registry');page='registry';
  }
  if((page==='docs'||page==='registry')&&old!==page&&nav.some(n=>n[0]===old))filters=blankFilters();
@@ -6432,10 +6762,39 @@ function field(c,k,req=false,list=null,ph='',full=false){
 }
 const back=(where='registry',title='Реестр заявок')=>where==='registry'&&page==='case'&&fromAnalytics?'<a class="back" href="#analytics">'+icon('back',17)+'К аналитике</a>':'<a class="back" href="#'+where+'">'+icon('back',17)+title+'</a>';
 const callout=(msg,cls='',ic='info')=>'<div class="notice '+cls+'">'+icon(ic,19)+'<div>'+msg+'</div></div>';
-const dataPanel=c=>'<details class="surface details"><summary>Данные заявки'+icon('down')+'</summary>'+serviceNumberRow(c)+pairs([['Номер дела',c.id],['Дата присвоения номера',day(c.idAt??c.saved)],['Регистрация заявки',stamp(c.received)]])+values(c,['incoming','object','address','applicant','resource','rso','category','cad','employee'])+'</details>';
-function stepper(c){
+const dataPanel=c=>'<details class="surface details" open><summary>Данные заявки'+icon('down')+'</summary>'+serviceNumberRow(c)+pairs([['Номер дела',c.id],['Дата присвоения номера',(c.idAt??c.saved)!=null?day(c.idAt??c.saved):''],['Регистрация заявки',stamp(c.received)]])+values(c,['incoming','object','address','applicant','resource','rso','category','cad','employee'])+'</details>';
+function reachedCaseStage(c){
  const p=phase(c);
- return '<div class="steps surface">'+['Приём заявки',...stages].map((s,i)=>`<div class="step ${p>i?'past':p===i?'present':''}"><span>${p>i?icon('check',18):i}</span><div>${s}<small>${p>i?'Завершено':p===i?'Текущий этап':visits(c).some(v=>v.stage===i)?'Пройти повторно':'Впереди'}</small></div></div>`).join('')+'</div>'
+ return p<0?Math.min(3,Math.max(0,c.rejectStage??visits(c).at(-1)?.stage??0)):Math.min(3,p);
+}
+function caseStageUrl(c,stage){
+ const url='#case/'+encodeURI(c.uid||c.id);
+ return phase(c)>=0&&phase(c)<=3&&stage===reachedCaseStage(c)?url:url+'?stage='+stage;
+}
+function selectedCaseStage(c){
+ const raw=new URLSearchParams(location.hash.split('?')[1]||'').get('stage');
+ const reached=reachedCaseStage(c);
+ return /^[0-3]$/.test(raw)&&Number(raw)<=reached?Number(raw):reached;
+}
+function stepper(c){
+ const p=phase(c),reached=reachedCaseStage(c),selected=selectedCaseStage(c);
+ return '<div class="steps surface" role="navigation" aria-label="Этапы заявки">'+['Приём заявки',...stages].map((s,i)=>{
+  const available=i<=reached,done=i<reached||p===4;
+  const tag=available?'a':'div',selectedHere=selected===i;
+  const text=done?'Завершено':available?(p<0?'Отклонена на этапе':'Текущий этап'):p<0?'Этап не пройден':'Впереди';
+  return '<'+tag+' class="step '+(done?'past':available?'present':'')+'"'+(available?' href="'+esc(caseStageUrl(c,i))+'"'+(selectedHere?' aria-current="step"':''):'')+'><span>'+(done?icon('check',18):i)+'</span><div>'+s+'<small>'+text+'</small></div></'+tag+'>';
+ }).join('')+'</div>';
+}
+function historyStageCard(c,stage){
+ let panel;
+ if(stage===0)panel='<section class="surface panel"><h2>Приём заявки</h2>'+pairs([
+  ['Номер заявки',c.number],['Регистрация заявки',stamp(c.received)],['Ресурс',c.resource],['Сотрудник МСР',c.employee||'Не назначен'],
+  ['Начало работы',c.start!=null?stamp(c.start):'']])+serviceNumberRow(c)+'</section>';
+ else if(stage===1)panel=dataPanel(c);
+ else panel=readonlyStage(c,stage);
+ const next=stage===2&&reachedCaseStage(c)>=3?'<a class="btn primary" href="'+esc(caseStageUrl(c,3))+'">Перейти к заключению'+icon('right',17)+'</a>':'';
+ main.innerHTML='<div class="wrap">'+back()+'<div class="pagehead"><div><h1>'+esc(c.id?'Дело № '+c.id:'Заявка № '+c.number)+'</h1><p>'+esc(c.object||c.resource)+'</p></div>'+status(c)+'</div>'+
+  stepper(c)+archivePanel(c)+'<div class="layout"><div class="stack">'+panel+next+'</div><aside class="stack">'+(c.start!=null?stageTimePanel(c):'')+sourceInfo(c)+'</aside></div></div>';
 }
 function regForm(c){
  return `<form id="form" class="surface panel" autocomplete="off"><h2>${c.id?"Исправление данных заявки":"Данные заявки"}</h2><p class="intro">${c.id?'Скорректируйте данные и снова перейдите к идентификации. Номер дела сохранится.':'Заполните поля со звёздочкой. Номер дела будет присвоен при сохранении.'}</p>
@@ -6455,7 +6814,7 @@ function routeForm(c){
 const decision=c=>values(c,['kind','basis','actions','act','sheets','border','result','note']);
 function verifyForm(c){
  const summary=c.docNo?`<section class="surface panel"><h2>Заключение ${esc(c.docNo)}</h2><p class="intro">Сформировано ${esc(c.docDate)}. Осталось выбрать маршрут и завершить дело.</p>${values(c,['border','result'])}${ksioMaterials(c,c.match)}${isOnlineWorkspace()&&typeof onlineComparisonPanel==='function'?onlineComparisonPanel(c,onlineExamplesData):''}<footer>${button('Исправить данные','revise','edit','plain')}${button('Открыть заключение','paper-'+(isOnlineWorkspace()?c.uid:c.id),'doc')}</footer></section>`:
- `<form id="form" class="surface panel" autocomplete="off"><div class="stageTitle"><h2>Сверка с КСИО</h2>${stageBackButton(c)}</div><p class="intro">Сопоставьте данные заявки и материалы КСИО. Поля со звёздочкой обязательны.</p>
+ `<form id="form" class="surface panel" autocomplete="off"><div class="stageTitle"><h2>Заключение</h2>${stageBackButton(c)}</div><p class="intro">Сопоставьте данные заявки и материалы КСИО. Поля со звёздочкой обязательны.</p>
  ${c.match?callout('Совпадение в КСИО'+(c.matchRow?' по строке № '+c.matchRow+' · '+esc(cadRows(c)[c.matchRow-1]):'')+'. Проверьте реквизиты и выберите оба результата вручную.')+ksioMaterials(c,c.match):callout('Совпадение не найдено. Внесите данные вручную. Если сведений недостаточно, выберите «Не определено».','warn')}
  <div class="grid">
  ${isOnlineWorkspace()&&typeof onlineComparisonPanel==='function'?'<div class="full">'+onlineComparisonPanel(c,onlineExamplesData)+'</div>':''}
@@ -6475,15 +6834,15 @@ function completed(c){
  <h3>Сопоставление с КСИО</h3>${decision(c)}</section>`
 }
 function card(c){
- const p=phase(c);
- if(c.rejected){document.title='Заявка отклонена — ДГП';return rejectedCard(c)}
- if(p===0){document.title='Приём заявки — ДГП';return waitingCard(c)}
- document.title=(c.id?'Дело '+c.id:c.base)+' — ДГП';
+ const p=phase(c),view=selectedCaseStage(c);
+ if(view<reachedCaseStage(c)||(c.rejected&&location.hash.includes('?stage=')))return historyStageCard(c,view);
+ if(c.rejected)return rejectedCard(c);
+ if(p===0)return waitingCard(c);
  main.innerHTML=`<div class="wrap">${back()}<div class="pagehead"><div><h1>${c.id?'Дело № '+c.id:esc(c.base)}</h1><p id="caseIntro">${c.id?esc(c.object)+' · '+esc(c.resource)+' · '+esc(c.applicant):ownCase(c)?'Ввод данных по заявке на технологическое подключение':'Заявка на технологическое подключение'}</p></div>
  ${!ownCase(c)?viewBadge():p<4?'<div class="tools rejecttools"><span class="saved">'+icon('check',17)+"<span id='saveHint'>Сохранено</span>"+'</span>'+button('Отклонить заявку','reject','close','deny')+'</div>':'<span class="saved">'+icon('check',17)+'Дело завершено</span>'}</div>
  ${stepper(c)}${archivePanel(c)}
  <div class="layout"><div class="stack">${!ownCase(c)?readonlyStage(c,p):p===1?regForm(c):p===2?idForm(c):p===3?verifyForm(c):completed(c)}
- ${p>=3?'<details class="surface details"><summary>Результаты идентификации'+icon('down')+'</summary>'+identification(c)+'</details>':''}
+ ${p>=3?'<details class="surface details" open><summary>Результаты идентификации'+icon('down')+'</summary>'+identification(c)+'</details>':''}
  ${p>1?dataPanel(c):''}</div><aside class="stack">
  ${stageTimePanel(c)}
  ${sourceInfo(c)}
@@ -6524,7 +6883,6 @@ function validForm(){
  queueDraft(current);return $('#form').reportValidity();
 }
 function report(c){
- document.title='Заключение '+c.docNo+' — ДГП';
  main.innerHTML='<div class="wrap reportview">'+back('case/'+c.id,'К делу № '+c.id)+'<div class="pagehead"><h1>Заключение</h1><div class="flex">'+(!ownCase(c)?viewBadge():c.end||c.rejected?'':button('Выбрать маршрут','resume','','plain')+button('Отклонить','reject','','deny'))+button('Печать / PDF','print','print','primary')+'</div></div><div class="layout"><div class="surface pagepaper">'+paper(c)+'</div><aside class="stack">'+stageTimePanel(c)+pathBox('Файл заключения',c.outputPath)+sourceInfo(c)+'</aside></div></div>';
 }
 window.addEventListener('beforeprint',()=>{if(canExport()&&current?.docNo)$('#paperHost').innerHTML=paper(current)});
@@ -6560,6 +6918,26 @@ function addResource(){
  $('#newName').onsubmit=async e=>{e.preventDefault();if(!canEdit())return;const input=e.target.elements.value, v=input.value.trim();
  if(!v||db[k].some(x=>keyOf(x)===keyOf(v))){input.setCustomValidity(!v?'Заполните поле.':'Запись уже существует.');input.reportValidity();input.oninput=()=>input.setCustomValidity('');return}
  try{useState(await api('/resource',{value:v}));dlg.close();refsPage();toast('Запись добавлена')}catch(err){toast(err.message)}};
+}
+async function exportRegistryExcel(){
+ if(!canExport())return;
+ const cases=filtered(),documents=page==='docs';
+ if(!cases.length){toast('В выборке нет заявок');return}
+ const btn=main.querySelector('[data-do="export"]'),referenceTime=now();
+ if(btn?.disabled)return;
+ if(btn){btn.disabled=true;btn.setAttribute('aria-busy','true')}
+ try{
+  const [module,Zip,styleResponse]=await Promise.all([
+   import(new URL('assets/registry-export.mjs',onlineRoot()).href),
+   schemeZipLibrary(),fetch(new URL('assets/exports/registry-styles.xml',onlineRoot()))
+  ]);
+  if(!styleResponse.ok)throw Error('Не удалось загрузить шаблон реестра. Повторите выгрузку.');
+  const workbook=await module.buildRegistryWorkbook({Zip,styles:await styleResponse.text(),cases,documents,referenceTime,
+   helpers:{cadRows,dualResult,elapsedSecs,times,visits,statusText,xmlServiceNumber,day,clock}});
+  schemeSaveBlob(workbook,'ИС_ИЦМ_Реестр_'+(documents?'заключений':'заявок')+'_'+day(referenceTime)+'.xlsx');
+ }finally{
+  if(btn){btn.disabled=false;btn.removeAttribute('aria-busy')}
+ }
 }
 function exportCSV(selection=null){
  if(!canExport())return;
