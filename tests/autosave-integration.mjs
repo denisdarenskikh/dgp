@@ -118,7 +118,7 @@ function tab(who) {
     'archivePublicStatus','archiveSendInspection','archiveDeliver','confirmAttachment','onlineApi','runOnlineApi','validate3','drainChecksBeforeLogout','archiveDrain','archiveFlush','archiveLocalInspections','statusText'
   ];
   const code=["'use strict';",
-   "const OPERATOR='Оператор',ADMIN='Администратор',onlineContext={},archiveRecordKey='q',registryRejectionKey='r';",
+   "const OPERATOR='Оператор',STATE_OPERATOR='Оператор с доступом к состоянию заявки',ADMIN='Администратор',onlineContext={},archiveRecordKey='q',registryRejectionKey='r';",
    "const archiveWritePaths=new Set(['/case','/cases/new','/cases/attach','/examples/repeat']),archiveSourceIds=new Set(),archiveCache=new Map(),archiveDeliveries=new Map(),archiveIdPattern=/^[a-f0-9-]{36}$/;",
    "let registryPull,registryPullToken='',registryReadAt=0,archiveMutations=0,operation=false,draft=null,writing=null,caseWrite=null,draftTimer,archivePump,archiveAgain=false,archiveForceNext=false;let db={};",
    between('const recordFields =','function queueInspection('),between('const onlineStage1 =','const onlineContext ='),between('const resTypes =','let clockSkew='),
@@ -188,3 +188,41 @@ assert.equal(fx.db.prepare('select count(*) AS n from dgp_checks').get().n,1);
 assert.equal(fx.db.prepare('select count(*) AS n from dgp_registry').get().n,1);
 assert.ok(a.controls.log.every(r=>r.status===200));
 console.log('PASS isolated client + Worker/SQLite: XML and two PDFs survive draft/accept/register/issue/finish/logout and download byte-for-byte; ACK loss followed by changed drafts/retry; offline logout blocked, successful signout revoked session; roles share same card/status, stale editor refused; one persistent case.');
+
+// A manually entered external number is shared with the XML import namespace. Separate
+// browser caches must retain both the inactive original and its re-registered successor.
+fx.env.DGP_OPERATOR_2_PASSWORD=testPassword;
+const second=await account('operator-2'),special=tab(second),ordinary=tab(await account('operator'));
+const external='RSO-INTEGRATION-STATE/2026',internal='incoming-internal-0123';
+const body={resource,object:'Manual original',incoming:internal,serviceNumber:external,requestId:'manual-state-test-id'};
+const original=await ordinary.api('/cases/new',body);
+const own=original.state.cases.find(v=>v.uid===original.uid);
+assert.equal(own.serviceNumber,external);assert.equal(own.incoming,internal);
+const selected=(await special.read()).find(v=>v.uid===original.uid);
+const duplicate=await fx.call('POST','registry/service-number',second.token,{serviceNumber:external});
+assert.equal(duplicate.status,409);assert.equal((await duplicate.json()).code,'duplicate_service_number');
+await assert.rejects(special.api('/cases/new',{...body,requestId:'different-client-duplicate'}),e=>e.status===409);
+const button={},issue={isConnected:true},dialog={addEventListener(){},removeEventListener(){}};
+Object.assign(special.ctx,{dlg:dialog,modal(){},pairs(){return ''},button(){return ''},
+  $:sel=>sel==='#inactiveConfirm'?button:issue,intakeServiceNumber:c=>c.serviceNumber});
+runInContext(getFn('staffFetch')+'\n'+getFn('askDeactivateCase'),special.ctx);
+special.ctx.askDeactivateCase(selected);
+assert.equal(typeof button.onclick,'function');await button.onclick();assert.equal(issue.textContent,undefined);
+for(const browser of [ordinary,special,b,o]){
+  const inactive=(await browser.read()).find(v=>v.uid===original.uid);
+  assert.equal(browser.ctx.statusText(inactive),'Неактивна');assert.ok(inactive._registryReadOnly);
+  assert.equal(inactive.serviceNumber,external);assert.equal(inactive.object,'Manual original');
+}
+assert.equal((await fx.call('POST','registry/service-number',second.token,{serviceNumber:external})).status,200);
+const replacement=await ordinary.api('/cases/new',{...body,object:'Replacement'});
+assert.notEqual(replacement.uid,original.uid);
+for(const browser of [ordinary,special,b,o,tab(await account('observer'))]){
+  const cards=(await browser.read()).filter(v=>v.serviceNumber===external);
+  assert.equal(cards.length,2);
+  assert.equal(cards.find(c=>c.uid===original.uid)._registryInactive,true);
+  const active=cards.find(c=>c.uid===replacement.uid);
+  assert.ok(!active._registryInactive);assert.equal(active.object,'Replacement');
+}
+const withoutExplicit=await ordinary.api('/cases/new',{resource,object:'Manual fallback',incoming:'RSO-only-test',requestId:'fallback-case-token'});
+assert.equal(withoutExplicit.state.cases.find(c=>c.uid===withoutExplicit.uid).serviceNumber,'RSO-only-test');
+console.log('PASS manual ServiceNumber and incoming fallback, server uniqueness across clients, status-role confirmation, read-only inactive case and same-number re-registration visible in independent sessions.');

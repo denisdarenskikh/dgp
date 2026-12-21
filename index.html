@@ -177,7 +177,7 @@ dialog.wide{width:min(635px,94%)}.btn[disabled]{opacity:.47;cursor:default}
 .inbox select.assignee{width:100%;max-width:clamp(140px,14vw,320px)}
 .cases td.emp{max-width:clamp(125px,14vw,360px)}
 .cases .rowres{white-space:normal}
-.inbox .caseobject{max-width:clamp(165px,21vw,700px)}
+.inbox .caseobject{max-width:clamp(165px,21vw,700px);overflow-wrap:anywhere}
 @media(min-width:1600px){
  .toolbar .search{max-width:42%}.toolbar select{max-width:280px}
  .inbox th,.inbox td{padding-inline:clamp(14px,1vw,30px)}
@@ -1094,7 +1094,7 @@ dialog.exampleReaderDialog{width:min(980px,96vw)}
 @media(max-width:600px){.history-fields{grid-template-columns:minmax(110px,40%) 1fr}.history-panel{min-width:0}.history-scroll td,.history-scroll th{padding:8px}.history-scroll{overflow:auto}}
 </style>
 <style>.role-entry{display:grid;place-items:start center;padding-block:clamp(2rem,8vh,6rem)}.role-entry .panel{width:min(27rem,100%);box-sizing:border-box}.role-entry h1{font-size:clamp(1.7rem,4vw,2.1rem)}html[data-online] .role-locked #siteSecondary{display:none}.role-entry .btn{width:100%}#staffAdminForm [data-transfer][hidden]{display:none!important}</style>
-<style>.scheme-files{display:grid;gap:.45rem;margin-top:.5rem;padding:.8rem;border:1px solid var(--line);border-radius:.7rem}.scheme-files strong{overflow-wrap:anywhere}.scheme-files p{margin:0}.scheme-files button[hidden]{display:none!important}.scheme-files .actpair{display:flex;flex-wrap:wrap;gap:.5rem}#schemeUploadForm .scheme-approval{display:flex;align-items:flex-start;gap:.55rem;cursor:pointer}#schemeUploadForm .scheme-approval input[type=checkbox]{appearance:auto;display:inline-block;flex:0 0 1rem;width:1rem;height:1rem;min-height:0;padding:0;margin:.15rem 0 0;accent-color:var(--green,#087a5a)}.scheme-review-file{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin:.35rem 0}.scheme-review-file .btn,.scheme-review-file .scheme-path{overflow-wrap:anywhere;white-space:normal;min-width:0}.scheme-review-file .plain{margin-left:auto}.scheme-review-mark{color:var(--muted);font-size:.875rem}.scheme-review-file[data-removed=true] .scheme-path{text-decoration:line-through}#schemeUploadForm [hidden]{display:none!important}#schemeUploadForm .scheme-approval span{flex:1;min-width:0}</style>
+<style>.scheme-files{display:grid;gap:.45rem;margin-top:.5rem;padding:.8rem;border:1px solid var(--line);border-radius:.7rem}.scheme-files strong{overflow-wrap:anywhere}.scheme-files p{margin:0}.scheme-files button[hidden]{display:none!important}.scheme-files .actpair{display:flex;flex-wrap:wrap;gap:.5rem}.scheme-review-file{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin:.35rem 0}.scheme-review-file .btn,.scheme-review-file .scheme-path{overflow-wrap:anywhere;white-space:normal;min-width:0}.scheme-review-file .plain{margin-left:auto}.scheme-review-mark{color:var(--muted);font-size:.875rem}.scheme-review-file[data-removed=true] .scheme-path{text-decoration:line-through}#schemeUploadForm [hidden]{display:none!important}</style>
 <style>
 #siteSecondary{display:none}
 html[data-online] #siteSecondary,#siteSecondary:has(#journalFooter:not([hidden])){display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:.45rem 1.25rem;border-top:1px solid var(--line);padding-block:.75rem 1rem;margin-top:1rem}
@@ -1292,7 +1292,7 @@ const day = n => df.format(n*1000);
 const clock = n => tf.format(n*1000);
 const stamp = n => day(n)+' в '+clock(n);
 const keyOf = s => s.trim().toLocaleLowerCase('ru').replace(/\s+/g,'');
-const openCase = c => c._registryReadOnly ? phase(c)>0 && phase(c)<4 : c.start!=null && !c.rejected && !c.end;
+const openCase = c => !c._registryInactive && (c._registryReadOnly ? phase(c)>0 && phase(c)<4 : c.start!=null && !c.rejected && !c.end);
 const isWaiting = c => c._registryReadOnly ? phase(c)===0 : !c.rejected && c.start==null;
 function phase(c){if(c._registryReadOnly&&Number.isInteger(c._archivedPhase))return c._archivedPhase;return c.rejected?-1:c.end!=null?4:c.checked!=null?3:c.saved!=null?2:c.start!=null?1:0}
 function visits(c){
@@ -1302,7 +1302,7 @@ function visits(c){
 function workStoppedAt(c){
  // A conclusion ends measured expert work even when its recipient is selected later.
  if(c.docNo)return c.docAt??c.end??c.rejected??c.checked??c.saved??c.start??c.received;
- return c.end??c.rejected??null;
+ return c.end??c.rejected??c._inactiveAt??null;
 }
 function times(c,t=now()){
  const parts=[0,0,0];
@@ -1403,7 +1403,7 @@ function paper(c) {
 }
 
 const groupNames={all:'Всего заявок',queue:'Ожидают решения',active:'В работе',finished:'Завершены',rejected:'Отклонены'};
-const groupOf=c=>c.rejected?'rejected':c.end?'finished':isWaiting(c)?'queue':'active';
+const groupOf=c=>c._registryInactive?'inactive':c.rejected?'rejected':c.end?'finished':isWaiting(c)?'queue':'active';
 const caseLink=c=>'#case/'+c.uid;
 const syncCaption='Актуализация реестра';
 function registryActions(){
@@ -1436,7 +1436,7 @@ function registry(){
  ${docs?'':`<div class="regviews"><div class="switchViews"><button data-do="viewMain" aria-pressed="${registryMode==='main'}">${icon('list',17)}Заявки</button><button data-do="viewGeo" aria-pressed="${registryMode==='geo'}">${icon('search',17)}Идентификация</button></div><div class="geoTop"><span>${sourceName()}</span><a href="#refs/ksio" class="btn plain">${icon('book',17)}Открыть КСИО</a></div></div>`}
  <div class="toolbar"><div class="search">${icon('search',20)}<input autocomplete="off" type="search" id="q" value="${esc(filters.q)}" placeholder="Номер заявки или дела, имя папки, объект" aria-label="Найти заявку"></div>
  ${sel('res','Все ресурсы',db.resources,filters.res)}
- ${sel('status','Все статусы',[...(docs?[]:['Без исполнителя','Назначена',stages[0],stages[1]]),stages[2],'Завершённые','Проектный офис','Возвращено в РСО','Отклонена'],filters.status)}
+ ${sel('status','Все статусы',[...(docs?[]:['Без исполнителя','Назначена',stages[0],stages[1]]),stages[2],'Завершённые','Проектный офис','Возвращено в РСО','Отклонена',...(isOnlineWorkspace()?['Неактивна']:[])],filters.status)}
  ${button(docs?'Выгрузить':'Выгрузить заявки','export','export')}</div>
  <div id="results"></div></section></div>`;
  $('#q').oninput=e=>{filters.q=e.target.value;rows()};
@@ -1454,7 +1454,7 @@ function filtered(){
   if(!q)return true;
   if(cadKey(q)&&cadRows(c).some(n=>cadKey(n).includes(cadKey(q))))return true;
   if(byNumber)return c.number===q.padStart(5,'0');
-  return [c.number,c.base,c.incoming,c.id,c.docNo,c.object,c.address,c.applicant,c.resource,c.rso,c.category,...cadRows(c),c.checked?c.act:'',c.employee,c.checked?c.result:'',c.saved?matchAt(c,geo)?.act:''].some(s=>keyOf(String(s??'')).includes(q));
+  return [c.number,c.base,c.incoming,c.serviceNumber,c.id,c.docNo,c.object,c.address,c.applicant,c.resource,c.rso,c.category,...cadRows(c),c.checked?c.act:'',c.employee,c.checked?c.result:'',c.saved?matchAt(c,geo)?.act:''].some(s=>keyOf(String(s??'')).includes(q));
  });
  if(!filters.by)return selected;
  const value=c=>filters.by==='time'?times(c).total: c[filters.by]??'';
@@ -1478,14 +1478,15 @@ function queueRow(c){
  const inactive=!!c.rejected, waiting=isWaiting(c);
  const link=caseLink(c);
  const action=canAssign(c)?(c.employee?intakeActions(c):'<span class="waiting">Выберите сотрудника</span>'):status(c)+(inactive?'<small>'+stamp(c.rejected)+'</small>':'');
- const detail=c.id?'<b>'+esc(c.id)+'</b><small>'+esc(c.object)+'</small>':openCase(c)?'<a class="openwork" href="'+link+'">'+(ownCase(c)?'Внести данные':'Открыть заявку')+'</a>':'—';
+ const detail=c.id?'<b>'+esc(c.id)+'</b>':openCase(c)?'<a class="openwork" href="'+link+'">'+(ownCase(c)?'Внести данные':'Открыть заявку')+'</a>':'—';
  return `<tr data-open="${c.uid}" class="${inactive?'disabledrow':''}">
  <td data-col="Заявка"><a class="caseid basename" href="${link}">№ ${esc(c.number)}</a> · ${esc(c.resource)}<small>${esc(c.base).replaceAll('_','_<wbr>')}</small></td>
  <td data-col="Регистрация">${queueTime(c.received)}</td>
  <td data-col="Сотрудник МСР">${waiting?owner(c):esc(c.employee)}</td>
  <td data-col="Статус / решение">${action}</td>
  <td data-col="Начало работы" class="after">${queueTime(c.start)}</td>
- <td data-col="Дело / объект" class="after caseobject">${detail}</td>
+ <td data-col="Объект" class="caseobject"><span>${esc(c.object)||'—'}</span></td>
+ <td data-col="№ дела" class="after">${detail}</td>
  <td data-col="Время дела" class="after">${c.start==null?'—':inactive?fmt(times(c).total):timeCell(c)}</td>
  <td class="chev after">${inactive?'':icon('right',17)}</td></tr>`;
 }
@@ -1507,14 +1508,14 @@ function rows(){
  <td class="rest">${resource(c)}</td><td class="emp">${esc(c.employee)}</td>
  <td class="verdict">${esc(c.result)}${c.rejected?'<small>Заявка отклонена</small>':''}</td><td>${button('Открыть','paper-'+(isOnlineWorkspace()?c.uid:c.id),'doc','plain')}</td>
  <td class="chev">${icon('right',18)}</td></tr>`).join(''):data.map(queueRow).join('');
- const columns=docs?th('№ заключения','id')+th('Объект / Заявитель','object')+'<th>Ресурс / РСО</th><th class="emp">Сотрудник МСР</th><th>Результат сверки</th><th></th><th></th>':th('№ заявки / Ресурс','number')+th('Регистрация','received')+'<th>Сотрудник МСР</th><th>Статус / решение</th><th>Начало работы</th><th>№ дела / Объект</th>'+th('Время дела','time')+'<th></th>';
+ const columns=docs?th('№ заключения','id')+th('Объект / Заявитель','object')+'<th>Ресурс / РСО</th><th class="emp">Сотрудник МСР</th><th>Результат сверки</th><th></th><th></th>':th('№ заявки / Ресурс','number')+th('Регистрация','received')+'<th>Сотрудник МСР</th><th>Статус / решение</th><th>Начало работы</th>'+th('Объект','object')+'<th>№ дела</th>'+th('Время дела','time')+'<th></th>';
  $('#results').innerHTML=`${clear?'<div class="resetline">'+(filters.scope&&filters.scope!=='all'?groupNames[filters.scope]:'Применены фильтры')+button('Сбросить','clear','close','plain')+'</div>':''}
  ${geoView?identificationGrid(data):`<table class="${docs?'cases':'inbox'}"><thead><tr>${columns}</tr></thead><tbody>${body}</tbody></table>`}
  ${data.length?'':emptyQueue(docs,total)}
  <div class="tablefoot"><span>Показано ${data.length} из ${total}</span>${docs?'':geoView?'<span>Результаты фиксируются при завершении этапа 2</span>':keyLine()}</div>`;
 }
 function sourceInfo(c){
- const fields=[['Номер заявки',c.number],['Идентификатор заявки на mos.ru',xmlServiceNumber(c)],['Имя заявки в базе',c.base],['resource',c.resource],['Регистрация',stamp(c.received)],['employee',c.employee||'Не назначен']];
+ const fields=[['Номер заявки',c.number],[applicationServiceLabel(c),xmlServiceNumber(c)],['Имя заявки в базе',c.base],['resource',c.resource],['Регистрация',stamp(c.received)],['employee',c.employee||'Не назначен']];
  if(c.start!=null)fields.push(['Начало работы',stamp(c.start)]);
  if(c.rejected!=null)fields.push(['Отклонена',stamp(c.rejected)]);
  if(c.end!=null)fields.push(['Завершена',stamp(c.end)]);
@@ -1903,10 +1904,10 @@ function idForm(c){
  <a class="btn plain" href="#refs">Открыть справочники</a></details></section>`;
 }
 function identificationGrid(data){
- return '<table class="geoTable gridview dualGrid"><thead><tr><th>Заявка / дело</th><th>Кадастровые номера</th>'+geoHead()+'</tr></thead><tbody>'+data.map(c=>{
+ return '<table class="geoTable gridview dualGrid"><thead><tr><th>Заявка / дело</th><th>Объект</th><th>Кадастровые номера</th>'+geoHead()+'</tr></thead><tbody>'+data.map(c=>{
   const ready=c.saved!=null;
   const cadList=cadRows(c),numbers=cadList.map((v,i)=>'<span>'+(cadList.length>1?i+1+'. ':'')+(esc(v)||'—')+'</span>').join('');
-  return '<tr class="'+(c.rejected?'archived':'')+'" data-open="'+esc(c.uid)+'"><td><a href="'+caseLink(c)+'">'+esc(c.base)+'</a><small>'+esc(c.rejected?'Отклонена':c.id||statusText(c))+'</small></td><td data-col="Кадастровые номера"><div class="cadBulk">'+numbers+'</div></td>'+(ready?resultCells(c):'<td colspan="'+geoTitle.length+'" class="notStarted">'+(c.rejected?'Идентификация не проводилась':'Этап ещё не начат')+'</td>')+'</tr>';
+  return '<tr class="'+(c.rejected?'archived':'')+'" data-open="'+esc(c.uid)+'"><td><a href="'+caseLink(c)+'">'+esc(c.base)+'</a><small>'+esc(c.rejected?'Отклонена':c.id||statusText(c))+'</small></td><td data-col="Объект"><span>'+(esc(c.object)||'—')+'</span></td><td data-col="Кадастровые номера"><div class="cadBulk">'+numbers+'</div></td>'+(ready?resultCells(c):'<td colspan="'+geoTitle.length+'" class="notStarted">'+(c.rejected?'Идентификация не проводилась':'Этап ещё не начат')+'</td>')+'</tr>';
  }).join('')+'</tbody></table>';
 }
 function geoActions(action){
@@ -1931,18 +1932,19 @@ function geoActions(action){
 
 'use strict';
 // Сотрудник выбирает профиль в интерфейсе. Доступные действия определяет его роль.
-const OPERATOR='Оператор', VIEWER='Наблюдатель', ADMIN='Администратор', ROLES=[OPERATOR,VIEWER];
+const OPERATOR='Оператор', STATE_OPERATOR='Оператор с доступом к состоянию заявки', VIEWER='Наблюдатель', ADMIN='Администратор', ROLES=[OPERATOR,VIEWER];
 const roleHelp={
+ [STATE_OPERATOR]:'Ведёт проверки и может перевести заявку в неактивное состояние.',
  [ADMIN]:'Назначает роли сотрудникам МСР, управляет общими справочниками и может вести проверки.',
  [OPERATOR]:'Назначает ответственных, ведёт проверки, выдаёт заключения и просматривает журнал актуализаций.',
  [VIEWER]:'Просматривает заявки, заключения, аналитику и справочники. Не может брать заявки в работу или менять данные.'
 };
 function roleOf(name,data=db){
- return data?.staff?.includes(name)&&Object.hasOwn(data.roles,name)&&[OPERATOR,ADMIN].includes(data.roles[name])?data.roles[name]:VIEWER;
+ return data?.staff?.includes(name)&&Object.hasOwn(data.roles,name)&&[OPERATOR,STATE_OPERATOR,ADMIN].includes(data.roles[name])?data.roles[name]:VIEWER;
 }
-const canEdit=(data=db)=>isOnlineWorkspace()?!!data&&staffNow()?.name===data.employee&&[OPERATOR,ADMIN].includes(staffNow()?.role):roleOf(data?.employee,data)===OPERATOR;
+const canEdit=(data=db)=>isOnlineWorkspace()?!!data&&staffNow()?.name===data.employee&&[OPERATOR,STATE_OPERATOR,ADMIN].includes(staffNow()?.role):roleOf(data?.employee,data)===OPERATOR;
 const canSync=(data=db)=>canEdit(data)&&!standalone(),canExport=canEdit;
-const operators=(data=db)=>data.staff.filter(n=>[OPERATOR,ADMIN].includes(roleOf(n,data)));
+const operators=(data=db)=>data.staff.filter(n=>[OPERATOR,STATE_OPERATOR,ADMIN].includes(roleOf(n,data)));
 const unfinished=(name,data=db)=>data.cases.filter(c=>c.employee===name&&!c.rejected&&!c.end);
 const viewerActions=new Set(['profile','setprofile','refreshState','help','dismiss','all','active','queue','finished','rejected','clear','documents','stats','viewMain','viewGeo','geoNext','geoPrev','parcelNext','parcelPrev']);
 const operatorActions=new Set(['cadAdd','stageBack','parcelDialog','newStaff','paths','sync','journalReload','export','print','geoDialog','pickFolder','pickFiles','geoApply','add-resources','addref',
@@ -2801,7 +2803,7 @@ let operation=false, draft=null, writing=null, caseWrite=null, draftTimer, lastR
 function roleMayHandle(assigned,roles) {
  const session=staffNow();if(!session||!assigned)return false;
  const assignedRole=roles[assigned];
- return assignedRole===OPERATOR&&[OPERATOR,ADMIN].includes(session.role) || assignedRole===ADMIN&&session.role===ADMIN;
+ return [OPERATOR,STATE_OPERATOR].includes(assignedRole)&&[OPERATOR,STATE_OPERATOR,ADMIN].includes(session.role) || assignedRole===ADMIN&&session.role===ADMIN;
 }
 const ownCase=c=>canEdit()&&!!c&&!c._registryReadOnly&&(isOnlineWorkspace()?roleMayHandle(c.employee,db.roles):c.employee===db.employee);
 async function api(path,body){
@@ -2880,7 +2882,7 @@ setInterval(async()=>{
  }catch(e){if(db)toast(e.message)}finally{polling=false}
 },15000);
 function elapsedSecs(c,kind,t=now()){
- return Math.max(0,(kind==='wait'?(c.start??c.rejected??t):(workStoppedAt(c)??t))-c.received);
+ return Math.max(0,(kind==='wait'?(c.start??c.rejected??c._inactiveAt??t):(workStoppedAt(c)??t))-c.received);
 }
 function elapsed(c,kind){
  return `<span class="digits" data-elapsed="${c.uid}" data-kind="${kind}">${fmt(elapsedSecs(c,kind))}</span>`;
@@ -3757,10 +3759,15 @@ function onlineAssignFields(s,c,fields,stage,trim) {
  }
 }
 function xmlServiceNumber(c){
- // The mos.ru identifier always comes from XML; manually entered registry numbers are separate.
+ // ServiceNumber may be supplied manually when the application has no XML.
  return typeof intakeServiceNumber==='function'?intakeServiceNumber(c):c.serviceNumber||'';
 }
-function serviceNumberRow(c){return pairs([['Идентификатор заявки на mos.ru',xmlServiceNumber(c)]]);}
+function applicationServiceLabel(c){
+ return c.serviceNumber&&!intakePackage(c)?'Номер заявки РСО или mos.ru (ServiceNumber)':'Идентификатор заявки на mos.ru';
+}
+function serviceNumberRow(c){
+ return pairs([[applicationServiceLabel(c),xmlServiceNumber(c)]]);
+}
 function defaultDocumentBasis(c){
  const service=xmlServiceNumber(c);
  if(!c.docNo && (!c.basis || c.basis===c._defaultBasis))c.basis=service;
@@ -3769,14 +3776,14 @@ function defaultDocumentBasis(c){
 function onlineOperate(s,actor,body,values) {
  const c=s.cases.find(row=>row.num===body.num);
  onlineCheck(c,'Заявка не найдена.',404);
- onlineCheck(!c._registryReadOnly,'Эта историческая запись доступна для просмотра.',403);
+ onlineCheck(!c._registryReadOnly,c._registryInactive?'Неактивная заявка доступна для просмотра.':'Эта историческая запись доступна для просмотра.',403);
  if(intakeExample(c))Object.assign(c,{serviceNumber:intakeServiceNumber(c),packageId:intakePackage(c)});
  onlineCheck(c.rev===body.rev,'Заявка уже изменена. Обновите страницу.',409);
  const stage=phase(c),op=body.op;
  onlineCheck(stage>=0&&stage<=3,'Изменение закрытой заявки недоступно.',409);
  if (op==='assign') {
   onlineCheck(stage===0&&(!c.employee||roleMayHandle(c.employee,s.roles)),'Назначение недоступно на текущем этапе.',409);
-  onlineCheck(s.staff.includes(body.employee)&&[OPERATOR,ADMIN].includes(s.roles[body.employee]),'Выберите действующего оператора.');
+  onlineCheck(s.staff.includes(body.employee)&&[OPERATOR,STATE_OPERATOR,ADMIN].includes(s.roles[body.employee]),'Выберите действующего оператора.');
   c.employee=body.employee;
  } else {
   const intakeCorrection=stage===0 && op==='draft' && !c.employee &&
@@ -3841,7 +3848,7 @@ function onlineOperate(s,actor,body,values) {
 }
 function canAttachCase(c,roles=db?.roles) {
  const signed=staffNow();
- return !!c && !c._registryReadOnly && !!signed && [OPERATOR,ADMIN].includes(signed.role) &&
+ return !!c && !c._registryReadOnly && !!signed && [OPERATOR,STATE_OPERATOR,ADMIN].includes(signed.role) &&
   (!c.employee || roleMayHandle(c.employee,roles||{}));
 }
 function caseIntakeData(intake) {
@@ -3867,7 +3874,7 @@ function onlineAttachCase(s,body,entry) {
 function onlineCreateCase(s,actor,body) {
  const token=onlineText(body.requestId,90,true);
  onlineCheck(/^[a-zA-Z0-9_-]{12,90}$/.test(token),'Обновите форму, чтобы добавить заявку.');
- const original=s.cases.find(c=>c.localRequestId===token);
+ const original=s.cases.find(c=>!c._registryInactive&&c.localRequestId===token);
  if(original){
   onlineCheck(!body.intake || original.packageId===body.intake.packageId,'Эта проверка уже создана. Дополнительные файлы можно прикрепить в её карточке.',409);
   return original;
@@ -3876,6 +3883,7 @@ function onlineCreateCase(s,actor,body) {
  onlineCheck(s.resources.includes(body.resource),'Выберите ресурс из справочника.');
  const data={origin:'manual',object,resource:body.resource,cads:body.cads??['']};
  for(const k of ['incoming','applicant','address','rso','category'])data[k]=onlineText(body[k]??'').trim();
+ if(!body.intake)data.serviceNumber=onlineText(body.serviceNumber||data.incoming).trim();
  onlineCheck(Array.isArray(data.cads) && data.cads.every(v=>typeof v==='string'&&v.length<=320),'Проверьте номера участков.');
  data.branch=({'Теплоснабжение':'ТС','Электроснабжение':'ЭС','Водоснабжение':'ВС','Водоотведение':'ВО'})[data.resource]||'';
  const t=onlineClock(),c=onlineExampleCase(data,onlineNextNum(s),t,s.staff.includes(actor)?actor:'');
@@ -3923,7 +3931,7 @@ function staffOverlay(s) {
   for(const key of ['employee','docAuthor','_workOwner'])if(c[key])c[key]=staffCanonicalName(c[key]);
   const row=staffRow(c.employee||'');
   const replacement=staffCanonicalName(row?.replacement);
-  if(row?.role===VIEWER&&replacement&&[OPERATOR,ADMIN].includes(roles[replacement])&&!c.end&&!c.rejected){
+  if(row?.role===VIEWER&&replacement&&[OPERATOR,STATE_OPERATOR,ADMIN].includes(roles[replacement])&&!c.end&&!c.rejected){
    if(c.docNo&&!c.docAuthor)c.docAuthor=c.employee;
    c.employee=replacement;c.rev++;
   }
@@ -3948,7 +3956,7 @@ async function staffFetch(path,method='GET',body,token='') {
 }
 function staffApplyPublic(data){
  if(!Array.isArray(data?.staff))throw Error('Некорректный ответ справочника сотрудников.');
- staffAccount.rows=data.staff.filter(x=>typeof x.name==='string'&&[OPERATOR,VIEWER,ADMIN].includes(x.role)).map(row=>{
+ staffAccount.rows=data.staff.filter(x=>typeof x.name==='string'&&[OPERATOR,STATE_OPERATOR,VIEWER,ADMIN].includes(x.role)).map(row=>{
   if(row.roleLogin!==staffAdminLogin)return row;
   return {...row,name:staffAdminName,previousNames:[...new Set([...(row.previousNames||[]),staffPreviousAdminName])]};
  });
@@ -4030,7 +4038,7 @@ function staffOnlinePanel(){
  });
  return '<section class="surface panel employees"><div class="flex titleline"><h2>Сотрудники МСР</h2>'+
    (admin?'<button class="btn plain" data-staff-add>Добавить сотрудника</button>':'')+'</div>'+
-   '<div class="accessKey"><span><b>Администратор</b>Назначает роли и обновляет общие справочники</span><span><b>Оператор</b>Ведёт проверки</span><span><b>Наблюдатель</b>Просматривает результаты</span></div>'+
+   '<div class="accessKey"><span><b>Администратор</b>Назначает роли и обновляет общие справочники</span><span><b>Оператор</b>Ведёт проверки</span><span><b>'+STATE_OPERATOR+'</b>Также может сделать заявку неактивной</span><span><b>Наблюдатель</b>Просматривает результаты</span></div>'+
    (signed?'<p>'+esc(signed.name)+' · '+esc(signed.role)+' <button class="btn plain" data-staff-logout>Выйти из системы</button></p><p role="status" data-signout-status></p>':'')+
    (staffAccount.issue?'<p role="status">'+esc(staffAccount.issue)+' <button class="btn plain" data-staff-reload>Обновить</button></p>':'')+
    '<ul class="refitems people">'+rows.join('')+'</ul></section>';
@@ -4057,10 +4065,10 @@ async function staffRepaint(savingForm=null){
 function staffEditForm(name){
  if(!staffHasAdmin())return;
  const adding=!name,row=name?staffRow(name):null,priorRole=row?.role||(name?roleOf(name):OPERATOR);
- const available=operators().filter(n=>n!==name&&[OPERATOR,ADMIN].includes(roleOf(n)));
+ const available=operators().filter(n=>n!==name&&[OPERATOR,STATE_OPERATOR,ADMIN].includes(roleOf(n)));
  modal(adding?'Новый сотрудник МСР':'Роль сотрудника МСР','<form id="staffAdminForm" class="stack" autocomplete="off">'+
    '<label class="field">ФИО сотрудника<input name="person" maxlength="90" value="'+esc(name||'')+'" required></label>'+
-   '<label class="field">Роль<select name="permission" '+(row?.roleLogin&&row.roleLogin!=='operator'?'disabled':'')+'>'+opt([ADMIN,OPERATOR,VIEWER],priorRole)+'</select></label>'+
+   '<label class="field">Роль<select name="permission" '+(row?.roleLogin&&!['operator','operator-2'].includes(row.roleLogin)?'disabled':'')+'>'+opt(row?.roleLogin==='operator-2'?[OPERATOR,STATE_OPERATOR,VIEWER]:[ADMIN,OPERATOR,STATE_OPERATOR,VIEWER],priorRole)+'</select></label>'+
    '<label class="field">Электронная почта<input type="email" name="email" maxlength="254" value="'+esc(row?.email||'')+'"></label>'+
    '<label class="field" data-transfer>Передать незавершённые дела<select name="replacement">'+opt(['',...available],'')+'</select></label>'+
    '<div class="accessError" role="alert"></div><button class="btn primary" type="submit">Сохранить</button></form>');
@@ -4116,7 +4124,7 @@ const recordFields = ('incoming object address applicant rso category cad resour
  'received start saved checked end rejected docAt idAt matchRow parcelRow geoVersion parcelVersion rejectStage '+
  'issuedOnce cads stageLog cadChecks match parcelMatch').split(' ');
 const recordEditor = () => {
- const who=staffNow();return who && [OPERATOR,ADMIN].includes(who.role) ? who : null;
+ const who=staffNow();return who && [OPERATOR,STATE_OPERATOR,ADMIN].includes(who.role) ? who : null;
 };
 function queueInspection(c,revision,values,store,attaching=false) {
  if(c._registryReadOnly)return null;
@@ -4162,18 +4170,21 @@ function mergeRegistry(rows,manifest,values,store) {
   const source=seeds.get(row.seed||row.check.source),seed=!!source && (row.seed===source.exampleId || source.num===row.check.localNumber);
   const service=row.snapshot?.serviceNumber?.trim().toLowerCase();
   let entry=ids.get(row.id), c=entry&&s.cases.find(v=>v.num===entry.num);
-  if(!c && seed)c=s.cases.find(v=>v._registrySeed===source.exampleId || v.exampleId===source.exampleId && (v.num===source.num || entries[v.num]?.check?.localNumber===source.num));
-  if(!c && service)c=s.cases.find(v=>v.serviceNumber?.trim().toLowerCase()===service && (!entries[v.num]||!seen.has(entries[v.num].id)));
+  if(!c && seed)c=s.cases.find(v=>(!entries[v.num]||!seen.has(entries[v.num].id)) && (v._registrySeed===source.exampleId || v.exampleId===source.exampleId && (v.num===source.num || entries[v.num]?.check?.localNumber===source.num)));
+  if(!c && service && !row.inactive)c=s.cases.find(v=>!v._registryInactive && !v.localRequestId && v.serviceNumber?.trim().toLowerCase()===service && (!entries[v.num]||!seen.has(entries[v.num].id)));
   if(c && !entry)entry=entries[c.num];
-  if(c && entry?.id===row.id && entry.savedRevision===entry.revision && entry.work?.base>=row.version && c._registryVersion>=row.version)continue;
+  if(c && entry?.id===row.id && entry.savedRevision===entry.revision && entry.work?.base>=row.version && c._registryVersion>=row.version && !!c._registryInactive===!!row.inactive)continue;
   const num=c?.num || (s.cases.some(v=>v.num===row.registryNumber)?onlineNextNum(s):row.registryNumber);
   const fields=row.snapshot||registryHistoricSnapshot(row,source);
   const previousRev=c?.rev||0,requestId=c?.localRequestId;
   // Replace the whole snapshot: returning to a previous stage may have removed match fields.
   const next={...fields,num,uid:'in'+num,rev:previousRev+1,_registryId:row.id,
-   _registryNumber:row.registryNumber,_registryVersion:row.version,_registryReadOnly:!row.snapshot,_registrySeed:seed?source.exampleId:null};
+   _registryNumber:row.registryNumber,_registryVersion:row.version,_registryReadOnly:!row.snapshot||!!row.inactive,_registryInactive:!!row.inactive,
+   _inactiveAt:row.inactiveAt?Math.floor(Date.parse(row.inactiveAt)/1000):null,_registrySeed:seed?source.exampleId:null};
   if(requestId)next.localRequestId=requestId;
   if(c && entry && entry.savedRevision<entry.revision){
+   // Apply a server deactivation even when this editor has a pending draft. Keep its conflict recovery data.
+   if(row.inactive&&!c._registryInactive){Object.assign(c,{_registryInactive:true,_registryReadOnly:true,_inactiveAt:next._inactiveAt});changed=true;}
    // Other signed-in roles read the last server version while this editor's local draft waits.
    if(c._registryConfirmed?._registryId!==row.id || c._registryConfirmed?._registryVersion!==row.version){
     c._registryConfirmed=next;c._pendingLogin??='';changed=true;
@@ -4539,7 +4550,7 @@ async function runOnlineApi(path, body) {
  const apply=()=>onlineTransaction(keys,writable,(values,store)=>{
   const s=values.state,actor=onlineActor(s);
   onlineCheck(s.schema===2 && s.sourceRevision===manifest.datasetRevision,'Изменилась редакция реестра. Обновите страницу.',409);
-  const canWrite=staffNow()?.name===actor&&[OPERATOR,ADMIN].includes(staffNow().role);
+  const canWrite=staffNow()?.name===actor&&[OPERATOR,STATE_OPERATOR,ADMIN].includes(staffNow().role);
   if (path==='/profile') {
    onlineCheck(body && s.staff.includes(body.name),'Сотрудник не найден.',404);
    onlineCheck(staffMayUseProfile(body.name),'Войдите под своей учётной записью для этого профиля.',403);
@@ -4560,7 +4571,7 @@ async function runOnlineApi(path, body) {
   let undo;
   if(tracksCheck){
    const current=body.num?s.cases.find(c=>c.num===body.num):path==='/cases/new'?
-    s.cases.find(c=>c.localRequestId===body.requestId):
+    s.cases.find(c=>!c._registryInactive&&c.localRequestId===body.requestId):
     s.cases.find(c=>c.exampleId===body.exampleId && !c.rejected && !c.end);
    const entry=current&&values[archiveRecordKey]?.[current.num];
    if(entry?.work?.serverArchive && entry.savedRevision<entry.revision){
@@ -5513,9 +5524,20 @@ async function intakeStoreLargeZip(entries){
   new Uint8Array(central.buffer,6,26).set(new Uint8Array(local.buffer,4,26));central.setUint32(42,offset,true);
   body.push(local.buffer,name,blob);directory.push(central.buffer,name);offset+=30+name.length+blob.size;dirSize+=46+name.length;
  }
- const end=new DataView(new ArrayBuffer(22));end.setUint32(0,0x06054b50,true);end.setUint16(8,entries.length,true);
- end.setUint16(10,entries.length,true);end.setUint32(12,dirSize,true);end.setUint32(16,offset,true);
- return new Blob([...body,...directory,end.buffer],{type:'application/zip'});
+ const count64=entries.length>=65535;
+ const tail=[];
+ if(count64){
+  const record=new DataView(new ArrayBuffer(56)),locator=new DataView(new ArrayBuffer(20));
+  record.setUint32(0,0x06064b50,true);record.setBigUint64(4,44n,true);
+  record.setUint16(12,45,true);record.setUint16(14,45,true);
+  record.setBigUint64(24,BigInt(entries.length),true);record.setBigUint64(32,BigInt(entries.length),true);
+  record.setBigUint64(40,BigInt(dirSize),true);record.setBigUint64(48,BigInt(offset),true);
+  locator.setUint32(0,0x07064b50,true);locator.setBigUint64(8,BigInt(offset+dirSize),true);locator.setUint32(16,1,true);
+  tail.push(record.buffer,locator.buffer);
+ }
+ const end=new DataView(new ArrayBuffer(22));end.setUint32(0,0x06054b50,true);end.setUint16(8,Math.min(entries.length,65535),true);
+ end.setUint16(10,Math.min(entries.length,65535),true);end.setUint32(12,dirSize,true);end.setUint32(16,offset,true);
+ return new Blob([...body,...directory,...tail,end.buffer],{type:'application/zip'});
 }
 async function intakePack(entries,compression='STORE'){
  if(entries.reduce((sum,f)=>sum+f.size,0)>16*1024*1024)return intakeStoreLargeZip(entries);
@@ -5884,8 +5906,14 @@ async function schemeRequest(path,options){
  return response;
 }
 async function schemeFiles(name){
- const result=await schemeRequest('sets?scheme='+encodeURIComponent(name));
- return result.json();
+ const path='sets?scheme='+encodeURIComponent(name);
+ const set=await (await schemeRequest(path+'&offset=0')).json();
+ let next=set.next;
+ while(next!=null){
+  const part=await (await schemeRequest(path+'&revision='+set.revision+'&offset='+next)).json();
+  set.files.push(...part.files);next=part.next;
+ }
+ return set;
 }
 function schemeStaticSet(name){
  return onlineExamplesData?.materials?.find(m=>m.shortName===name&&m.files?.length);
@@ -5945,7 +5973,7 @@ async function schemeDownloadDocs(name,report,knownSet){
   if(!demo)throw Error('Для этого КСИО папка документов пока пуста.');
   files=demo.files.map(f=>({path:f.title,load:()=>onlineSource(f.url)}));
  }
- if(set.files.length && files.reduce((total,f)=>total+f.size,0)>16*1024*1024){
+ if(set.files.length && (files.length>=65535||files.reduce((total,f)=>total+f.size,0)>16*1024*1024)){
   const entries=files.map((f,i)=>({path:folder+'/'+f.path,size:f.size,read:async()=>{
    report('Подготовка архива · файл '+(i+1)+' из '+files.length);
    const response=await f.load();if(!response.ok)throw Error('Файл комплекта недоступен.');return response.blob();
@@ -5956,7 +5984,7 @@ async function schemeDownloadDocs(name,report,knownSet){
  for(const [i,f] of files.entries()){
   report('Подготовка архива · файл '+(i+1)+' из '+files.length);
   const response=await f.load();if(!response.ok)throw Error('Файл комплекта недоступен.');
-  zip.file(folder+'/'+f.path,await response.arrayBuffer());
+  zip.file(folder+'/'+f.path,await response.arrayBuffer(),{createFolders:false});
  }
  return {blob:await zip.generateAsync({type:'blob',compression:'STORE'}),name:folder+(set.files.length?'':'_учебный')+'.zip'};
 }
@@ -5991,7 +6019,6 @@ function schemeSafePath(path){
 const schemeUploadLimit=300*1024*1024,schemeChunkSize=8*1024*1024;
 const schemeLimitMessage='Общий размер комплекта не должен превышать 300 МБ';
 function checkSchemeLimits(entries){
- if(entries.length>64)throw Error('В комплекте может быть до 64 документов.');
  if(entries.some(f=>!Number.isSafeInteger(f.size)||f.size<=0))throw Error('Выберите непустые файлы.');
  if(entries.reduce((s,f)=>s+f.size,0)>schemeUploadLimit)throw Error(schemeLimitMessage);
 }
@@ -6001,7 +6028,6 @@ async function schemeFileChoices(list){
   if(/\.zip$/i.test(raw.name)){
    const Zip=await schemeZipLibrary(),z=await Zip.loadAsync(await raw.arrayBuffer());
    const all=Object.values(z.files);
-   if(all.length>256)throw Error('В этом архиве слишком много файлов.');
    for(const f of all){
     if(f.dir)continue;
     if(f.name!==f.unsafeOriginalName||!schemeSafePath(f.name))throw Error('Удалите из архива посторонние файлы. Разрешены только технические PDF и TXT.');
@@ -6075,32 +6101,37 @@ async function schemeUploadDocument(file,headers,progress){
  }
  return {path:file.path,sha,size:blob.size,type};
 }
+// Upload the manifest in transport batches so the folder can grow independently of request size.
+async function schemeSaveComposition(scheme,baseRevision,keep,files,headers){
+ const put=(path,value)=>schemeRequest(path,{method:'PUT',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(value)});
+ const all=keep.concat(files);
+ const batchSize=24;
+ if(all.length<=batchSize)return (await put('sets',{scheme,baseRevision,keep,files})).json();
+ const id=await intakeHash(new TextEncoder().encode(JSON.stringify([scheme,baseRevision,all])));
+ const path='drafts/'+id;
+ const draft=await (await put(path,{scheme,baseRevision})).json();
+ for(let offset=draft.count;offset<all.length;offset+=batchSize){
+  await put(path+'/items/'+offset,all.slice(offset,offset+batchSize));
+ }
+ return (await put(path+'/publish',{count:all.length})).json();
+}
 function schemeUpload(name,set,examples=[]){
  const saved=set.files.length?set.files:examples,editing=saved.length>0;
  const title=editing?'Изменить состав комплекта':'Загрузить комплект документов';
- const approval=editing?'Я проверил(а) каждый новый документ и разрешаю доступ пользователям системы. Новые документы не содержат заявок, персональных данных, переписки или исходных Excel.':'Я проверил(а) каждый документ и разрешаю доступ пользователям системы. Комплект не содержит заявок, персональных данных, переписки или исходных Excel.';
  modal(title,'<form id="schemeUploadForm" class="stack"><h3>'+esc(name)+'</h3>'+
   (editing?'<p>Вы можете добавить новые документы и удалить ненужные. Остальные документы останутся в папке</p><section><h4>Сохранённые документы</h4><div id="schemeSaved"></div></section>':'')+
-  '<section>'+(editing?'<h4>Новые документы</h4>':'')+'<p>Выберите технические PDF/TXT или ZIP с такими документами. До 64 документов. До 300 МБ на комплект.</p>'+
-  '<label class="field">Выбрать файлы<input type="file" name="files" multiple accept=".zip,.txt,.pdf"></label><div id="schemeReview"></div>'+
-  '<p id="schemeRemaining" aria-live="polite"></p><p id="schemeReviewHint" hidden>Подтвердите проверку комплекта</p></section>'+
-  '<label class="scheme-approval"><input type="checkbox" name="approved"><span>'+approval+'</span></label>'+
+  '<section>'+(editing?'<h4>Новые документы</h4>':'')+'<p>Выберите технические PDF/TXT или ZIP с такими документами. До 300 МБ на комплект.</p>'+
+  '<label class="field">Выбрать файлы<input type="file" name="files" multiple accept=".zip,.txt,.pdf"></label><div id="schemeReview"></div></section>'+
   '<p role="status" id="schemeUploadStatus"></p><button type="submit" class="btn primary" disabled>'+(editing?'Сохранить изменения':'Сохранить общий комплект')+'</button></form>',button('Закрыть','dismiss'),true);
  const form=$('#schemeUploadForm'),panel=$('#schemeReview'),savedPanel=$('#schemeSaved'),status=$('#schemeUploadStatus'),save=form.querySelector('button[type=submit]');
- const input=form.elements.namedItem('files'),approved=form.elements.namedItem('approved');
- const remaining=$('#schemeRemaining'),hint=$('#schemeReviewHint'),removed=new Set(),reviewed=new Set();
+ const input=form.elements.namedItem('files');
+ const removed=new Set();
  let list=[],pending=0,selection=Promise.resolve(),saving=false;
  const retained=()=>saved.filter(f=>!removed.has(f));
  const key=f=>f.path.split('/').pop().normalize('NFC').toLowerCase();
  function validate(){
-  const unopened=list.length-reviewed.size;
-  remaining.textContent=list.length?'Осталось открыть '+unopened+' из '+list.length+' документов':'';
-  hint.hidden=!list.length||unopened>0||approved.checked;
-  approved.closest('label').hidden=editing&&!list.length;
-  approved.disabled=saving||!list.length||unopened>0;
-  save.disabled=saving||pending>0||(!removed.size&&!list.length)||(list.length>0&&(unopened>0||!approved.checked));
+  save.disabled=saving||pending>0||(!removed.size&&!list.length);
  }
- approved.onchange=validate;
  function fileRow(panel){
   const row=document.createElement('div');row.className='scheme-review-file';panel.append(row);return row;
  }
@@ -6132,7 +6163,6 @@ function schemeUpload(name,set,examples=[]){
    const row=fileRow(panel),read=document.createElement('button');
    read.type='button';read.className='btn';read.textContent=f.path+' · '+Math.ceil(f.size/1024).toLocaleString('ru-RU')+' КБ';
    row.append(read);
-   if(!reviewed.has(f))mark(row,'Требуется просмотр');
    read.onclick=async()=>{
     const preview=window.open('about:blank','_blank');
     if(!preview){status.textContent='Разрешите открыть вкладку и нажмите на документ снова.';return;}
@@ -6142,10 +6172,9 @@ function schemeUpload(name,set,examples=[]){
      if(preview.closed)return;
      const url=URL.createObjectURL(blob.slice(0,blob.size,mime));preview.location.replace(url);
      setTimeout(()=>URL.revokeObjectURL(url),600000);
-     if(list.includes(f)&&form.isConnected&&!saving){reviewed.add(f);render();validate();}
     }catch(err){preview.close();status.textContent=err.message;}
    };
-   rowAction(row,'Убрать','Убрать '+f.path,()=>{list=list.filter(doc=>doc!==f);reviewed.delete(f);approved.checked=false;render();validate();});
+   rowAction(row,'Убрать','Убрать '+f.path,()=>{list=list.filter(doc=>doc!==f);render();validate();});
   }
  }
  renderSaved();validate();
@@ -6163,7 +6192,7 @@ function schemeUpload(name,set,examples=[]){
      else{additions.push(f);names.add(key(f));}
     }
     checkSchemeLimits([...kept,...list,...additions]);
-    if(additions.length){list.push(...additions);approved.checked=false;render();}
+    if(additions.length){list=list.concat(additions);render();}
     status.textContent=duplicates.length?'Документы с таким именем уже есть в комплекте: '+duplicates.join(', ')+'. Совпадающие файлы пропущены.':'';
    }catch(err){if(form.isConnected)status.textContent=err.message;}
    finally{pending--;validate();}
@@ -6185,8 +6214,7 @@ function schemeUpload(name,set,examples=[]){
     progress(0);items.push(await schemeUploadDocument(f,headers,progress));uploaded+=f.size;
    }
    status.textContent='Сохраняем состав комплекта…';
-   const response=await schemeRequest('sets',{method:'PUT',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({scheme:name,files:items,keep,baseRevision:set.revision,publicReview:items.length>0})});
-   const result=await response.json();
+   const result=await schemeSaveComposition(name,set.revision,keep,items,headers);
    await schemeManager(name,{revision:result.revision,files:[...keep,...items]});toast('Состав комплекта сохранён.');
    document.querySelectorAll('[data-scheme-row]').forEach(row=>{if(row.dataset.schemeRow===name)void schemeDescribe(row);});
   }catch(err){status.textContent=err.message;}
@@ -6602,20 +6630,27 @@ async function v8ShowGeometry(kind,chunkIndex,cad){
 function v8NewCase(){
  if(!canEdit())return;
  const id=typeof crypto.randomUUID==='function'?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
- modal('Добавить заявку',`<form id="v8NewCase" class="stack"><label class="field">Ресурс<select name="resource" required>${opt(db.resources,'','Выберите ресурс')}</select></label><label class="field">Объект<input name="object" required maxlength="320" placeholder="Наименование объекта"></label><label class="field">Входящий номер<input name="incoming" maxlength="320"></label><label class="field">Кадастровые номера<textarea name="cads" rows="2" placeholder="По одному номеру в строке"></textarea></label>${isOnlineWorkspace()?attachmentPicker():''}<p role="status"></p><p class="accessError" role="alert"></p></form>`,button('Отмена','dismiss')+'<button type="submit" form="v8NewCase" class="btn primary">Добавить заявку</button>');
+ modal('Добавить заявку',`<form id="v8NewCase" class="stack"><label class="field"><span>Ресурс <b aria-hidden="true">*</b></span><select name="resource" required>${opt(db.resources,'','Выберите ресурс')}</select></label><label class="field"><span>Объект <b aria-hidden="true">*</b></span><input name="object" required maxlength="320" placeholder="Наименование объекта"></label><label class="field">Входящий номер<input name="incoming" maxlength="320"></label>${isOnlineWorkspace()?'<label class="field">Номер заявки РСО или mos.ru (ServiceNumber)<input name="serviceNumber" maxlength="320"><small>С XML номер берётся из файла. При ручном вводе можно указать номер здесь или в поле «Входящий номер».</small></label>':''}<label class="field">Кадастровые номера (необязательно)<textarea name="cads" rows="2" placeholder="По одному номеру в строке"></textarea></label>${isOnlineWorkspace()?attachmentPicker():''}<p role="status"></p><p class="accessError" role="alert"></p></form>`,button('Отмена','dismiss')+'<button type="submit" form="v8NewCase" class="btn primary">Добавить заявку</button>');
  const form=$('#v8NewCase');
- let preparedSelection,uploaded;
+ let preparedSelection,uploaded,verifiedNumber;
  bindAttachmentForm(form,async(files,data,message)=>{
   const cads=data.cads.split(/[\n;,]+/u).map(n=>n.trim()).filter(Boolean);
   const body={...data,object:data.object.trim(),incoming:data.incoming.trim(),requestId:id,cads};
+  const manual=(data.serviceNumber||'').trim();
   if(files.length){
    if(files!==preparedSelection){
-    uploaded=await intakeAttachFiles(files,'','',null,intakeVerifyNumber);
+    uploaded=await intakeAttachFiles(files,'',manual,null,intakeVerifyNumber);
     preparedSelection=files;
    }
+   onlineCheck(!manual||manual===uploaded.serviceNumber,'Введённый ServiceNumber отличается от номера в XML. Проверьте номер или выберите другой файл.');
    body.intake={packageId:uploaded.packageId,serviceNumber:uploaded.serviceNumber,applicationDate:uploaded.applicationDate};
    if(!cads.length)body.cads=uploaded.cads||[];
    message.textContent='Добавляем заявку с выбранными файлами…';
+  }else if(isOnlineWorkspace()){
+   body.serviceNumber=manual||body.incoming;
+   if(body.serviceNumber && verifiedNumber!==body.serviceNumber){
+    await intakeVerifyNumber(body.serviceNumber);verifiedNumber=body.serviceNumber;
+   }
   }
   const response=await api('/cases/new',body);
   useState(response.state);
@@ -6808,11 +6843,13 @@ function stat(title,value,ic,col,act=''){
  const tag=act?'button':'div';return `<${tag} class="metric ${act&&filters.scope===act?'chosen':''}" ${act?'data-do="'+act+'"':''}><span class="tile ${col}">${icon(ic,25)}</span><span><span class="mtitle">${title}</span><strong>${value}</strong></span></${tag}>`
 }
 function statusText(c){
+ if(c._registryInactive)return 'Неактивна';
  if(c.rejected)return 'Отклонена';
  if(isWaiting(c))return c.employee?'Назначена':'Без исполнителя';
  return !c.end?stages[phase(c)-1]:c.route===routes[0]?'Возвращено в РСО':'Проектный офис';
 }
 function status(c){
+ if(c._registryInactive)return '<span class="status closed">'+icon('close',16)+'Неактивна</span>';
  if(c.rejected)return '<span class="status closed">'+icon('close',16)+'Отклонена</span>';
  if(isWaiting(c))return '<span class="status violet">'+icon('clock',16)+statusText(c)+'</span>';
  const k=phase(c)<4?0:c.route===routes[0]?1:2;return '<span class="status '+['blue','orange','green'][k]+'">'+icon(['clock','return','send'][k],16)+statusText(c)+'</span>'}
@@ -6917,6 +6954,49 @@ function completed(c){
  <h3>Сопоставление с КСИО</h3>${decision(c)}</section>`
 }
 function card(c){
+ renderCaseCard(c);
+ if(!isOnlineWorkspace())return;
+ const head=main.querySelector('.pagehead');
+ if(!head)return;
+ if(c._registryInactive){
+  const note=document.createElement('p');
+  note.className='notice';note.textContent='Заявка неактивна. Карточка и результаты доступны для просмотра.';
+  head.after(note);return;
+ }
+ if(staffNow()?.role!==STATE_OPERATOR||!c._registryId)return;
+ const action=document.createElement('button');
+ action.type='button';action.className='btn';action.textContent='Сделать заявку неактивной';
+ head.append(action);
+ action.onclick=()=>askDeactivateCase(c);
+}
+function askDeactivateCase(c){
+ if(operation||c._registryInactive||staffNow()?.role!==STATE_OPERATOR)return;
+ const number=intakeServiceNumber(c)||c.incoming;
+ modal('Сделать заявку неактивной?',pairs([['Номер заявки',c.number],['Номер РСО / mos.ru',number],['Объект',c.object]])+
+  '<p>Карточка, файлы и результаты сохранятся для просмотра. Номер можно будет использовать при регистрации новой заявки.</p>'+
+  '<p class="accessError" role="alert" id="inactiveIssue"></p>',button('Отмена','dismiss')+
+  '<button type="button" class="btn destructive" id="inactiveConfirm">Сделать неактивной</button>');
+ const confirm=$('#inactiveConfirm'),issue=$('#inactiveIssue');
+ confirm.onclick=async()=>{
+  if(operation)return;
+  const pendingDraft=!!(draft||writing||caseWrite);
+  operation=true;archiveMutations++;confirm.disabled=true;
+  const prevent=e=>e.preventDefault();
+  dlg.addEventListener('cancel',prevent);
+  try{
+   await flushDrafts();if(caseWrite)await caseWrite;
+   const version=pendingDraft?await onlineTransaction(['state'],false,({state})=>state.cases.find(x=>x._registryId===c._registryId)?._registryVersion):c._registryVersion;
+   await staffFetch('/api/registry/'+encodeURIComponent(c._registryId)+'/inactive','POST',{version},staffNow()?.token);
+   await refreshRegistry(await onlineManifest(),true);
+   await refreshState();toast('Заявка переведена в статус «Неактивна».');
+  }catch(err){
+   if(err.status===409){
+    registryReadAt=0;await refreshState().catch(()=>{});toast(err.message);
+   }else if(issue.isConnected)issue.textContent=err.message;
+  }finally{operation=false;archiveMutations--;confirm.disabled=false;dlg.removeEventListener('cancel',prevent);}
+ };
+}
+function renderCaseCard(c){
  const p=phase(c),view=selectedCaseStage(c);
  if(view<reachedCaseStage(c)||(c.rejected&&location.hash.includes('?stage=')))return historyStageCard(c,view);
  if(c.rejected)return rejectedCard(c);
@@ -6952,8 +7032,8 @@ function card(c){
 
 }
 function duplicate(c){
- const other=c.incoming.trim()&&db.cases.find(x=>x!==c&&keyOf(x.incoming)===keyOf(c.incoming));
- $('#dup').innerHTML=other?callout('Идентификатор совпадает с другой заявкой. При повторном поступлении будет создано отдельное дело. <a href="#case/'+other.uid+'">Открыть заявку '+esc(other.id||other.base)+'</a>','warn'):'';
+ const other=c.incoming.trim()&&db.cases.find(x=>x!==c&&!x._registryInactive&&keyOf(x.incoming)===keyOf(c.incoming));
+ $('#dup').innerHTML=other?callout('Входящий идентификатор совпадает с другой активной заявкой. <a href="#case/'+other.uid+'">Открыть заявку '+esc(other.id||other.base)+'</a>','warn'):'';
  $('#'+caseFieldId(c,'incoming')).setCustomValidity('');
 }
 function validForm(){

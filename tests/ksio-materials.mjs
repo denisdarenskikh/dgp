@@ -61,7 +61,7 @@ const ctx=createContext({
 });
 runInContext([getFn('schemeFolder'),getFn('intakeHash'),getFn('intakeStoreLargeZip'),
   'const intakeChunkSize=8*1024*1024;',source('function schemeSafePath(','function schemeDrawPicker('),
-  getFn('schemeDownloadDocs'),getFn('schemeUploadDocument')].join('\n'),ctx);
+  getFn('schemeDownloadDocs'),getFn('schemeUploadDocument'),getFn('schemeFiles'),getFn('schemeSaveComposition')].join('\n'),ctx);
 function raw(name,bytes){return new File([bytes],name)}
 async function upload(file){return ctx.schemeUploadDocument(file,{},()=>{})}
 async function uploadSmall(name,content){
@@ -113,19 +113,18 @@ class Element {
   replaceChildren(...nodes){this.children=nodes}
   setAttribute(name,value){this[name]=value}
 }
-let form,save,input,approved,panel,savedPanel,status,remaining,hint,closedPopups=0,confirmAnswer=true,lastConfirm='',savedFolder;
-const dlg={open:true,querySelectorAll:()=>[save,input,approved].filter(x=>!x.disabled),addEventListener(){},removeEventListener(){}};
+let form,save,input,panel,savedPanel,status,closedPopups=0,confirmAnswer=true,lastConfirm='',savedFolder;
+const dlg={open:true,querySelectorAll:()=>[save,input].filter(x=>!x.disabled),addEventListener(){},removeEventListener(){}};
 const nodes=new Map();
 function modal(title,html){
   if(form)form.isConnected=false;
   dlg.open=true;nodes.clear();savedFolder=null;
   for(const [,id] of html.matchAll(/id="([^"]+)"/g))nodes.set('#'+id,new Element());
   form=nodes.get('#schemeUploadForm');form.title=title;form.html=html;
-  save=new Element('button');input=new Element('input');approved=new Element('input');approved.checked=false;
-  const label=new Element('label');approved.closest=()=>label;
-  form.querySelector=()=>save;form.elements={namedItem:n=>({files:input,approved}[n])};
+  save=new Element('button');input=new Element('input');
+  form.querySelector=()=>save;form.elements={namedItem:n=>({files:input}[n])};
   panel=nodes.get('#schemeReview');savedPanel=nodes.get('#schemeSaved');status=nodes.get('#schemeUploadStatus');
-  hint=nodes.get('#schemeReviewHint');remaining=nodes.get('#schemeRemaining');
+  assert.doesNotMatch(form.html,/checkbox|schemeReviewHint|schemeRemaining|64 документ|Требуется просмотр/);
 }
 Object.assign(ctx,{
   modal,dlg,$:selector=>nodes.get(selector),esc:s=>s,button:()=>'',toast(){},archiveMutations:0,
@@ -143,24 +142,21 @@ function pick(...files){
 }
 const sample=name=>raw(name,'Учебный документ '+name);
 const submit=()=>form.onsubmit({preventDefault(){}});
-const markCount=()=>panel.children.filter(row=>row.children.some(n=>n.tag==='span'&&n.textContent==='Требуется просмотр')).length;
 const clickReview=i=>panel.children[i].children[0].onclick();
 const toggleRemove=i=>savedPanel.children[i].children.at(-1).onclick();
-const accept=()=>{assert.equal(approved.disabled,false);approved.checked=true;approved.onchange()};
 const name='Editor — ВЖ128БВ';
 ctx.schemeUpload(name,await set(name));assert.equal(form.title,'Загрузить комплект документов');assert.equal(save.disabled,true);
-await pick(sample('Первый.txt'));await clickReview(0);popup.close();assert.equal(closedPopups,1);
-await pick(sample('Второй.txt'));assert.equal(markCount(),1);assert.equal(remaining.textContent,'Осталось открыть 1 из 2 документов');
-assert.equal(save.disabled,true);await clickReview(1);assert.equal(hint.hidden,false);accept();assert.equal(hint.hidden,true);
+await pick(sample('Первый.txt'));assert.equal(save.disabled,false);await clickReview(0);popup.close();assert.equal(closedPopups,1);
+await pick(sample('Второй.txt'));assert.equal(panel.children.length,2);assert.equal(save.disabled,false);
 await submit();assert.equal(savedFolder.files.length,2);
-ctx.schemeUpload(name,await set(name));assert.equal(form.title,'Изменить состав комплекта');assert.ok(form.html.includes('каждый новый документ'));
+ctx.schemeUpload(name,await set(name));assert.equal(form.title,'Изменить состав комплекта');assert.ok(form.html.includes('Новые документы'));
 assert.equal(save.disabled,true);await pick(sample('первый.TXT'));assert.match(status.textContent,/уже есть/);assert.equal(panel.children.length,0);
 toggleRemove(0);assert.ok(savedPanel.children[0].children.some(n=>n.textContent==='Будет удалён'));assert.equal(save.disabled,false);
 toggleRemove(0);assert.equal(save.disabled,true);
 toggleRemove(1);confirmAnswer=false;await submit();assert.match(lastConfirm,/Второй.txt/);assert.equal(form.isConnected,true);assert.equal((await set(name)).files.length,2);
 form.isConnected=false;dlg.open=false;ctx.schemeUpload(name,await set(name));assert.equal(save.disabled,true);assert.equal(savedPanel.children.length,2);
 toggleRemove(1);confirmAnswer=true;await submit();assert.equal(savedFolder.files.length,1);assert.equal((await set(name)).files[0].path,'Первый.txt');
-ctx.schemeUpload(name,await set(name));await pick(sample('Третий.txt'));await clickReview(0);accept();
+ctx.schemeUpload(name,await set(name));await pick(sample('Третий.txt'));
 const failure=ctx.schemeRequest;ctx.schemeRequest=async()=>{throw Error('Соединение прервано')};
 await submit();ctx.schemeRequest=failure;assert.match(status.textContent,/Соединение прервано/);assert.equal(form.isConnected,true);
 assert.equal((await set(name)).files.length,1);await submit();assert.equal((await set(name)).files.length,2);
@@ -170,8 +166,8 @@ for(const deleting of [false,true]){
   await reseed();
   ctx.schemeUpload(scheme,await set());assert.equal(savedPanel.children.length,7);
   if(deleting)toggleRemove(2);
-  await pick(sample('Новый-А.txt'));await clickReview(0);popup.close();
-  await pick(sample('Новый-Б.txt'));assert.equal(markCount(),1);await clickReview(1);accept();
+  await pick(sample('Новый-А.txt'));
+  await pick(sample('Новый-Б.txt'));assert.equal(save.disabled,false);
   await submit();assert.equal(savedFolder.files.length,deleting?8:9);
   if(deleting)assert.ok(lastConfirm.includes(rows[2].path));
   await verifyZip([...(deleting?rows.filter((_,i)=>i!==2):rows),{path:'Новый-А.txt'},{path:'Новый-Б.txt'}]);
@@ -183,8 +179,33 @@ ctx.schemeUpload('Лимит',{revision:1,files:[{path:'Старый.pdf',size:2
 await pick({name:'Новый.pdf',size:110*MiB});assert.equal(panel.children.length,0);assert.match(status.textContent,/300 МБ/);
 toggleRemove(0);await pick({name:'Новый.pdf',size:110*MiB});assert.equal(panel.children.length,1);
 toggleRemove(0);assert.match(status.textContent,/300 МБ/);
-console.log('PASS editor selection accumulation, durable review badge and counter, approval guard, name collisions, staged deletion and confirmation cancellation, remove-only, retry and final-size validation.');
+console.log('PASS editor selection accumulation, optional preview, immediate save without review, name collisions, staged deletion and confirmation cancellation, remove-only, retry and final-size validation.');
 
+// A realistic ZIP exceeds both the former document and archive-entry counts. Multiple
+// manifest pages also exceed the old one-request capacity for these long UTF-8 paths.
+{
+  const manyName='Пакетный импорт',zip=new Zip();
+  const text='Одинаковое учебное содержимое';
+  const common=await uploadSmall('Общий.txt',text);
+  for(let i=0;i<800;i++)zip.file('Архив/Документация проверенного комплекта материалов '+i+'.txt',text);
+  const files=await ctx.schemeFileChoices([raw('Много файлов.zip',await zip.generateAsync({type:'nodebuffer'}))]);
+  assert.equal(files.length,800);
+  const items=Array.from(files,f=>({...common,path:f.path}));
+  assert.ok(Buffer.byteLength(JSON.stringify(items))>96*1024);
+  const publish=()=>ctx.schemeSaveComposition(manyName,0,[],items,{});
+  const initial=await publish();assert.equal(initial.revision,1);assert.equal((await publish()).revision,1);
+  const listing=await ctx.schemeFiles(manyName);assert.deepEqual(Array.from(listing.files),items);
+  const body=await checked(await materials('files/799?scheme='+encodeURIComponent(manyName)+'&revision=1',{},viewer));
+  assert.equal(await body.text(),text);
+  const duplicate=[...items,items[0]];
+  await assert.rejects(ctx.schemeSaveComposition(manyName,1,[],duplicate,{}),/повторяются/);
+  assert.equal((await set(manyName)).revision,1);
+  const next=await ctx.schemeSaveComposition(manyName,1,items.slice(-2),[],{});assert.equal(next.revision,2);
+  assert.deepEqual((await set(manyName)).files,items.slice(-2));
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM dgp_material_drafts WHERE scheme=?').get(manyName).n,0);
+  assert.equal((await materials('files/799?scheme='+encodeURIComponent(manyName)+'&revision=1',{},viewer)).status,409);
+}
+console.log('PASS ZIP with 800 documents; paginated commit and read; old single-GET contract, index 799, idempotent retry, duplicate across pages, large-to-small edit.');
 ctx.checkSchemeLimits([{size:limit}]);
 assert.throws(()=>ctx.checkSchemeLimits([{size:200*MiB},{size:110*MiB}]),/Общий размер комплекта не должен превышать 300 МБ/);
 assert.throws(()=>ctx.checkSchemeLimits([{size:limit+1}]),/300 МБ/);

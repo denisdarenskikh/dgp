@@ -167,19 +167,26 @@ function send(body, status, origin) {
 const staffAdmin = 'Администратор';
 const staffOwnerName = 'Администратор системы';
 const previousStaffOwnerName = 'Администратор проекта';
-const staffRoleSet = new Set([staffAdmin,'Оператор','Наблюдатель']);
+const staffStateOperator = 'Оператор с доступом к состоянию заявки';
+const staffRoleSet = new Set([staffAdmin,'Оператор',staffStateOperator,'Наблюдатель']);
+const staffWriter = role => role==='Оператор'||role===staffStateOperator||role===staffAdmin;
 const validEmail = /^[^\s@]{1,120}@[^\s@.]+(?:\.[^\s@.]+)+$/u;
 const staffKey = name => name.trim().replace(/\s+/gu,' ').toLocaleLowerCase('ru-RU').normalize('NFC');
 const staffDb = env => typeof env.DB.withSession === 'function' ? env.DB.withSession('first-primary') : env.DB;
 const roleAccounts = new Map([
   ['dit-admin', {role:staffAdmin, secret:'DGP_ADMIN_PASSWORD'}],
   ['operator', {role:'Оператор', secret:'DGP_OPERATOR_PASSWORD'}],
+  ['operator-2', {role:'Оператор', secret:'DGP_OPERATOR_2_PASSWORD'}],
   ['observer', {role:'Наблюдатель', secret:'DGP_OBSERVER_PASSWORD'}]
 ]);
 function roleIdentity(login, employee) {
   const account=roleAccounts.get(login);
   if (!account || !employee) return null;
-  if (employee.role===account.role) return {login,name:employee.name,role:account.role};
+  if (employee.role===account.role) {
+    const role=employee.role==='Оператор' && employee.manage_state ? staffStateOperator : employee.role;
+    return {login,name:employee.name,role};
+  }
+  if(login==='operator-2' && employee.role==='Наблюдатель')return {login,name:employee.name,role:employee.role};
   // The shared operator credential retains its own permissions when the employee changes role.
   return login==='operator'?{login,name:'Оператор · общий вход',role:account.role}:null;
 }
@@ -239,13 +246,23 @@ async function initializeStaffDirectory(db) {
     db.prepare('UPDATE dgp_staff_roles SET replacement=?,version=version+1 WHERE replacement=?')
       .bind(staffOwnerName,previousStaffOwnerName)
   ]);
+  await applyStaffInitialization(db,3,[
+    db.prepare(`INSERT INTO dgp_staff_roles(name_key,name,role,manage_state,role_login)
+      SELECT 'login/operator-2',
+        CASE WHEN EXISTS(SELECT 1 FROM dgp_staff_names WHERE name_key='оператор 2')
+          THEN 'Оператор 2 · operator-2' ELSE 'Оператор 2' END,'Оператор',1,'operator-2'
+      WHERE NOT EXISTS(SELECT 1 FROM dgp_staff_roles WHERE role_login='operator-2')`),
+    db.prepare(`INSERT INTO dgp_staff_names(name_key,employee_id,label)
+      SELECT CASE WHEN name='Оператор 2' THEN 'оператор 2' ELSE 'оператор 2 · operator-2' END,name_key,name
+      FROM dgp_staff_roles WHERE role_login='operator-2'`)
+  ]);
 }
 async function staffSession(request, env) {
   const token=staffAuthToken(request);
   if (!token) throw new ApiError(401,'Введите логин и пароль для входа в ИС ИЦМ.');
   const db=staffDb(env);
   await prepareStaffDirectory(env,db);
-  const row=await db.prepare(`SELECT s.name, s.role, s.role_login AS login
+  const row=await db.prepare(`SELECT s.name, s.role, s.manage_state, s.role_login AS login
     FROM dgp_staff_logins a JOIN dgp_staff_roles s ON a.subject=('role/v1/' || s.role_login)
     WHERE a.digest=? AND a.purpose='session' AND a.expires>?`).bind(await hash(token), Date.now()).first();
   const who=roleIdentity(row?.login,row);
@@ -284,7 +301,7 @@ async function staffLogin(request, env, db) {
   const match=crypto.subtle.timingSafeEqual(submitted,expected);
   if (!match||!account) throw new ApiError(401,'Неверный логин или пароль.');
   await prepareStaffDirectory(env,db);
-  const row=await db.prepare('SELECT name,role FROM dgp_staff_roles WHERE role_login=?').bind(id).first();
+  const row=await db.prepare('SELECT name,role,manage_state FROM dgp_staff_roles WHERE role_login=?').bind(id).first();
   const who=roleIdentity(id,row);
   if (!who) throw new ApiError(503,'Профиль роли временно недоступен.');
   const token=staffSecret(), expires=now+8*60*60*1000;
@@ -297,12 +314,13 @@ async function staffLogin(request, env, db) {
   return {...who,token,expires};
 }
 async function staffPublic(db,showEmail=false) {
-  const result=await db.prepare(`SELECT r.name,r.role,r.owner,r.version,r.replacement,r.role_login AS roleLogin,
+  const result=await db.prepare(`SELECT r.name,r.role,r.manage_state,r.owner,r.version,r.replacement,r.role_login AS roleLogin,
     r.role_login IS NOT NULL AS linked, ${showEmail?'r.contact_email AS email,':''}
     (SELECT json_group_array(n.label) FROM dgp_staff_names n
        WHERE n.employee_id=r.name_key AND n.label<>r.name) AS aliases
     FROM dgp_staff_roles r WHERE r.name_key<>'оператор реестра' OR r.role_login='operator' ORDER BY r.name_key`).all();
-  return {staff:result.results.map(({aliases,...entry})=>({...entry,previousNames:JSON.parse(aliases)}))};
+  return {staff:result.results.map(({aliases,manage_state,...entry})=>({...entry,
+    role:manage_state?staffStateOperator:entry.role,previousNames:JSON.parse(aliases)}))};
 }
 function staffName(value) {
   return typeof value==='string'?value.trim().replace(/\s+/gu,' ').normalize('NFC'):'';
@@ -324,7 +342,8 @@ async function updateStaff(request, db) {
     throw new ApiError(409,'Запись изменилась. Обновите справочник сотрудников.');
   if (current?.owner && (name!==staffOwnerName||v.role!==staffAdmin))
     throw new ApiError(409,'Для учётной записи администратора системы закреплены имя и роль.');
-  if (current?.role_login && current.role_login!=='operator' && roleAccounts.get(current.role_login)?.role!==v.role)
+  if (current?.role_login==='operator-2' && v.role===staffAdmin)throw new ApiError(400,'Для этого логина доступны операторские роли и наблюдение.');
+  if (current?.role_login && !['operator','operator-2'].includes(current.role_login) && roleAccounts.get(current.role_login)?.role!==v.role)
     throw new ApiError(409,'Роль закреплена за этим логином.');
   const alias=await db.prepare('SELECT employee_id FROM dgp_staff_names WHERE name_key=?').bind(key).first();
   if (alias && alias.employee_id!==current?.name_key) throw new ApiError(409,'Такое ФИО уже используется в справочнике.');
@@ -338,10 +357,11 @@ async function updateStaff(request, db) {
     replacement=next.name;
   }
   const id=current?.name_key||key, contact=email===undefined?(current?.contact_email||null):(email||null);
-  const save=current?db.prepare(`UPDATE dgp_staff_roles SET name=?,role=?,contact_email=?,replacement=?,version=version+1
-    WHERE name_key=? AND version=?`).bind(name,v.role,contact,replacement,id,v.expected)
-    :db.prepare('INSERT INTO dgp_staff_roles(name_key,name,role,contact_email,replacement) VALUES(?,?,?,?,?)')
-      .bind(id,name,v.role,contact,replacement);
+  const privileged=v.role===staffStateOperator, baseRole=privileged?'Оператор':v.role;
+  const save=current?db.prepare(`UPDATE dgp_staff_roles SET name=?,role=?,manage_state=?,contact_email=?,replacement=?,version=version+1
+    WHERE name_key=? AND version=?`).bind(name,baseRole,Number(privileged),contact,replacement,id,v.expected)
+    :db.prepare('INSERT INTO dgp_staff_roles(name_key,name,role,manage_state,contact_email,replacement) VALUES(?,?,?,?,?,?)')
+      .bind(id,name,baseRole,Number(privileged),contact,replacement);
   try {
     const [changed]=await db.batch([save,
       db.prepare(`INSERT INTO dgp_staff_names(name_key,employee_id,label) SELECT ?,?,? WHERE changes()=1
@@ -716,12 +736,94 @@ function streamBucketParts(bucket,parts,keyFor){
     async cancel(reason){if(reader)await reader.cancel(reason);}
   });
 }
+function staleMaterialSet(){return new ApiError(409,'Комплект уже изменён. Откройте список материалов заново.');}
+async function verifyMaterialObjects(bucket,files){
+ const unique=[...new Map(files.map(f=>[materialObject(f)+':'+f.size,f])).values()];
+ for(let i=0;i<unique.length;i+=5){
+  const slice=unique.slice(i,i+5),heads=await Promise.all(slice.map(f=>bucket.head(materialObject(f))));
+  if(heads.some((h,j)=>storedMaterialBytes(h)!==slice[j].size))throw new ApiError(409,'Один из загруженных файлов недоступен. Повторите отправку комплекта.');
+ }
+}
+async function publishMaterialSet(db,scheme,base,descriptor,origin){
+ const date=new Date().toISOString();
+ const op=base===0
+   ?db.prepare('INSERT INTO dgp_ksio_materials (scheme,revision,files,updated_at) VALUES (?,1,?,?) ON CONFLICT(scheme) DO NOTHING').bind(scheme,descriptor,date)
+   :db.prepare('UPDATE dgp_ksio_materials SET revision=revision+1,files=?,updated_at=? WHERE scheme=? AND revision=?').bind(descriptor,date,scheme,base);
+ // Unreachable metadata from superseded or abandoned drafts can be discarded only
+ // once this revision is visible. The referenced files in R2 are independent.
+ const prune=db.prepare(`DELETE FROM dgp_material_drafts WHERE scheme=? AND base_revision<=?
+   AND json_quote(id)<>? AND EXISTS(SELECT 1 FROM dgp_ksio_materials WHERE scheme=? AND revision=? AND files=?)`)
+   .bind(scheme,base,descriptor,scheme,base+1,descriptor);
+ const [commit]=await db.batch([op,prune]);
+ if(!commit.meta.changes){
+  const last=await db.prepare('SELECT revision,files FROM dgp_ksio_materials WHERE scheme=?').bind(scheme).first();
+  if(last?.revision!==base+1||last.files!==descriptor)throw staleMaterialSet();
+ }
+ return send({revision:base+1},200,origin);
+}
+function materialDraftRows(db,id,offset,limit){
+ return db.prepare('SELECT path,sha,size,type FROM dgp_material_draft_files WHERE draft=? AND ordinal>=? ORDER BY ordinal LIMIT ?').bind(id,offset,limit).all().then(r=>r.results);
+}
+async function handleMaterialDraft(request,env,db,match,origin){
+ await requireCatalogAdmin(request,env);
+ const [,id,action,position]=match,b=await parseBody(request);
+ const read=()=>db.prepare('SELECT scheme,base_revision,count,bytes,sealed FROM dgp_material_drafts WHERE id=?').bind(id).first();
+ let d=await read();
+ if(!action){
+  if(!exactKeys(b,['scheme','baseRevision'])||!Number.isSafeInteger(b.baseRevision)||b.baseRevision<0)throw new ApiError(400,'Проверьте редакцию папки.');
+  const scheme=materialScheme(b.scheme);
+  if(!d){
+   const current=await db.prepare('SELECT revision FROM dgp_ksio_materials WHERE scheme=?').bind(scheme).first();
+   if((current?.revision||0)!==b.baseRevision)throw staleMaterialSet();
+   await db.prepare('INSERT INTO dgp_material_drafts(id,scheme,base_revision) VALUES(?,?,?) ON CONFLICT(id) DO NOTHING').bind(id,scheme,b.baseRevision).run();
+   d=await read();
+  }
+  if(d.scheme!==scheme||d.base_revision!==b.baseRevision)throw staleMaterialSet();
+  return send({count:d.count},200,origin);
+ }
+ if(!d)throw new ApiError(404,'Загрузка состава не найдена.');
+ if(action==='publish'){
+  if(!exactKeys(b,['count'])||!Number.isSafeInteger(b.count)||b.count!==d.count)throw new ApiError(409,'Не все документы включены в состав.');
+  await db.prepare('UPDATE dgp_material_drafts SET sealed=1 WHERE id=? AND count=?').bind(id,b.count).run();
+  d=await read();
+  if(!d.sealed||d.count!==b.count)throw staleMaterialSet();
+  return publishMaterialSet(db,d.scheme,d.base_revision,JSON.stringify(id),origin);
+ }
+ const offset=Number(position);
+ if(!Array.isArray(b)||!b.length||!Number.isSafeInteger(offset))throw new ApiError(400,'Проверьте список документов.');
+ const files=b.map(materialRow),size=files.reduce((s,f)=>s+f.size,0);
+ const accepted=async()=>{
+  const rows=await materialDraftRows(db,id,offset,files.length);
+  if(JSON.stringify(rows)!==JSON.stringify(files))throw staleMaterialSet();
+  return send({count:offset+files.length},200,origin);
+ };
+ if(offset<d.count)return accepted();
+ if(d.sealed||offset!==d.count)throw staleMaterialSet();
+ if(d.bytes+size>materialSetLimit)throw new ApiError(413,materialLimitMessage);
+ await verifyMaterialObjects(env.BUCKET,files);
+ const data=files.map(f=>({...f,key:f.path.toLowerCase()}));
+ const insert=db.prepare(`INSERT INTO dgp_material_draft_files(draft,ordinal,path_key,path,sha,size,type)
+  SELECT d.id,d.count+j.key,j.value->>'$.key',j.value->>'$.path',j.value->>'$.sha',j.value->>'$.size',j.value->>'$.type'
+  FROM dgp_material_drafts d,json_each(?) j
+  WHERE d.id=? AND d.sealed=0 AND d.count=?`).bind(JSON.stringify(data),id,offset);
+ const advance=db.prepare('UPDATE dgp_material_drafts SET count=count+?,bytes=bytes+? WHERE id=? AND sealed=0 AND count=?').bind(files.length,size,id,offset);
+ try{
+  const [,ack]=await db.batch([insert,advance]);
+  if(!ack.meta.changes)return accepted();
+ }catch(e){
+  if(/UNIQUE constraint failed.*path_key/i.test(String(e?.message)))throw new ApiError(400,'В комплекте повторяются имена документов.');
+  throw e;
+ }
+ return send({count:offset+files.length},200,origin);
+}
 async function handleSchemeMaterials(request,env) {
  const u=new URL(request.url),path=u.pathname, origin=request.headers.get('Origin');
  if(!path.startsWith('/api/materials/'))return null;
  if(request.method==='GET') await staffSession(request,env);
  if(!env.DB||!env.BUCKET)throw new ApiError(503,'Хранилище материалов КСИО временно недоступно.');
  const db=typeof env.DB.withSession==='function'?env.DB.withSession('first-primary'):env.DB;
+ const draft=/^\/api\/materials\/drafts\/([a-f0-9]{64})(?:\/(publish|items\/(\d+)))?$/.exec(path);
+ if(request.method==='PUT'&&draft)return handleMaterialDraft(request,env,db,draft,origin);
  const upload=/^\/api\/materials\/(chunks|manifests)\/([a-f0-9]{64})\.(pdf|txt)$/.exec(path);
  if(request.method==='PUT' && upload){
    await requireCatalogAdmin(request,env);
@@ -742,53 +844,66 @@ async function handleSchemeMaterials(request,env) {
  if(path==='/api/materials/sets' && request.method==='PUT') {
    await requireCatalogAdmin(request,env);
    const b=await parseBody(request);
-   const legacy=exactKeys(b,['scheme','baseRevision','files','publicReview']);
-   if(!(legacy||exactKeys(b,['scheme','baseRevision','files','keep','publicReview'])) ||
-      !Number.isSafeInteger(b.baseRevision) || b.baseRevision<0 || !Array.isArray(b.files) ||
-      (!legacy&&!Array.isArray(b.keep)) || typeof b.publicReview!=='boolean' ||
-      (b.files.length&&!b.publicReview) || (legacy&&!b.files.length))
-     throw new ApiError(400,'Проверьте состав и подтверждение публикации.');
-   if((b.keep?.length||0)+b.files.length>64)throw new ApiError(400,'В комплекте может быть до 64 документов.');
+   const {publicReview,...body}=b||{};
+   // Previous browser builds included publicReview. The flag no longer gates publication.
+   const legacy=exactKeys(body,['scheme','baseRevision','files']);
+   if(!(legacy||exactKeys(body,['scheme','baseRevision','files','keep'])) ||
+      !Number.isSafeInteger(b.baseRevision)||b.baseRevision<0||!Array.isArray(b.files)||
+      (!legacy&&!Array.isArray(b.keep))||(legacy&&!b.files.length))
+     throw new ApiError(400,'Проверьте состав комплекта.');
    const scheme=materialScheme(b.scheme),keep=(b.keep||[]).map(materialRow),added=b.files.map(materialRow);
    const files=[...keep,...added],seen=new Set(files.map(x=>x.path.toLowerCase()));
    if(files.reduce((sum,f)=>sum+f.size,0)>materialSetLimit)throw new ApiError(413,materialLimitMessage);
    if(seen.size!==files.length)throw new ApiError(400,'В комплекте повторяются имена документов.');
-   const date=new Date().toISOString(),json=JSON.stringify(files);
+   const json=JSON.stringify(files);
    if(keep.length){
      const prior=await db.prepare('SELECT revision,files FROM dgp_ksio_materials WHERE scheme=?').bind(scheme).first();
      if(prior?.revision===b.baseRevision+1 && prior.files===json)return send({revision:prior.revision},200,origin);
      if(!prior||prior.revision!==b.baseRevision)throw new ApiError(409,'Комплект уже изменён. Откройте список материалов заново.');
-     const existing=new Map(JSON.parse(prior.files).map(f=>[f.path,f]));
+     const previous=JSON.parse(prior.files);
+     const existing=new Map(Array.isArray(previous)?previous.map(f=>[f.path,f]):[]);
+     if(typeof previous==='string')for(const f of keep){
+       const old=await db.prepare('SELECT path,sha,size,type FROM dgp_material_draft_files WHERE draft=? AND path_key=?').bind(previous,f.path.toLowerCase()).first();
+       if(old)existing.set(old.path,old);
+     }
      for(const f of keep){
        const old=existing.get(f.path);
        if(!old||old.sha!==f.sha||old.type!==f.type||old.size!==f.size)
          throw new ApiError(409,'Сохранённый документ изменился. Откройте список материалов заново.');
      }
    }
-   for(let i=0;i<added.length;i+=5){
-     const slice=added.slice(i,i+5), heads=await Promise.all(slice.map(f=>env.BUCKET.head(materialObject(f))));
-     if(heads.some((h,j)=>storedMaterialBytes(h)!==slice[j].size))throw new ApiError(409,'Один из загруженных файлов недоступен. Повторите отправку комплекта.');
-   }
-   const op=b.baseRevision===0
-     ?db.prepare('INSERT INTO dgp_ksio_materials (scheme,revision,files,updated_at) VALUES (?,1,?,?) ON CONFLICT(scheme) DO NOTHING').bind(scheme,json,date)
-     :db.prepare('UPDATE dgp_ksio_materials SET revision=revision+1,files=?,updated_at=? WHERE scheme=? AND revision=?').bind(json,date,scheme,b.baseRevision);
-   if(!(await op.run()).meta.changes){
-     const last=await db.prepare('SELECT revision,files FROM dgp_ksio_materials WHERE scheme=?').bind(scheme).first();
-     if(last && last.revision===b.baseRevision+1 && last.files===json)return send({revision:last.revision},200,origin);
-     throw new ApiError(409,'Комплект уже изменён. Откройте список материалов заново.');
-   }
-   return send({revision:b.baseRevision+1},200,origin);
+   await verifyMaterialObjects(env.BUCKET,added);
+   return publishMaterialSet(db,scheme,b.baseRevision,json,origin);
  }
- const part=/^\/api\/materials\/files\/(\d{1,2})$/.exec(path);
+ const part=/^\/api\/materials\/files\/(\d+)$/.exec(path);
  if(request.method==='GET' && (path==='/api/materials/sets'||part)) {
    const scheme=materialScheme(u.searchParams.get('scheme'));
    const record=await db.prepare('SELECT revision,files,updated_at FROM dgp_ksio_materials WHERE scheme=?').bind(scheme).first();
-   if(!part) {
-     const files=record?JSON.parse(record.files):[];
-     return send({scheme,revision:record?.revision||0,updatedAt:record?.updated_at||null,files},200,origin);
+   const descriptor=record?JSON.parse(record.files):[],paged=typeof descriptor==='string';
+   const rev=u.searchParams.get('revision');
+   if(rev!==null && String(record?.revision||0)!==rev)throw staleMaterialSet();
+   if(!part){
+     const out={scheme,revision:record?.revision||0,updatedAt:record?.updated_at||null,files:[]};
+     if(!paged)return send({...out,files:descriptor},200,origin);
+     const offset=Number(u.searchParams.get('offset')||0);
+     if(!Number.isSafeInteger(offset)||offset<0)throw new ApiError(400,'Неверная позиция в списке.');
+     const pageSize=200;
+     // Older browser builds expect the complete array from a single GET.
+     if(!u.searchParams.has('offset')){
+       for(let i=0;;i+=pageSize){
+         const rows=await materialDraftRows(db,descriptor,i,pageSize);out.files.push(...rows);
+         if(rows.length<pageSize)break;
+       }
+       return send(out,200,origin);
+     }
+     const files=await materialDraftRows(db,descriptor,offset,pageSize+1);
+     const more=files.length>pageSize;if(more)files.pop();
+     return send({...out,files,next:more?offset+files.length:null},200,origin);
    }
-   if(!record || String(record.revision)!==u.searchParams.get('revision'))throw new ApiError(409,'Состав комплекта изменился. Откройте материалы заново.');
-   const f=JSON.parse(record.files)[Number(part[1])];
+   if(!record||rev===null)throw staleMaterialSet();
+   const index=Number(part[1]);
+   if(!Number.isSafeInteger(index))throw new ApiError(404,'Файл не найден.');
+   const f=paged?(await db.prepare('SELECT path,sha,size,type FROM dgp_material_draft_files WHERE draft=? AND ordinal=?').bind(descriptor,index).first()):descriptor[index];
    if(!f)throw new ApiError(404,'Файл не найден.');
    const obj=await env.BUCKET.get(materialObject(f));
    if(!obj)throw new ApiError(503,'Файл временно недоступен.');
@@ -942,17 +1057,19 @@ async function listRegistry(db,params) {
     throw new ApiError(400,'Недопустимая страница реестра.');
   // Bound page bytes as well as row count: a case can have up to 1000 cadastral rows.
   const rows=(await db.prepare(`WITH page AS (
-    SELECT r.registry_number,r.seed,c.id,c.payload,c.work_version,c.work_snapshot FROM dgp_registry r
+    SELECT r.registry_number,r.seed,c.id,c.payload,c.work_version,c.work_snapshot,i.marked_at FROM dgp_registry r
+    LEFT JOIN dgp_registry_inactive i ON i.record_id=r.record_id
     JOIN dgp_checks c ON c.id=r.record_id WHERE r.registry_number>? ORDER BY r.registry_number LIMIT ?
   ), sizes AS (
     SELECT *,row_number() OVER(ORDER BY registry_number) AS pos,
       sum(length(CAST(payload AS BLOB))+coalesce(length(CAST(work_snapshot AS BLOB)),0)) OVER(ORDER BY registry_number) AS bytes
     FROM page
   )
-    SELECT registry_number,seed,id,payload,work_version,work_snapshot, EXISTS(
+    SELECT registry_number,seed,id,payload,work_version,work_snapshot,marked_at, EXISTS(
       SELECT 1 FROM dgp_registry x WHERE x.registry_number>sizes.registry_number) AS more
     FROM sizes WHERE pos=1 OR bytes<=1500000 ORDER BY registry_number`).bind(Number(cursor),Number(size)).all()).results;
   const items=rows.map(r=>({id:r.id,registryNumber:r.registry_number,seed:r.seed,version:r.work_version,
+    inactive:!!r.marked_at,inactiveAt:r.marked_at,
     check:JSON.parse(r.payload),snapshot:r.work_snapshot?Object.fromEntries(Object.entries(JSON.parse(r.work_snapshot))
       .filter(([k])=>workStrings.has(k)||workNumbers.has(k)||workOther.has(k))):null}));
   return {items,nextCursor:rows.at(-1)?.more?String(items.at(-1).registryNumber):null};
@@ -995,8 +1112,32 @@ async function requireCaseEditor(db,who,employee) {
     throw new ApiError(403,'Для этой заявки нужны права назначенного сотрудника.');
 }
 
+// Release only this card's claim, in the transaction that records its inactive status.
+async function markRegistryInactive(db,who,id,base) {
+  if(who.role!==staffStateOperator)throw new ApiError(403,'Для изменения состояния нужна специальная роль оператора.');
+  if(!Number.isSafeInteger(base)||base<0)throw new ApiError(400,'Не указана версия заявки.');
+  const stamp=new Date().toISOString();
+  const [mark]=await db.batch([
+    db.prepare(`INSERT INTO dgp_registry_inactive(record_id,base_version,marked_at,marked_by)
+      SELECT c.id,?,?,? FROM dgp_checks c JOIN dgp_registry r ON r.record_id=c.id
+      WHERE c.id=? AND c.work_version=? ON CONFLICT(record_id) DO NOTHING
+      RETURNING marked_at`).bind(base,stamp,who.login,id,base),
+    db.prepare(`UPDATE dgp_checks SET work_version=work_version+1,revision=revision+1,work_open=0,updated_at=?
+      WHERE id=? AND work_version=? AND EXISTS(SELECT 1 FROM dgp_registry_inactive WHERE record_id=? AND base_version=?)`)
+      .bind(stamp,id,base,id,base),
+    db.prepare(`DELETE FROM dgp_registry_service_numbers
+      WHERE record_id IN (SELECT coalesce('seed/'||seed,record_id) FROM dgp_registry WHERE record_id=? UNION SELECT ?)
+      AND EXISTS(SELECT 1 FROM dgp_registry_inactive WHERE record_id=?)`).bind(id,id,id)
+  ]);
+  if(mark.results.length)return {id,version:base+1,inactive:true,inactiveAt:stamp};
+  const row=await db.prepare(`SELECT c.work_version,i.marked_at FROM dgp_registry r JOIN dgp_checks c ON c.id=r.record_id
+    LEFT JOIN dgp_registry_inactive i ON i.record_id=r.record_id WHERE r.record_id=?`).bind(id).first();
+  if(!row)throw new ApiError(404,'Заявка не найдена.');
+  if(!row.marked_at)throw new ApiError(409,'Заявка изменилась. Обновите реестр и повторите действие.',{code:'registryConflict',recordId:id});
+  return {id,version:row.work_version,inactive:true,inactiveAt:row.marked_at};
+}
 async function saveInspection(request,db,env,who,id,shared=false) {
-  if(!['Оператор',staffAdmin].includes(who.role))throw new ApiError(403,'Для сохранения нужна роль оператора или администратора.');
+  if(!staffWriter(who.role))throw new ApiError(403,'Для сохранения нужна роль оператора или администратора.');
   const body=await parseBody(request,workSnapshotBytes);
   if(!workPlain(body)||!Number.isSafeInteger(body.base)||body.base<0||!uuidV4.test(body.writer)||
     !Number.isSafeInteger(body.sequence)||body.sequence<1||!/^[a-f0-9]{64}$/.test(body.proof||''))workInvalid();
@@ -1007,7 +1148,8 @@ async function saveInspection(request,db,env,who,id,shared=false) {
   const owner=staffKey(ownerName===staffOwnerName?previousStaffOwnerName:ownerName),open=body.check.completedAt===null?1:0;
   const stamp=new Date().toISOString();
   const lookup=()=>db.prepare(`SELECT c.revision,c.edit_hash,c.work_version,c.work_sequence,c.work_writer,c.work_open,
-    c.payload,c.work_snapshot,r.registry_number,r.seed FROM dgp_checks c LEFT JOIN dgp_registry r ON r.record_id=c.id
+    c.payload,c.work_snapshot,r.registry_number,r.seed,i.marked_at FROM dgp_checks c LEFT JOIN dgp_registry r ON r.record_id=c.id
+    LEFT JOIN dgp_registry_inactive i ON i.record_id=c.id
     WHERE c.id=?`).bind(id).first();
   const ack=r=>({id,version:r.work_version,registryNumber:r.registry_number,sequence:body.sequence});
   const mismatch=()=>{throw new ApiError(409,'Заявка была изменена. Обновите карточку и повторите действие.',{code:'registryConflict',recordId:id});};
@@ -1017,7 +1159,9 @@ async function saveInspection(request,db,env,who,id,shared=false) {
     return true;
   }
   let row=await lookup();
-  const serviceNumber=body.snapshot.serviceNumber;
+  // Old manual clients stored the operator-entered reference only in incoming.
+  const numberOf=s=>(s?.serviceNumber?.trim()||(body.check.source==='manual'?s?.incoming?.trim():'')||'');
+  const serviceNumber=numberOf(body.snapshot);
   if(!row){
     if(body.base!==0)mismatch();
     await requireCaseEditor(db,who,body.snapshot.employee);
@@ -1032,6 +1176,7 @@ async function saveInspection(request,db,env,who,id,shared=false) {
     row=await lookup();
   }
   if(!row)mismatch();
+  if(row.marked_at)throw new ApiError(409,'Заявка неактивна. Откройте реестр для просмотра.',{code:'registryConflict',recordId:id});
   if(!row.registry_number)throw await canonicalRegistryConflict(db,seed);
   if(replay(row))return ack(row);
   const legacy=!row.work_writer?.startsWith('device/');
@@ -1044,7 +1189,7 @@ async function saveInspection(request,db,env,who,id,shared=false) {
       || (previous?.id && previous.id!==body.snapshot.id))mismatch();
   await requireCaseEditor(db,who,previous?.employee||body.snapshot.employee);
   const changedPackage=await validatePackageLink(db,env.BUCKET,who,previous,body.snapshot);
-  const newService=serviceNumber && serviceNumber!==previous?.serviceNumber;
+  const newService=serviceNumber && serviceNumber!==numberOf(previous);
   if(newService)await assertServiceNumberAvailable(db,env,{serviceNumber,id,seed:row.seed||seed});
   if(storedCheck.completedAt){
     if(!sameSnapshotField(storedCheck,body.check))mismatch();
@@ -1164,13 +1309,16 @@ function duplicateServiceNumber(number='') {
  const label=number?'Единым номером обращения «'+number+'»':'данным Единым номером обращения';
  return new ApiError(409,'Заявка с '+label+' уже есть в Реестре.',{code:'duplicate_service_number'});
 }
+const registryServiceExpression=`coalesce(nullif(trim(json_extract(c.work_snapshot,'$.serviceNumber')),''),
+  CASE WHEN json_extract(c.payload,'$.source')='manual' THEN nullif(trim(json_extract(c.work_snapshot,'$.incoming')),'') END)`;
 function serviceNumberClaim(db,id,number) {
  // Included in the very same D1 batch as INSERT/UPDATE of the canonical case.
  // Conditional selection also protects failed optimistic writes from reserving a number.
  return db.prepare(`INSERT INTO dgp_registry_service_numbers(service_number,record_id)
-   SELECT trim(json_extract(c.work_snapshot,'$.serviceNumber')),coalesce('seed/' || r.seed,c.id)
+   SELECT ${registryServiceExpression},coalesce('seed/' || r.seed,c.id)
    FROM dgp_checks c JOIN dgp_registry r ON r.record_id=c.id
-   WHERE c.id=? AND trim(json_extract(c.work_snapshot,'$.serviceNumber')) COLLATE NOCASE=?
+   WHERE c.id=? AND ${registryServiceExpression} COLLATE NOCASE=?
+     AND NOT EXISTS(SELECT 1 FROM dgp_registry_inactive i WHERE i.record_id=c.id)
    ON CONFLICT(record_id) DO UPDATE SET service_number=excluded.service_number`).bind(id,number.trim());
 }
 async function assertServiceNumberAvailable(db,env,{serviceNumber,id='',seed=null}) {
@@ -1184,7 +1332,8 @@ async function assertServiceNumberAvailable(db,env,{serviceNumber,id='',seed=nul
    WHERE service_number=? AND record_id NOT IN (?,?) LIMIT 1`).bind(number,id,seed?'seed/'+seed:'').first();
  if(reserved)throw duplicateServiceNumber(number);
  const exists=await db.prepare(`SELECT r.record_id FROM dgp_checks c JOIN dgp_registry r ON r.record_id=c.id
-   WHERE trim(json_extract(c.work_snapshot,'$.serviceNumber')) COLLATE NOCASE=? AND c.id<>? LIMIT 1`)
+   WHERE ${registryServiceExpression} COLLATE NOCASE=? AND c.id<>?
+     AND NOT EXISTS(SELECT 1 FROM dgp_registry_inactive i WHERE i.record_id=c.id) LIMIT 1`)
    .bind(number,id).first();
  if(exists)throw duplicateServiceNumber(number);
  // Version 8 examples are present in the registry before anyone opens them.
@@ -1195,25 +1344,33 @@ async function assertServiceNumberAvailable(db,env,{serviceNumber,id='',seed=nul
  const examples=exampleServiceNumbers(env,items);
  const original=seed && examples.find(x=>x.exampleId===seed)?.serviceNumber?.trim();
  if(original && original.toUpperCase()!==number.toUpperCase())throw new ApiError(409,'Единый номер обращения не совпадает с исходным XML этой заявки.');
- if(examples.some(x=>x.exampleId!==seed && x.serviceNumber?.trim().toUpperCase()===number.toUpperCase()))
-  throw duplicateServiceNumber(number);
+ for(const other of examples.filter(x=>x.exampleId!==seed && x.serviceNumber?.trim().toUpperCase()===number.toUpperCase())){
+  const inactive=await db.prepare(`SELECT 1 AS marked FROM dgp_registry r JOIN dgp_registry_inactive i ON i.record_id=r.record_id
+    WHERE r.seed=?`).bind(other.exampleId).first();
+  if(!inactive)throw duplicateServiceNumber(number);
+ }
 }
 async function reserveOriginalServiceNumbers(env,items) {
  const db=staffDb(env);
  await prepareRegistry(db,env);
  const claims=[];
  for(const {exampleId,serviceNumber} of items){
-  const record=await db.prepare('SELECT record_id FROM dgp_registry WHERE seed=?').bind(exampleId).first();
+  const record=await db.prepare(`SELECT r.record_id,i.marked_at FROM dgp_registry r
+    LEFT JOIN dgp_registry_inactive i ON i.record_id=r.record_id WHERE r.seed=?`).bind(exampleId).first();
+  if(record?.marked_at)continue;
   await assertServiceNumberAvailable(db,env,{serviceNumber,id:record?.record_id||'',seed:exampleId});
   const owner='seed/'+exampleId,number=serviceNumber.trim();
   // An immutable ZIP always owns this number, including a retry after an interrupted R2 update.
-  claims.push(db.prepare(`INSERT INTO dgp_registry_service_numbers(service_number,record_id) VALUES(?,?)
-    ON CONFLICT(record_id) DO NOTHING`).bind(number,owner));
+  claims.push(db.prepare(`INSERT INTO dgp_registry_service_numbers(service_number,record_id)
+    SELECT ?,? WHERE NOT EXISTS(SELECT 1 FROM dgp_registry r JOIN dgp_registry_inactive i ON i.record_id=r.record_id WHERE r.seed=?)
+    ON CONFLICT(record_id) DO NOTHING`).bind(number,owner,exampleId));
  }
- await db.batch(claims);
+ if(claims.length)await db.batch(claims);
  for(const {exampleId,serviceNumber} of items){
-  const saved=await db.prepare('SELECT service_number FROM dgp_registry_service_numbers WHERE record_id=?').bind('seed/'+exampleId).first();
-  if(saved?.service_number?.toUpperCase()!==serviceNumber.trim().toUpperCase())
+  const saved=await db.prepare(`SELECT (SELECT service_number FROM dgp_registry_service_numbers WHERE record_id=?) AS number,
+    EXISTS(SELECT 1 FROM dgp_registry r JOIN dgp_registry_inactive i ON i.record_id=r.record_id WHERE r.seed=?) AS inactive`)
+    .bind('seed/'+exampleId,exampleId).first();
+  if(!saved.inactive && saved.number?.toUpperCase()!==serviceNumber.trim().toUpperCase())
     throw new ApiError(409,'Единый номер обращения уже зарегистрирован для этого исходного комплекта.');
  }
 }
@@ -1221,7 +1378,7 @@ async function applicationPackages(request,env,url,origin){
  const actor=await staffSession(request,env);
  if(!env.BUCKET)throw new ApiError(503,'Хранилище файлов заявок недоступно.');
  const route=url.pathname.slice(packagePrefix.length),bucket=env.BUCKET;
- const writer=actor.role==='Оператор'||actor.role===staffAdmin;
+ const writer=staffWriter(actor.role);
  if(request.method!=='GET'&&!writer)throw new ApiError(403,'Для загрузки нужна роль оператора или администратора.');
  if(route==='examples'){
   if(request.method==='GET'){
@@ -1319,13 +1476,20 @@ async function handle(request, env) {
   }
   if(url.pathname==='/api/registry/service-number' && request.method==='POST') {
     const who=await staffSession(request,env);
-    if(!['Оператор',staffAdmin].includes(who.role))throw new ApiError(403,'Для добавления заявки нужны права оператора или администратора.');
+    if(!staffWriter(who.role))throw new ApiError(403,'Для добавления заявки нужны права оператора или администратора.');
     const {serviceNumber,id='',seed=null}=await parseBody(request);
     if((id!=='' && !uuidV4.test(id)) || (seed!==null && !originalApplications.some(x=>x.exampleId===seed)))
       throw new ApiError(400,'Некорректная ссылка на заявку.');
     await prepareRegistry(db,env);
     await assertServiceNumberAvailable(db,env,{serviceNumber,id,seed});
     return send({available:true},200,origin);
+  }
+  const inactive=/^\/api\/registry\/([^/]+)\/inactive$/.exec(url.pathname);
+  if(inactive && uuidV4.test(inactive[1]) && request.method==='POST'){
+    const who=await staffSession(request,env);
+    await prepareRegistry(db,env);
+    const {version}=await parseBody(request);
+    return send(await markRegistryInactive(db,who,inactive[1],version),200,origin);
   }
   const target=/^\/api\/(records|checks|registry)\/([^/]+)$/.exec(url.pathname);
   if (!['/api/registry','/api/checks'].includes(url.pathname) && (!target || !uuidV4.test(target[2]))) throw new ApiError(404,'Запись не найдена.');
