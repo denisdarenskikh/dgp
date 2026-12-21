@@ -71,9 +71,8 @@ runInContext(between('const intakeChunkSize=','async function intakeExampleMap('
   getFn('intakeHash')+getFn('intakeParts')+getFn('intakeUpload')+getFn('intakeStoreLargeZip'),packageCtx);
 const raws={'request.xml':'<ServiceApplication><ServiceNumber>'+sampleName+'</ServiceNumber></ServiceApplication>',
   'attachment-1.pdf':'%PDF-1.6\nsynthetic attachment one\n%%EOF','attachment-2.pdf':'%PDF-1.6\nsynthetic attachment two\n%%EOF'};
-const zip=await packageCtx.intakeStoreLargeZip(Object.entries(raws).map(([path,text])=>({path,size:Buffer.byteLength(text),read:async()=>new Blob([text])})));
+const zip=await packageCtx.intakeStoreLargeZip(Object.entries(raws).sort().map(([path,text])=>({path,size:Buffer.byteLength(text),read:async()=>new Blob([text])})));
 const packaged=await packageCtx.intakeParts(zip);
-await packageCtx.intakeUpload({zip,...packaged});
 const cads=['77:10:1234567:1','77:10:1234567:2'];
 const source={datasetRevision:'isolated-race',cases:[]};
 const resource='Теплоснабжение';
@@ -129,9 +128,51 @@ function tab(who) {
   return {ctx,controls,cache,form,api:ctx.onlineApi,async read(){await ctx.refreshRegistry(source,true);return (await ctx.onlineApi('/state')).cases;}};
 }
 const a=tab(op),b=tab(admin),o=tab(obs);
-const added=await a.api('/cases/new',{resource,object:'Synthetic',incoming:'IN-TEST',cads:cads.slice(0,1),requestId:'synthetic-race-integration',
-  intake:{packageId:packaged.id,serviceNumber:sampleName,applicationDate:'2026-12-20'}});
-const card=added.state.cases[0];
+// Exercise the add dialog's actual submission callback. DOM rendering and XML parsing
+// are substituted; package upload, duplicate checks and registry saves use the Worker.
+function addDialog(browser) {
+  const input={value:''},form={elements:{serviceNumber:input}};
+  let save,selection,html,state,uid;
+  const view=createContext({
+    ...browser.ctx, db:{resources:[resource]}, canEdit:()=>true, $:()=>form,
+    opt:()=>'',button:()=>'',attachmentPicker:()=>'',modal:(_,content)=>{html=content},
+    bindAttachmentForm:(_,submit,change)=>{save=submit;selection=change},
+    useState:value=>{state=value},
+    api:async(path,body)=>{const res=await browser.api(path,body);uid=res.uid;return res},
+    intakeXml:async()=>({serviceNumber:sampleName,applicationDate:'2026-12-20',cads:cads.slice(0,1)}),
+    intakePack:packageCtx.intakeStoreLargeZip,intakeParts:packageCtx.intakeParts,intakeUpload:packageCtx.intakeUpload
+  });
+  runInContext(between('const intakeChunkSize=','async function intakeExampleMap(')+
+    ['intakePath','intakeFileSet','intakeAttachFiles','v8NewCase','staffFetch'].map(getFn).join('\n'),view);
+  view.v8NewCase();
+  assert.match(html,/Входящий номер заявки с mos\.ru \(ServiceNumber\)/);
+  assert.equal([...html.matchAll(/<input\b[^>]*name="(?:serviceNumber|incoming)"/g)].length,1);
+  return {
+    input, select:files=>selection(files),
+    async submit(files=[]){
+      await save(files,{resource,object:'Synthetic',cads:'',serviceNumber:input.value},{});
+      return state.cases.find(c=>c.uid===uid);
+    }
+  };
+}
+const files=Object.entries(raws).map(([name,content])=>new File([content],name));
+const xmlDialog=addDialog(a);
+const pendingPreview=xmlDialog.select(files);
+await xmlDialog.select([]);await pendingPreview;
+assert.equal(xmlDialog.input.value,'');
+await xmlDialog.select(files);
+assert.equal(xmlDialog.input.value,sampleName);
+await xmlDialog.select([]);
+assert.equal(xmlDialog.input.value,'');
+xmlDialog.input.value='different-number';xmlDialog.input.oninput();
+await xmlDialog.select(files);
+assert.equal(xmlDialog.input.value,'different-number');
+await assert.rejects(xmlDialog.submit(files),/XML/);
+assert.equal(fx.db.prepare('SELECT count(*) AS n FROM dgp_registry').get().n,0);
+xmlDialog.input.value='';xmlDialog.input.oninput();
+const card=await xmlDialog.submit(files);
+assert.equal(card.incoming,sampleName);assert.equal(card.serviceNumber,sampleName);
+assert.equal(card.packageId,packaged.id);
 await a.ctx.updateCase(card,'take');
 for(const t of [a,b,o])assert.equal(t.ctx.statusText((await t.read())[0]),'Данные заявки');
 card.applicant='Получено до сбоя';a.ctx.queueDraft(card);
@@ -226,3 +267,16 @@ for(const browser of [ordinary,special,b,o,tab(await account('observer'))]){
 const withoutExplicit=await ordinary.api('/cases/new',{resource,object:'Manual fallback',incoming:'RSO-only-test',requestId:'fallback-case-token'});
 assert.equal(withoutExplicit.state.cases.find(c=>c.uid===withoutExplicit.uid).serviceNumber,'RSO-only-test');
 console.log('PASS manual ServiceNumber and incoming fallback, server uniqueness across clients, status-role confirmation, read-only inactive case and same-number re-registration visible in independent sessions.');
+
+const manualDialog=addDialog(ordinary);
+manualDialog.input.value='  MOS-MANUAL-001  ';
+const manualCard=await manualDialog.submit();
+assert.equal(manualCard.incoming,'MOS-MANUAL-001');assert.equal(manualCard.serviceNumber,manualCard.incoming);
+const duplicateDialog=addDialog(special);
+for(const number of [sampleName,manualCard.incoming,'RSO-only-test']){
+  duplicateDialog.input.value=number;
+  await assert.rejects(duplicateDialog.submit(),e=>e.status===409);
+}
+const optionalCard=await addDialog(ordinary).submit();
+assert.equal(optionalCard.incoming,'');assert.equal(optionalCard.serviceNumber,'');
+console.log('PASS add dialog: one optional number, manual input and XML stored consistently, mismatch blocked, active XML/manual/legacy duplicates rejected.');

@@ -1516,7 +1516,7 @@ function rows(){
  <div class="tablefoot"><span>Показано ${data.length} из ${total}</span>${docs?'':geoView?'<span>Результаты фиксируются при завершении этапа 2</span>':keyLine()}</div>`;
 }
 function sourceInfo(c){
- const fields=[['Номер заявки',c.number],[applicationServiceLabel(c),xmlServiceNumber(c)],['Имя заявки в базе',c.base],['resource',c.resource],['Регистрация',stamp(c.received)],['employee',c.employee||'Не назначен']];
+ const fields=[['Номер заявки',c.number],[applicationServiceLabel(c),xmlServiceNumber(c)],['Имя заявки в базе',c.base],['resource',c.resource],['Приём заявки',stamp(c.received)],['employee',c.employee||'Не назначен']];
  if(c.start!=null)fields.push(['Начало работы',stamp(c.start)]);
  if(c.rejected!=null)fields.push(['Отклонена',stamp(c.rejected)]);
  if(c.end!=null)fields.push(['Завершена',stamp(c.end)]);
@@ -3281,7 +3281,7 @@ function stageTimePanel(c){
  const parts=stageShort.map((s,i)=>{
   const items=intervals.filter(row=>row.stage===i+1),n=items.length;
   const detail=!n?'Этап ещё не начат':n===1?span(items[0]):'Периодов работы · '+n;
-  return `<div class="part ${n?'':'future'}"><div><i class="c${i}"></i>${s}<b>${n?timer(c,i):'—'}</b></div><small>${detail}</small></div>`;
+  return `<div class="part ${n?'':'future'}"><div><i class="c${i}"></i>${i===0?'Приём заявки':s}<b>${n?timer(c,i):'—'}</b></div><small>${detail}</small></div>`;
  });
  return `<section class="surface panel timepanel">
  <div class="timelabel">${icon('time',21)} Время работы</div><div class="bigtime">${timer(c)}</div>${until!=null?meter(c):''}
@@ -3884,11 +3884,13 @@ function onlineCreateCase(s,actor,body) {
  onlineCheck(s.resources.includes(body.resource),'Выберите ресурс из справочника.');
  const data={origin:'manual',object,resource:body.resource,cads:body.cads??['']};
  for(const k of ['incoming','applicant','address','rso','category'])data[k]=onlineText(body[k]??'').trim();
- if(!body.intake)data.serviceNumber=onlineText(body.serviceNumber||data.incoming).trim();
+ const intake=body.intake?caseIntakeData(body.intake):null;
+ data.serviceNumber=intake?intake.serviceNumber:onlineText(body.serviceNumber||data.incoming).trim();
+ if(!data.incoming)data.incoming=data.serviceNumber;
  onlineCheck(Array.isArray(data.cads) && data.cads.every(v=>typeof v==='string'&&v.length<=320),'Проверьте номера участков.');
  data.branch=({'Теплоснабжение':'ТС','Электроснабжение':'ЭС','Водоснабжение':'ВС','Водоотведение':'ВО'})[data.resource]||'';
  const t=onlineClock(),c=onlineExampleCase(data,onlineNextNum(s),t,s.staff.includes(actor)?actor:'');
- if(body.intake)Object.assign(c,caseIntakeData(body.intake));
+ if(intake)Object.assign(c,intake);
  c.localRequestId=token;
  s.cases.push(c);
  return c;
@@ -5548,7 +5550,7 @@ async function intakePack(entries,compression='STORE'){
  for(const entry of entries)zip.file(entry.path,await (await entry.read()).arrayBuffer(),{date:new Date(2000,0,1),createFolders:false});
  return zip.generateAsync({type:'blob',compression});
 }
-async function intakeAttachFiles(files,existingPackageId='',expectedServiceNumber='',baseArchive=null,verifyNumber=null){
+async function intakeAttachFiles(files,existingPackageId='',expectedServiceNumber='',baseArchive=null,verifyNumber=null,readXml=blob=>intakeXml(blob,true)){
  const selected=Array.from(files,file=>{
   const path=intakePath(file.webkitRelativePath||file.name);
   onlineCheck(/\.(xml|pdf)$/i.test(path),'Выберите XML заявки и приложения в формате PDF.');
@@ -5584,7 +5586,7 @@ async function intakeAttachFiles(files,existingPackageId='',expectedServiceNumbe
  let application=null;
  for(const entry of entries.filter(item=>/\.xml$/i.test(item.path))){
   onlineCheck(entry.size<=intakeLimit,intakeSizeRule);
-  const attrs=await intakeXml(await entry.read(),true);
+  const attrs=await readXml(await entry.read());
   if(!attrs)continue;
   onlineCheck(!expectedServiceNumber||attrs.serviceNumber===expectedServiceNumber,'Номер заявки на mos.ru в XML не совпадает с номером в карточке. Выберите XML этой заявки.');
   onlineCheck(!application,'Найдены несколько XML заявок (ServiceApplication). Выберите один XML заявки и её приложения.');
@@ -5790,7 +5792,7 @@ function attachmentPicker(hasPackage=false){
  <small id="attachFileHelp" class="muted">${hasPackage?'Можно добавить PDF к сохранённому комплекту заявки.':'Выберите XML заявки и её PDF-приложения.'} Файлы можно выбрать сразу или за несколько раз. ${intakeSizeRule}</small>
  <div data-attach-selected aria-live="polite"></div></div>`;
 }
-function bindAttachmentForm(form,save){
+function bindAttachmentForm(form,save,selectionChanged){
  const input=form.querySelector('[data-attach-input]'),pick=form.querySelector('[data-attach-pick]');
  const message=form.querySelector('[role="status"]'),error=form.querySelector('[role="alert"]');
  let files=[];
@@ -5800,6 +5802,7 @@ function bindAttachmentForm(form,save){
    list.innerHTML=files.length?'<strong>Выбрано файлов: '+files.length+'</strong><ul>'+files.map(f=>'<li>'+esc(f.name)+'</li>').join('')+'</ul>':'';
    clear.parentElement.hidden=!files.length;
    error.textContent='';
+   selectionChanged?.(files);
   }
   pick.onclick=()=>input.click();
   clear.onclick=()=>{files=[];showSelection();pick.focus()};
@@ -6633,32 +6636,54 @@ async function v8ShowGeometry(kind,chunkIndex,cad){
 function v8NewCase(){
  if(!canEdit())return;
  const id=typeof crypto.randomUUID==='function'?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
- modal('Добавить заявку',`<form id="v8NewCase" class="stack"><label class="field"><span>Ресурс <b aria-hidden="true">*</b></span><select name="resource" required>${opt(db.resources,'','Выберите ресурс')}</select></label><label class="field"><span>Объект <b aria-hidden="true">*</b></span><input name="object" required maxlength="320" placeholder="Наименование объекта"></label><label class="field">Входящий номер<input name="incoming" maxlength="320"></label>${isOnlineWorkspace()?'<label class="field">Номер заявки РСО или mos.ru (ServiceNumber)<input name="serviceNumber" maxlength="320"><small>С XML номер берётся из файла. При ручном вводе можно указать номер здесь или в поле «Входящий номер».</small></label>':''}<label class="field">Кадастровые номера (необязательно)<textarea name="cads" rows="2" placeholder="По одному номеру в строке"></textarea></label>${isOnlineWorkspace()?attachmentPicker():''}<p role="status"></p><p class="accessError" role="alert"></p></form>`,button('Отмена','dismiss')+'<button type="submit" form="v8NewCase" class="btn primary">Добавить заявку</button>');
+ modal('Добавить заявку',`<form id="v8NewCase" class="stack"><label class="field"><span>Ресурс <b aria-hidden="true">*</b></span><select name="resource" required>${opt(db.resources,'','Выберите ресурс')}</select></label><label class="field"><span>Объект <b aria-hidden="true">*</b></span><input name="object" required maxlength="320" placeholder="Наименование объекта"></label><label class="field"><span>Входящий номер заявки с mos.ru (ServiceNumber)</span><input name="serviceNumber" maxlength="320">${isOnlineWorkspace()?'<small>Введите номер вручную или прикрепите XML заявки.</small>':''}</label><label class="field">Кадастровые номера (необязательно)<textarea name="cads" rows="2" placeholder="По одному номеру в строке"></textarea></label>${isOnlineWorkspace()?attachmentPicker():''}<p role="status"></p><p class="accessError" role="alert"></p></form>`,button('Отмена','dismiss')+'<button type="submit" form="v8NewCase" class="btn primary">Добавить заявку</button>');
  const form=$('#v8NewCase');
- let preparedSelection,uploaded,verifiedNumber;
+ const numberField=form.elements.serviceNumber, parsedXml=new WeakMap();
+ let currentSelection,autoNumber='',preparedSelection,uploaded,verifiedNumber;
+ numberField.oninput=()=>{autoNumber=''};
+ function readXml(file){
+  if(!parsedXml.has(file))parsedXml.set(file,intakeXml(file,true).catch(err=>{parsedXml.delete(file);throw err}));
+  return parsedXml.get(file);
+ }
+ async function previewNumber(files){
+  currentSelection=files;
+  if(autoNumber && numberField.value===autoNumber)numberField.value='';
+  autoNumber='';
+  if(numberField.value)return;
+  let application=null;
+  try{
+   for(const file of files){
+    if(!/\.xml$/i.test(file.name))continue;
+    const attrs=await readXml(file);
+    if(files!==currentSelection || numberField.value)return;
+    if(!attrs)continue;
+    if(application)return;
+    application=attrs;
+   }
+  }catch{return} // Submission shows the XML parsing error alongside the selected files.
+  if(application?.serviceNumber)numberField.value=autoNumber=application.serviceNumber;
+ }
  bindAttachmentForm(form,async(files,data,message)=>{
   const cads=data.cads.split(/[\n;,]+/u).map(n=>n.trim()).filter(Boolean);
-  const body={...data,object:data.object.trim(),incoming:data.incoming.trim(),requestId:id,cads};
-  const manual=(data.serviceNumber||'').trim();
+  const manual=data.serviceNumber.trim();
+  const body={...data,object:data.object.trim(),serviceNumber:manual,incoming:manual,requestId:id,cads};
   if(files.length){
    if(files!==preparedSelection){
-    uploaded=await intakeAttachFiles(files,'',manual,null,intakeVerifyNumber);
+    uploaded=await intakeAttachFiles(files,'',manual,null,intakeVerifyNumber,readXml);
     preparedSelection=files;
    }
    onlineCheck(!manual||manual===uploaded.serviceNumber,'Введённый ServiceNumber отличается от номера в XML. Проверьте номер или выберите другой файл.');
+   body.serviceNumber=body.incoming=uploaded.serviceNumber;
    body.intake={packageId:uploaded.packageId,serviceNumber:uploaded.serviceNumber,applicationDate:uploaded.applicationDate};
    if(!cads.length)body.cads=uploaded.cads||[];
    message.textContent='Добавляем заявку с выбранными файлами…';
-  }else if(isOnlineWorkspace()){
-   body.serviceNumber=manual||body.incoming;
-   if(body.serviceNumber && verifiedNumber!==body.serviceNumber){
-    await intakeVerifyNumber(body.serviceNumber);verifiedNumber=body.serviceNumber;
-   }
+  }else if(isOnlineWorkspace() && manual && verifiedNumber!==manual){
+   await intakeVerifyNumber(manual);verifiedNumber=manual;
   }
   const response=await api('/cases/new',body);
   useState(response.state);
   if(form.isConnected&&dlg.open){dlg.close();go('case/'+response.uid)}
- });
+ },previewNumber);
 }
 function v8NewButton(){return canEdit()?`<button class="btn primary" data-v8-new>${icon('plus',17)}Добавить заявку</button>`:''}
 document.addEventListener('click',event=>{
