@@ -1096,6 +1096,13 @@ dialog.exampleReaderDialog{width:min(980px,96vw)}
 <style>.role-entry{display:grid;place-items:start center;padding-block:clamp(2rem,8vh,6rem)}.role-entry .panel{width:min(27rem,100%);box-sizing:border-box}.role-entry h1{font-size:clamp(1.7rem,4vw,2.1rem)}html[data-online] .role-locked #siteSecondary{display:none}.role-entry .btn{width:100%}#staffAdminForm [data-transfer][hidden]{display:none!important}</style>
 <style>.scheme-files{display:grid;gap:.45rem;margin-top:.5rem;padding:.8rem;border:1px solid var(--line);border-radius:.7rem}.scheme-files strong{overflow-wrap:anywhere}.scheme-files p{margin:0}.scheme-files button[hidden]{display:none!important}.scheme-files .actpair{display:flex;flex-wrap:wrap;gap:.5rem}.scheme-review-file{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin:.35rem 0}.scheme-review-file .btn,.scheme-review-file .scheme-path{overflow-wrap:anywhere;white-space:normal;min-width:0}.scheme-review-file .plain{margin-left:auto}.scheme-review-mark{color:var(--muted);font-size:.875rem}.scheme-review-file[data-removed=true] .scheme-path{text-decoration:line-through}#schemeUploadForm [hidden]{display:none!important}</style>
 <style>
+.case-number-qualifier,.field .case-number-qualifier{display:inline;margin:0;font-size:.82em;font-weight:400;color:inherit}
+.case-number-help{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;width:1.35rem;height:1.35rem;margin:0 .08em;padding:0;border:1px solid currentColor;border-radius:50%;background:transparent;color:var(--muted);font:600 .84rem/1 system-ui;vertical-align:middle;cursor:help}
+.case-number-help:hover,.case-number-help:focus-visible{color:var(--ink);outline:2px solid var(--blue);outline-offset:2px}
+.case-number-tip{position:fixed;inset:auto;z-index:10000;box-sizing:border-box;width:min(22rem,calc(100vw - 20px));max-height:calc(100vh - 20px);overflow-y:auto;margin:0;padding:.7rem .9rem;border:1px solid var(--line);border-radius:8px;background:var(--panel,#fff);color:var(--ink);box-shadow:0 4px 18px #0003;font:400 .875rem/1.5 system-ui;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.case-number-tip[hidden]{display:none!important}
+@media print{.case-number-help,.case-number-tip{display:none!important}}
+
 #siteSecondary{display:none}
 html[data-online] #siteSecondary,#siteSecondary:has(#journalFooter:not([hidden])){display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:.45rem 1.25rem;border-top:1px solid var(--line);padding-block:.75rem 1rem;margin-top:1rem}
 #siteSecondary a{font-size:.8125rem;line-height:1.55;color:var(--muted);text-decoration:underline;text-underline-offset:.2em}
@@ -1320,11 +1327,11 @@ function validate3(c){
 function paper(c) {
   const evidence=dualResult(c).checks;
   const matchInfo=field=>matchingText(matchingRows(evidence,field))||'Не определено';
-  c={...c,serviceNumber:xmlServiceNumber(c),cad:printableCads(c),parcelEvidence:matchInfo('parcel'),ksioEvidence:matchInfo('ksio')};
+  c={...c,serviceNumber:applicationNumber(c),cad:printableCads(c),parcelEvidence:matchInfo('parcel'),ksioEvidence:matchInfo('ksio')};
   const clean = value => String(value ?? '').trim().replace(/[&<>"']/g, ch =>
     ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
   const field = key => clean(c[key]) || '<span class="rp-blank">Не указано</span>';
-  const row = (label, key) => `<div class="rp-row" role="group" aria-label="${label}"><div class="rp-key">${label}</div><div class="rp-val">${field(key)}</div></div>`;
+  const row = (label, key) => `<div class="rp-row" role="group" aria-label="${clean(label)}"><div class="rp-key">${label===caseNumberLabel?caseNumberCaption()+caseNumberHelp():clean(label)}</div><div class="rp-val">${field(key)}</div></div>`;
   const heading = label => `<div class="rp-heading" role="heading" aria-level="2">${label}</div>`;
   return `<style>
 .reportpaper, .reportpaper * {box-sizing:border-box}
@@ -1376,8 +1383,8 @@ function paper(c) {
   <div class="rp-subtitle">по результатам оценки заявки на технологическое подключение</div>
   <div class="rp-meta"><div>${clean(c.docNo) ? '№ ' : 'Номер — '}${field('docNo')}</div><div>${clean(c.docDate) ? 'от ' : 'Дата — '}${field('docDate')}</div></div>
   ${heading('Сведения о заявке')}
-  ${row('Идентификатор заявки на mos.ru', 'serviceNumber')}
-  ${row('Входящий номер заявки', 'incoming')}
+  ${row(caseNumberLabel, 'serviceNumber')}
+  ${c.incoming && c.incoming!==c.serviceNumber ? row('Прежний входящий номер', 'incoming') : ''}
   ${row('Заявитель', 'applicant')}
   ${row('Объект', 'object')}
   ${row('Адрес', 'address')}
@@ -1516,7 +1523,7 @@ function rows(){
  <div class="tablefoot"><span>Показано ${data.length} из ${total}</span>${docs?'':geoView?'<span>Результаты фиксируются при завершении этапа 2</span>':keyLine()}</div>`;
 }
 function sourceInfo(c){
- const fields=[['Номер заявки',c.number],[applicationServiceLabel(c),xmlServiceNumber(c)],['Имя заявки в базе',c.base],['resource',c.resource],['Приём заявки',stamp(c.received)],['employee',c.employee||'Не назначен']];
+ const fields=[['Номер заявки',c.number],[caseNumberLabel,applicationNumber(c)],['Имя заявки в базе',c.base],['resource',c.resource],['Приём заявки',stamp(c.received)],['employee',c.employee||'Не назначен']];
  if(c.start!=null)fields.push(['Начало работы',stamp(c.start)]);
  if(c.rejected!=null)fields.push(['Отклонена',stamp(c.rejected)]);
  if(c.end!=null)fields.push(['Завершена',stamp(c.end)]);
@@ -3763,7 +3770,22 @@ function xmlServiceNumber(c){
  // ServiceNumber may be supplied manually when the application has no XML.
  return typeof intakeServiceNumber==='function'?intakeServiceNumber(c):c.serviceNumber||'';
 }
-const caseNumberLabel='Входящий номер заявки с mos.ru (ServiceNumber)';
+const caseNumberLabel='Входящий номер заявки (номер с mos.ru или номер от РСО)';
+const caseNumberHint='Указать номер заявки, поданной с портала mos.ru – значение взять из поля ServiceNumber в xml заявки с mos.ru. Или указать номер заявки, поданной через сайт РСО.';
+let caseNumberHelpId=0;
+function caseNumberCaption(){
+ const split=caseNumberLabel.indexOf(' (');
+ return caseNumberLabel.slice(0,split)+' <small class="case-number-qualifier">'+caseNumberLabel.slice(split+1)+'</small>';
+}
+function caseNumberHelp(tipId='case-number-tip-'+(++caseNumberHelpId)){
+ return ' <button type="button" class="case-number-help" aria-label="Подсказка о входящем номере заявки" aria-describedby="'+tipId+'">?</button>'+
+  '<span role="tooltip" popover="manual" hidden class="case-number-tip" id="'+tipId+'">'+caseNumberHint+'</span>';
+}
+function caseNumberControl(id,attrs,value,required=false,full=false){
+ const tipId=id+'-tip';
+ return '<div class="field'+(full?' full':'')+'"><div class="case-number-heading"><label for="'+id+'">'+caseNumberCaption()+(required?' <b aria-hidden="true">*</b>':'')+'</label>'+caseNumberHelp(tipId)+'</div>'+
+  '<input id="'+id+'" aria-describedby="'+tipId+'" maxlength="320" autocomplete="off" '+attrs+' value="'+esc(value)+'"></div>';
+}
 function applicationNumber(c){
  return xmlServiceNumber(c)||c.incoming||'';
 }
@@ -3772,14 +3794,8 @@ function applicationNumberRow(c){
 }
 function applicationNumberField(c){
  const number=xmlServiceNumber(c);
- if(number)return '<label class="field full"><span>'+caseNumberLabel+'</span><input type="text" readonly value="'+esc(number)+'"></label>';
- return field(c,'incoming',true,null,'Например, 0003-9000120-057002-00000687/26',true,caseNumberLabel);
-}
-function applicationServiceLabel(c){
- return c.serviceNumber&&!intakePackage(c)?'Номер заявки РСО или mos.ru (ServiceNumber)':'Идентификатор заявки на mos.ru';
-}
-function serviceNumberRow(c){
- return pairs([[applicationServiceLabel(c),xmlServiceNumber(c)]]);
+ const attrs=number?'readonly':'data-case-field="incoming" required placeholder="Например, 0003-9000120-057002-00000687/26"';
+ return caseNumberControl(caseFieldId(c,'incoming'),attrs,number||c.incoming||'',!number,true);
 }
 function defaultDocumentBasis(c){
  const service=xmlServiceNumber(c);
@@ -4847,12 +4863,13 @@ function archiveDetail(record) {
     : '<p>Сведения по кадастровым номерам пока отсутствуют.</p>';
   const source = onlineExamplesData?.cases?.find(c => c.exampleId===check.source);
   const material={...record.result,...record.materials,exampleId:check.source};
-  const serviceNumber=intakeServiceNumber(material);
-  if(serviceNumber)facts.push(['Идентификатор заявки на mos.ru',serviceNumber]);
+  const serviceNumber=applicationNumber(material);
+  if(serviceNumber)facts.push([caseNumberLabel,serviceNumber]);
   const files=intakePackage(material)?'<h2>Материалы заявки</h2>'+intakeDownloadButton(material):'';
   return '<section class="surface panel"><div class="pagehead"><div><h1>'+esc(archiveTitle(check))+'</h1><p>Проверка '+esc(id.slice(0,8))+'</p></div><button class="btn" data-reload>Обновить</button></div>'+
     pairs(facts)+files+(record.result?'<h2>Данные проверки</h2>'+pairs([
-      ...['incoming','object','address','applicant','employee','rso','category','kind','basis','actions','act','sheets','border','result','note'].map(k=>[k,k==='employee'?staffCanonicalName(record.result[k]):record.result[k]]),
+      ...(record.result.incoming && record.result.incoming!==serviceNumber?[['Прежний входящий номер',record.result.incoming]]:[]),
+      ...['object','address','applicant','employee','rso','category','kind','basis','actions','act','sheets','border','result','note'].map(k=>[k,k==='employee'?staffCanonicalName(record.result[k]):record.result[k]]),
       ['Автор документа',staffCanonicalName(record.result.docAuthor)]
     ].filter(([,v])=>v!==undefined && v!=='')):'')+'<h2>Сверка участков</h2>'+evidence+
     (source?'<p><a href="#examples/case/'+encodeURIComponent(source.exampleId)+'">Открыть исходный кейс</a></p>':'')+'</section>';
@@ -5402,6 +5419,60 @@ function onlineCurrentCase(id){
  const related=db.cases.filter(c=>c.exampleId===id);
  return [...related].reverse().find(c=>!c.end&&!c.rejected)||related[related.length-1];
 }
+// Keep number hints in the top layer, including when the add form is a modal dialog.
+let openNumberHelp=null, numberHelpTimer;
+function closeNumberHelp(){
+ clearTimeout(numberHelpTimer);
+ if(!openNumberHelp)return;
+ const {tip}=openNumberHelp;
+ openNumberHelp=null;
+ if(tip.hidePopover && tip.isConnected && tip.matches(':popover-open'))tip.hidePopover();
+ tip.hidden=true;
+}
+function showNumberHelp(button){
+ clearTimeout(numberHelpTimer);
+ if(openNumberHelp?.button===button)return;
+ closeNumberHelp();
+ const tip=document.getElementById(button.getAttribute('aria-describedby'));
+ if(!tip)return;
+ openNumberHelp={button,tip};
+ tip.hidden=false;
+ tip.showPopover?.();
+ const rect=button.getBoundingClientRect(),gap=6,margin=10;
+ const width=document.documentElement.clientWidth,height=document.documentElement.clientHeight;
+ const left=Math.max(margin,Math.min(rect.left,width-tip.offsetWidth-margin));
+ const top=rect.bottom+gap+tip.offsetHeight<=height-margin?rect.bottom+gap:Math.max(margin,rect.top-tip.offsetHeight-gap);
+ tip.style.left=left+'px';tip.style.top=top+'px';
+}
+document.addEventListener('pointerover',event=>{
+ const button=event.target.closest?.('.case-number-help');
+ if(button)showNumberHelp(button);
+ else if(openNumberHelp?.tip.contains(event.target))clearTimeout(numberHelpTimer);
+});
+document.addEventListener('pointerout',event=>{
+ const active=openNumberHelp;
+ if(!active || !(active.button.contains(event.target)||active.tip.contains(event.target)))return;
+ if(active.button.contains(event.relatedTarget)||active.tip.contains(event.relatedTarget))return;
+ numberHelpTimer=setTimeout(()=>{if(document.activeElement!==active.button && openNumberHelp===active)closeNumberHelp()},160);
+});
+document.addEventListener('focusin',event=>{
+ const button=event.target.closest?.('.case-number-help');
+ if(button)showNumberHelp(button);else closeNumberHelp();
+});
+document.addEventListener('click',event=>{
+ const button=event.target.closest?.('.case-number-help');
+ if(button)showNumberHelp(button);else if(!openNumberHelp?.tip.contains(event.target))closeNumberHelp();
+});
+document.addEventListener('keydown',event=>{
+ if(event.key==='Escape' && openNumberHelp?.tip.isConnected){
+  event.preventDefault();event.stopImmediatePropagation();closeNumberHelp();
+ }
+},true);
+document.addEventListener('close',closeNumberHelp,true);
+document.addEventListener('scroll',event=>{if(openNumberHelp && event.target!==openNumberHelp.tip)closeNumberHelp()},true);
+window.addEventListener('resize',closeNumberHelp);
+window.addEventListener('hashchange',closeNumberHelp);
+
 const intakeChunkSize=4*1024*1024, intakeLimit=256*1024*1024;
 const intakeSizeRule='Лимит — 256 МБ на файл и 256 МБ суммарно на документы одной заявки.';
 const intakeZipLimit=intakeLimit+32*1024*1024; // ZIP headers and UTF-8 filenames in an uncompressed package.
@@ -5894,7 +5965,7 @@ function onlineCaseFiles(c){
  const a=onlineExamplesData?.applications.find(item=>item.exampleId===c.exampleId);
  const available=!!(a || intakePackage(c));
  const attach=canAttachCase(c)?'<button type="button" class="btn" data-attach-case="'+esc(c.num)+'">'+icon('folder',17)+'Прикрепить файлы заявки</button>':'';
- return `<section class="surface online-case-files"><div><h2>Материалы заявки</h2>${serviceNumberRow(c)}<p>${esc(a?.title || (available?'Комплект загружен в реестр':'Файлы не прикреплены'))}</p></div><div class="actpair">${attach}${available?intakeDownloadButton(c):''}${a?`<button type="button" class="btn" data-online-group="${esc(a.exampleId)}">${icon('folder',18)}Открыть файлы</button>`:''}${a&&isWaiting(c)&&canEdit()&&!c.employee?onlineStartButton(a.exampleId,c,'Взять в работу'):''}</div></section>`+onlineRecordedWalkthrough(c.exampleId);
+ return `<section class="surface online-case-files"><div><h2>Материалы заявки</h2>${applicationNumberRow(c)}<p>${esc(a?.title || (available?'Комплект загружен в реестр':'Файлы не прикреплены'))}</p></div><div class="actpair">${attach}${available?intakeDownloadButton(c):''}${a?`<button type="button" class="btn" data-online-group="${esc(a.exampleId)}">${icon('folder',18)}Открыть файлы</button>`:''}${a&&isWaiting(c)&&canEdit()&&!c.employee?onlineStartButton(a.exampleId,c,'Взять в работу'):''}</div></section>`+onlineRecordedWalkthrough(c.exampleId);
 }
 function onlineRegistryNote(){
  return '<div class="online-reg-note">'+icon('info',17)+'<span>Реестр показывает последний сохранённый статус заявки для всех ролей. Итоги доступны также в общем архиве.</span></div>';
@@ -6648,7 +6719,7 @@ async function v8ShowGeometry(kind,chunkIndex,cad){
 function v8NewCase(){
  if(!canEdit())return;
  const id=typeof crypto.randomUUID==='function'?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
- modal('Добавить заявку',`<form id="v8NewCase" class="stack"><label class="field"><span>Ресурс <b aria-hidden="true">*</b></span><select name="resource" required>${opt(db.resources,'','Выберите ресурс')}</select></label><label class="field"><span>Объект <b aria-hidden="true">*</b></span><input name="object" required maxlength="320" placeholder="Наименование объекта"></label><label class="field"><span>${caseNumberLabel}</span><input name="serviceNumber" maxlength="320">${isOnlineWorkspace()?'<small>Введите номер вручную или прикрепите XML заявки.</small>':''}</label><label class="field">Кадастровые номера (необязательно)<textarea name="cads" rows="2" placeholder="По одному номеру в строке"></textarea></label>${isOnlineWorkspace()?attachmentPicker():''}<p role="status"></p><p class="accessError" role="alert"></p></form>`,button('Отмена','dismiss')+'<button type="submit" form="v8NewCase" class="btn primary">Добавить заявку</button>');
+ modal('Добавить заявку',`<form id="v8NewCase" class="stack"><label class="field"><span>Ресурс <b aria-hidden="true">*</b></span><select name="resource" required>${opt(db.resources,'','Выберите ресурс')}</select></label><label class="field"><span>Объект <b aria-hidden="true">*</b></span><input name="object" required maxlength="320" placeholder="Наименование объекта"></label>${caseNumberControl('new-case-service-number','name="serviceNumber"','')}<label class="field">Кадастровые номера (необязательно)<textarea name="cads" rows="2" placeholder="По одному номеру в строке"></textarea></label>${isOnlineWorkspace()?attachmentPicker():''}<p role="status"></p><p class="accessError" role="alert"></p></form>`,button('Отмена','dismiss')+'<button type="submit" form="v8NewCase" class="btn primary">Добавить заявку</button>');
  const form=$('#v8NewCase');
  const numberField=form.elements.serviceNumber, parsedXml=new WeakMap();
  let currentSelection,autoNumber='',preparedSelection,uploaded,verifiedNumber;
@@ -6711,7 +6782,7 @@ document.addEventListener('click',event=>{
 function onlineExamplesPage(){return v8CasesPage()}
 function onlineHelp(){
  if(isOnlineWorkspace()){
-  const guide=`<div class="guide"><h3>Принять заявку</h3><p>В форме «Добавить заявку» нажмите «Прикрепить файлы заявки» и выберите XML вместе со всеми PDF. В уже созданной проверке эта кнопка находится в блоке «Материалы заявки». Для импорта готового архива используйте «Реестр заявок → Загрузить заявки». В карточке заполните входящий идентификатор, объект и заявителя. Номер с mos.ru указан в материалах заявки.</p>
+  const guide=`<div class="guide"><h3>Принять заявку</h3><p>В форме «Добавить заявку» нажмите «Прикрепить файлы заявки» и выберите XML вместе со всеми PDF. В уже созданной проверке эта кнопка находится в блоке «Материалы заявки». Для импорта готового архива используйте «Реестр заявок → Загрузить заявки». Укажите входящий номер заявки или прикрепите XML с портала mos.ru. В карточке заполните сведения об объекте и заявителе.</p>
   <h3>Проверить участки</h3><p>Сохраните реквизиты и кадастровые номера. На этапе «Проверка заявки» откройте результаты сравнения по каждому участку. Если схема найдена, её можно скачать кнопкой «Выгрузить КСИО».</p>
   <h3>Зафиксировать результат</h3><p>Укажите вывод по границам и соответствию КСИО, сформируйте заключение и выберите маршрут. Сохранённый результат доступен после входа по ссылке «Общий архив» внизу страницы.</p>
   <p class="guideDownload"><a href="docs/is-icm-online-guide.pdf" download>Скачать подробную инструкцию по работе с системой (PDF)</a></p></div>`;
@@ -6761,7 +6832,7 @@ function onlineResultLink(path){
 }
 function onlineResult(c){
  const title=c.docNo?'Итоговое заключение':'Уведомление о возврате';
- const area=c.docNo?paper(c):`<article class="online-notice-paper"><h2>${title}</h2><p>Заявка возвращена в РСО по итогам проверки.</p>${pairs([['Дело',c.id],['Входящая заявка',c.incoming],['Объект',c.object],['Заявитель',c.applicant],['Кадастровые номера',printableCads(c)],['Решение',c.route],['Основание',c.basis],['Результат сверки',c.result],['Комментарий',c.note],['Сотрудник',c.employee],['Дата',stamp(c.end)]])}</article>`;
+ const area=c.docNo?paper(c):`<article class="online-notice-paper"><h2>${title}</h2><p>Заявка возвращена в РСО по итогам проверки.</p>${pairs([['Дело',c.id],[caseNumberLabel,applicationNumber(c)],['Объект',c.object],['Заявитель',c.applicant],['Кадастровые номера',printableCads(c)],['Решение',c.route],['Основание',c.basis],['Результат сверки',c.result],['Комментарий',c.note],['Сотрудник',c.employee],['Дата',stamp(c.end)]])}</article>`;
  main.innerHTML=`<div class="wrap reportview">${back('case/'+c.uid,'К делу № '+c.id)}<div class="pagehead"><div><h1>${title}</h1><p>${esc(c.route)} · ${esc(stamp(c.end))}</p></div></div><div class="surface pagepaper">${area}</div></div>`;
 }
 document.addEventListener('click',async event=>{
@@ -6907,17 +6978,17 @@ function timeCell(c){
 }
 function metricTime(sec){return sec===null?'—':lengthText(sec).replace(/(мин|ч|с)/g,'<em>$1</em>')}
 
-const labelOf={incoming:'Входящий идентификатор заявки',object:'Объект',address:'Адрес',resource:'Ресурс',rso:'Ресурсоснабжающая организация (РСО)',applicant:'Заявитель',category:'Категория объекта',cad:'Кадастровый номер',employee:'Сотрудник МСР',kind:'Вид проверки',basis:'Документ-основание',actions:'Мероприятия',act:'Реквизиты правового акта КСИО',sheets:'Листы КСИО по объекту',border:'Положение объекта относительно границ КСИО',result:'Результат сопоставления с КСИО',note:'Комментарий сотрудника',route:'Маршрут'};
+const labelOf={incoming:caseNumberLabel,object:'Объект',address:'Адрес',resource:'Ресурс',rso:'Ресурсоснабжающая организация (РСО)',applicant:'Заявитель',category:'Категория объекта',cad:'Кадастровый номер',employee:'Сотрудник МСР',kind:'Вид проверки',basis:'Документ-основание',actions:'Мероприятия',act:'Реквизиты правового акта КСИО',sheets:'Листы КСИО по объекту',border:'Положение объекта относительно границ КСИО',result:'Результат сопоставления с КСИО',note:'Комментарий сотрудника',route:'Маршрут'};
 function pairs(rows){
- return '<dl>'+rows.map(([k,v])=>'<div><dt>'+esc(labelOf[k]||k)+'</dt><dd>'+(esc(v)||'<span class="muted">Не указано</span>')+'</dd></div>').join('')+'</dl>'
+ return '<dl>'+rows.map(([k,v])=>'<div><dt>'+(k===caseNumberLabel?caseNumberCaption()+caseNumberHelp():esc(labelOf[k]||k))+'</dt><dd>'+(esc(v)||'<span class="muted">Не указано</span>')+'</dd></div>').join('')+'</dl>'
 }
 const values=(c,keys)=>pairs(keys.map(k=>k==='cad'?[cadRows(c).length>1?'Кадастровые номера':k,printableCads(c)]:[k,c[k]]));
 function caseFieldId(c,key){return 'case-'+c.num+'-'+key}
-function field(c,k,req=false,list=null,ph='',full=false,label=labelOf[k]){
+function field(c,k,req=false,list=null,ph='',full=false){
  // Карточки сохраняются через API. У полей нет общих имён для истории ввода браузера.
  const identity=c.num!=null?'data-case-field="'+k+'" id="'+caseFieldId(c,k)+'"':'name="'+k+'" id="f-'+k+'"';
  const attr=' autocomplete="off" '+identity+(req?' required':'');
- return '<label class="field '+(full?'full':'')+'"><span>'+label+(req?' <b>*</b>':'')+'</span>'+
+ return '<label class="field '+(full?'full':'')+'"><span>'+labelOf[k]+(req?' <b>*</b>':'')+'</span>'+
  (list?'<select'+attr+'>'+opt(list,c[k],k==='resource'?'':'Выберите из списка')+'</select>':k==='note'||k==='actions'?'<textarea maxlength="10000" rows="2" '+attr+' placeholder="'+ph+'">'+esc(c[k])+'</textarea>':'<input '+attr+' maxlength="320" placeholder="'+ph+'" value="'+esc(c[k])+'">')+(k==='resource'&&c.origin!=='manual'?'<small class="resourceOrigin">Архив поступил из папки «'+esc(c.branch)+'». Выберите ресурс заявки из справочника.</small>':k==='incoming'?'<small>При повторном сохранении номер дела не меняется.</small>':'')+'</label>'
 }
 const back=(where='registry',title='Реестр заявок')=>where==='registry'&&page==='case'&&fromAnalytics?'<a class="back" href="#analytics">'+icon('back',17)+'К аналитике</a>':'<a class="back" href="#'+where+'">'+icon('back',17)+title+'</a>';
@@ -6949,7 +7020,7 @@ function historyStageCard(c,stage){
  let panel;
  if(stage===0)panel='<section class="surface panel"><h2>Приём заявки</h2>'+pairs([
   ['Номер заявки',c.number],['Регистрация заявки',stamp(c.received)],['Ресурс',c.resource],['Сотрудник МСР',c.employee||'Не назначен'],
-  ['Начало работы',c.start!=null?stamp(c.start):'']])+serviceNumberRow(c)+'</section>';
+  ['Начало работы',c.start!=null?stamp(c.start):'']])+applicationNumberRow(c)+'</section>';
  else if(stage===1)panel=dataPanel(c);
  else panel=readonlyStage(c,stage);
  const next=stage===2&&reachedCaseStage(c)>=3?'<a class="btn primary" href="'+esc(caseStageUrl(c,3))+'">Перейти к заключению'+icon('right',17)+'</a>':'';
@@ -7011,8 +7082,7 @@ function card(c){
 }
 function askDeactivateCase(c){
  if(operation||c._registryInactive||staffNow()?.role!==STATE_OPERATOR)return;
- const number=intakeServiceNumber(c)||c.incoming;
- modal('Сделать заявку неактивной?',pairs([['Номер заявки',c.number],['Номер РСО / mos.ru',number],['Объект',c.object]])+
+ modal('Сделать заявку неактивной?',pairs([['Номер заявки',c.number],[caseNumberLabel,applicationNumber(c)],['Объект',c.object]])+
   '<p>Карточка, файлы и результаты сохранятся для просмотра. Номер можно будет использовать при регистрации новой заявки.</p>'+
   '<p class="accessError" role="alert" id="inactiveIssue"></p>',button('Отмена','dismiss')+
   '<button type="button" class="btn destructive" id="inactiveConfirm">Сделать неактивной</button>');
@@ -7049,7 +7119,7 @@ function renderCaseCard(c){
  ${p>1?dataPanel(c):''}</div><aside class="stack">
  ${stageTimePanel(c)}
  ${sourceInfo(c)}
- ${p>1?'<section class="surface panel brief"><h3>Сведения о заявке</h3>'+values(c,['incoming','cad','rso','address','employee'])+'</section>':ownCase(c)?callout('После сохранения система проверит каждый кадастровый номер по общей базе участков и по КСИО.'):''}
+ ${p>1?'<section class="surface panel brief"><h3>Сведения о заявке</h3>'+applicationNumberRow(c)+values(c,['cad','rso','address','employee'])+'</section>':ownCase(c)?callout('После сохранения система проверит каждый кадастровый номер по общей базе участков и по КСИО.'):''}
  </aside></div></div>`;
  const form=$('#form');
  if(form){
@@ -7153,7 +7223,7 @@ function exportCSV(selection=null){
  const first=['incoming','object','address','resource','rso','applicant','category','cad','employee'],last=['kind','basis','actions','act','sheets','border','result','note','route'];
  const headers=['Номер заявки','Ожидание решения','Полный цикл','Имя заявки в базе','Дата передачи в реестр','Время передачи в реестр','Отклонение','Дело','Начало процесса','Дата регистрации',...first.map(k=>k==='cad'?'Кадастровые номера':labelOf[k]),'Присвоение номера дела','Завершение проверки заявки','Этап 1','Этап 2','Этап 3','Окончание','Время дела',...idExportHeaders,'Номер заключения','Дата заключения',...last.map(k=>labelOf[k]),'Статус'];
  const records=[headers,...arr.map(c=>{
- const t=times(c);return [c.number,fmt(elapsedSecs(c,'wait')),fmt(elapsedSecs(c,'cycle')),c.base,c.received?day(c.received):'',c.received?clock(c.received):'',c.rejected?stamp(c.rejected):'',c.id,c.start?stamp(c.start):'',c.registered,...first.map(k=>k==='cad'?printableCads(c):c[k]),(c.idAt??c.saved)?stamp(c.idAt??c.saved):'',c.checked?stamp(c.checked):'',...t.parts.map((n,i)=>visits(c).some(v=>v.stage===i+1)?fmt(n):''),c.end?stamp(c.end):'',c.start?fmt(t.total):'',...idExport(c,geo),c.docNo,c.docDate,...last.map(k=>!c.checked?'':c[k]),statusText(c)]
+ const t=times(c);return [c.number,fmt(elapsedSecs(c,'wait')),fmt(elapsedSecs(c,'cycle')),c.base,c.received?day(c.received):'',c.received?clock(c.received):'',c.rejected?stamp(c.rejected):'',c.id,c.start?stamp(c.start):'',c.registered,...first.map(k=>k==='cad'?printableCads(c):k==='incoming'?applicationNumber(c):c[k]),(c.idAt??c.saved)?stamp(c.idAt??c.saved):'',c.checked?stamp(c.checked):'',...t.parts.map((n,i)=>visits(c).some(v=>v.stage===i+1)?fmt(n):''),c.end?stamp(c.end):'',c.start?fmt(t.total):'',...idExport(c,geo),c.docNo,c.docDate,...last.map(k=>!c.checked?'':c[k]),statusText(c)]
  })];
  downloadRows(records,page==='docs'?'Заключения':'Проверки');
 }

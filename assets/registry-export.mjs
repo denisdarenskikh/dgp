@@ -1,17 +1,18 @@
 // Downloadable registries use the packaged JSZip library. The template contains only cell styles.
+const serviceNumberColumn=['service','Входящий номер заявки (номер с mos.ru или номер от РСО)',54];
 const applicationColumns = [
- ['number','Номер заявки',17], ['service','Единый номер обращения (mos.ru)',37],
+ ['number','Номер заявки',17], serviceNumberColumn,
  ['status','Статус заявки',25], ['object','Объект',45], ['resource','Ресурс',23],
  ['received','Поступление в реестр (МСК)',23,'datetime'], ['employee','Сотрудник МСР',31],
  ['id','Номер дела',18], ['applicant','Заявитель',39], ['cadastrals','Кадастровые номера',25],
- ['incoming','Входящий идентификатор заявки',28], ['address','Адрес',44],
+ ['incoming','Прежний входящий номер',28], ['address','Адрес',44],
  ['rso','Ресурсоснабжающая организация',35], ['category','Категория объекта',32],
  ['registered','Дата регистрации',18,'date'], ['base','Имя заявки в базе',34]
 ];
 const conclusionColumns = [
  ['docNo','Номер заключения',22], ['documentKind','Вид документа',28],
  ['documentDate','Дата документа',18,'date'], ['number','Номер заявки',17],
- ['service','Единый номер обращения (mos.ru)',37], ['id','Номер дела',18],
+ serviceNumberColumn, ['id','Номер дела',18],
  ['object','Объект',45], ['result','Результат сопоставления с КСИО',36],
  ['route','Маршрут',29], ['resource','Ресурс',23], ['employee','Сотрудник МСР',31],
  ['docAuthor','Автор заключения',31], ['kind','Вид проверки',24],
@@ -20,7 +21,7 @@ const conclusionColumns = [
  ['actions','Мероприятия',45], ['note','Комментарий сотрудника',48]
 ];
 const parcelColumns = [
- ['number','Номер заявки',17], ['service','Единый номер обращения (mos.ru)',37],
+ ['number','Номер заявки',17], serviceNumberColumn,
  ['id','Номер дела',18], ['position','Строка участка в заявке',18,'integer'],
  ['cad','Кадастровый номер',26], ['parcel','В базе кадастровых номеров',27],
  ['ksio','Совпадение по КСИО',24], ['scheme','Идентификатор КСИО',38],
@@ -43,9 +44,9 @@ function makeSheets(cases, documents, h, referenceTime) {
  const timing = {name:'Сроки', title:'Сроки обработки заявок', columns:timingColumns, rows:[]};
  const matchText = value => value == null ? 'Не проверялось' : value ? 'Да' : 'Нет';
  for (const c of cases) {
-  const identity = {number:c.number, id:c.id, service:h.xmlServiceNumber(c)};
+  const identity = {number:c.number, id:c.id, service:h.xmlServiceNumber(c)||c.incoming||''};
   const cadastralNumbers = h.cadRows(c);
-  applications.rows.push({...c, ...identity, status:h.statusText(c),
+  applications.rows.push({...c, ...identity, incoming:c.incoming!==identity.service?c.incoming:'', status:h.statusText(c),
    cadastrals:cadastralNumbers.filter(Boolean).join('\n')});
   if (c.checked!=null || c.docNo || c.end!=null && c.outputPath) {
    const notice = !c.docNo && c.end!=null && !!c.outputPath;

@@ -128,6 +128,20 @@ function tab(who) {
   return {ctx,controls,cache,form,api:ctx.onlineApi,async read(){await ctx.refreshRegistry(source,true);return (await ctx.onlineApi('/state')).cases;}};
 }
 const a=tab(op),b=tab(admin),o=tab(obs);
+const expectedNumberLabel='Входящий номер заявки (номер с mos.ru или номер от РСО)';
+const expectedNumberHelp='Указать номер заявки, поданной с портала mos.ru – значение взять из поля ServiceNumber в xml заявки с mos.ru. Или указать номер заявки, поданной через сайт РСО.';
+function assertNumberCaption(html){
+  const visibleText=html.replace(/<[^>]+>/g,'').replace(/\s+/g,' ');
+  assert.equal(visibleText.split(expectedNumberLabel).length-1,1,'The visible caption should appear exactly once');
+  assert.match(html,/<small\b[^>]*>\(номер с mos\.ru или номер от РСО\)<\/small>/);
+  const tooltip=html.match(/<[^>]+\brole="tooltip"[^>]*>([^<]*)<\//);
+  assert.equal(tooltip?.[1],expectedNumberHelp);
+  const id=tooltip[0].match(/\bid="([^"]+)"/)?.[1];
+  assert.ok(id,'Expected an identified tooltip');
+  const buttons=html.match(/<button\b[^>]*>\?<\/button>/g)||[];
+  assert.ok(buttons.some(tag=>tag.includes('type="button"') && tag.includes('aria-label=') && tag.includes('aria-describedby="'+id+'"')),'Expected an accessible question-mark button linked to this tooltip');
+  return id;
+}
 // Exercise the add dialog's actual submission callback. DOM rendering and XML parsing
 // are substituted; package upload, duplicate checks and registry saves use the Worker.
 function addDialog(browser) {
@@ -142,10 +156,10 @@ function addDialog(browser) {
     intakeXml:async()=>({serviceNumber:sampleName,applicationDate:'2026-12-20',cads:cads.slice(0,1)}),
     intakePack:packageCtx.intakeStoreLargeZip,intakeParts:packageCtx.intakeParts,intakeUpload:packageCtx.intakeUpload
   });
-  runInContext(page.match(/^const caseNumberLabel\s*=.*$/m)[0]+'\n'+between('const intakeChunkSize=','async function intakeExampleMap(')+
+  runInContext(page.match(/^const esc=.*$/m)[0]+'\n'+between('function xmlServiceNumber(', 'function defaultDocumentBasis(')+between('const intakeChunkSize=','async function intakeExampleMap(')+
     ['intakePath','intakeFileSet','intakeAttachFiles','v8NewCase','staffFetch'].map(getFn).join('\n'),view);
   view.v8NewCase();
-  assert.match(html,/Входящий номер заявки с mos\.ru \(ServiceNumber\)/);
+  assertNumberCaption(html);
   assert.equal([...html.matchAll(/<input\b[^>]*name="(?:serviceNumber|incoming)"/g)].length,1);
   return {
     input, select:files=>selection(files),
@@ -246,7 +260,7 @@ await assert.rejects(special.api('/cases/new',{...body,requestId:'different-clie
 const button={},issue={isConnected:true},dialog={addEventListener(){},removeEventListener(){}};
 Object.assign(special.ctx,{dlg:dialog,modal(){},pairs(){return ''},button(){return ''},
   $:sel=>sel==='#inactiveConfirm'?button:issue,intakeServiceNumber:c=>c.serviceNumber});
-runInContext(getFn('staffFetch')+'\n'+getFn('askDeactivateCase'),special.ctx);
+runInContext(page.match(/^const caseNumberLabel\s*=.*$/m)[0]+'\n'+getFn('staffFetch')+'\n'+getFn('askDeactivateCase'),special.ctx);
 special.ctx.askDeactivateCase(selected);
 assert.equal(typeof button.onclick,'function');await button.onclick();assert.equal(issue.textContent,undefined);
 for(const browser of [ordinary,special,b,o]){
@@ -289,18 +303,18 @@ const caseView=createContext({
   isOnlineWorkspace:()=>true, stamp:()=>'', status:()=>'', icon:()=>'', back:()=>'',
   cadFields:()=>'', cadRows:()=>[''], printableCads:()=>'', onlineResourceField:()=>'',
   stepper:()=>'', onlineCaseFiles:()=>'', sourceInfo:()=>'',
+  onlineExamplesData:{applications:[]},canAttachCase:()=>false,intakeDownloadButton:()=>'',onlineRecordedWalkthrough:()=>'',
   intakeExample:c=>c.exampleId==='original'?{serviceNumber:'MOS-ORIGINAL-006'}:null
 });
 runInContext([
   page.match(/^const esc=.*$/m)[0],
-  between('const labelOf=', 'const back='),
   between('function xmlServiceNumber(', 'function defaultDocumentBasis('),
+  between('const labelOf=', 'const back='),
   getFn('intakeServiceNumber'),getFn('intakePackage'),
   between('const dataPanel=', 'function reachedCaseStage('),
   getFn('regForm'),getFn('readonlyStage'),getFn('rejectedCard'),
-  'this.historyPanel=dataPanel;'
+  'this.historyPanel=dataPanel;', 'this.materialsPanel=('+getFn('onlineCaseFiles')+');'
 ].join('\n'),caseView);
-const unifiedLabel='Входящий номер заявки с mos.ru (ServiceNumber)';
 for(const [fields,number,locked] of [
   [{serviceNumber:'MOS-XML-001',incoming:'LOCAL-OLD-001',packageId:'a'.repeat(64)},'MOS-XML-001',true],
   [{serviceNumber:'MANUAL-002',incoming:'MANUAL-002'},'MANUAL-002',true],
@@ -311,22 +325,31 @@ for(const [fields,number,locked] of [
   const card=Object.freeze({num:1,id:'A-1',rejectStage:1,...fields});
   const edit=caseView.regForm(card);
   caseView.rejectedCard(card);
-  const readOnly=[caseView.historyPanel(card),caseView.readonlyStage(card,1),caseView.main.innerHTML];
+  const readOnly=[caseView.historyPanel(card),caseView.readonlyStage(card,1),caseView.main.innerHTML,caseView.materialsPanel(card)];
+  const tips=new Set();
   for(const html of [edit,...readOnly]){
-    assert.equal(html.split(unifiedLabel).length-1,1);
+    const tip=assertNumberCaption(html);
+    assert.ok(!tips.has(tip),'Separate instances need distinct tooltip IDs');
+    tips.add(tip);
     assert.doesNotMatch(html,/Идентификатор заявки на mos\.ru|Входящий идентификатор заявки|Номер заявки РСО/);
     if(number)assert.equal(html.split(number).length-1,1);
     if(fields.incoming && fields.incoming!==number)assert.ok(!html.includes(fields.incoming));
   }
-  const label=[...edit.matchAll(/<label\b[^>]*>[\s\S]*?<\/label>/g)].find(([markup])=>markup.includes(unifiedLabel));
-  const numberControl=label?.[0].match(/<input\b[^>]*>/)?.[0];
-  assert.ok(numberControl,'Expected an input inside the unified number label');
+  const label=[...edit.matchAll(/<label\b[^>]*>[\s\S]*?<\/label>/g)].find(([markup])=>markup.replace(/<[^>]+>/g,'').includes(expectedNumberLabel));
+  assert.ok(label,'Expected a label for the single number input');
+  assert.doesNotMatch(label[0],/<button\b/);
+  const controlId=label[0].match(/\bfor="([^"]+)"/)?.[1];
+  assert.ok(controlId,'Number label should identify its input');
+  const numberControl=(edit.match(/<input\b[^>]*>/g)||[]).find(tag=>tag.includes('id="'+controlId+'"'));
+  assert.ok(numberControl);
   assert.equal(numberControl.includes('data-case-field="incoming"'),!locked);
   assert.equal(/\breadonly\b/i.test(numberControl),locked);
   assert.ok(numberControl.includes('value="'+number+'"'));
   for(const html of readOnly){
-    const valueAfterLabel=html.split('<dt>'+unifiedLabel+'</dt>')[1]||'';
-    assert.ok(number?valueAfterLabel.startsWith('<dd>'+number+'</dd>'):/^<dd><span[^>]*>Не указано<\/span><\/dd>/.test(valueAfterLabel));
+    const entry=[...html.matchAll(/<dt\b[^>]*>([\s\S]*?)<\/dt>\s*<dd>([\s\S]*?)<\/dd>/g)]
+      .find(([,caption])=>caption.replace(/<[^>]+>/g,'').includes(expectedNumberLabel));
+    assert.ok(entry,'Expected a labelled number in read-only data');
+    assert.equal(entry[2].replace(/<[^>]+>/g,''),number||'Не указано');
   }
 }
-console.log('PASS one canonical number in edit and read-only case views; XML, historical package, manual, legacy and missing values.');
+console.log('PASS unified number caption and accessible help in add, edit, read-only and application materials; XML, archive, manual, legacy and missing values.');
