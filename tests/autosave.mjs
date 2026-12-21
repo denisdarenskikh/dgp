@@ -57,7 +57,7 @@ function ledger() {
 const logoutHandler = section("document.addEventListener('click',async e=>{\n const b=e.target.closest?.('[data-staff-login]", 'const recordFields');
 const operations = section('function editableFields(c)', "document.addEventListener('change',async e=>");
 const model = ['phase', 'cadRows', 'changeCadRows', 'setCads', 'syncField', 'onlineCheck', 'onlineText',
-  'onlineAssignFields', 'xmlServiceNumber', 'defaultDocumentBasis', 'onlineOperate', 'onlineVisible', 'validate3', 'validForm', 'act', 'drainChecksBeforeLogout'].map(fn).join('\n');
+  'onlineAssignFields', 'xmlServiceNumber', 'applicationNumber', 'defaultDocumentBasis', 'onlineOperate', 'onlineVisible', 'validate3', 'validForm', 'act', 'drainChecksBeforeLogout'].map(fn).join('\n');
 function tab({ state = ledger(), clock = new Clock(), delay = 300 } = {}) {
   const card = structuredClone(state.cases[0]);
   const calls = [], notices = [], dialogs = [], logout = [], events = {}, windowEvents = {};
@@ -164,6 +164,19 @@ test('click immediately after typing drains the debounce before registering', as
   assertRegistered(t);
   assert.equal(t.state.cases[0].applicant, 'Новый заявитель');
 });
+test('registration accepts a historical XML number without overwriting the old incoming field', async () => {
+  for (const incoming of ['', 'LEGACY-INTERNAL']) {
+    const state = ledger();
+    state.cases[0].incoming = incoming;
+    const t = tab({ state });
+    t.edit('applicant', 'Обновлённый заявитель');
+    await complete(t, t.act('register'));
+    assertRegistered(t);
+    assert.equal(state.cases[0].incoming, incoming);
+    assert.equal(state.cases[0].basis, state.cases[0].serviceNumber);
+  }
+});
+
 for (const delay of [300, 1000, 2000]) {
   test('draft response delayed ' + delay + ' ms, type a second cad at 450 ms and click twice', async () => {
     const t = tab({ delay });

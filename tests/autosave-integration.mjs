@@ -112,7 +112,7 @@ function tab(who) {
   });
   const functions=[
     'phase','onlineCheck','onlineText','onlineExampleCase','onlineActor','onlineVisible','onlineState','onlineOperate','onlineCreateCase',
-    'onlineNextNum','caseIntakeData','onlineRequireCatalogs','onlineAssignFields','onlineIdentify','onlineReviewKey','xmlServiceNumber','defaultDocumentBasis','queueInspection',
+    'onlineNextNum','caseIntakeData','onlineRequireCatalogs','onlineAssignFields','onlineIdentify','onlineReviewKey','xmlServiceNumber','applicationNumber','defaultDocumentBasis','queueInspection',
     'registryHistoricSnapshot','mergeRegistry','refreshRegistry','archiveNewId','archiveRandomHex','archivePublicCheck','archiveCadastralNumber',
     'archivePublicStatus','archiveSendInspection','archiveDeliver','confirmAttachment','onlineApi','runOnlineApi','validate3','drainChecksBeforeLogout','archiveDrain','archiveFlush','archiveLocalInspections','statusText'
   ];
@@ -142,7 +142,7 @@ function addDialog(browser) {
     intakeXml:async()=>({serviceNumber:sampleName,applicationDate:'2026-12-20',cads:cads.slice(0,1)}),
     intakePack:packageCtx.intakeStoreLargeZip,intakeParts:packageCtx.intakeParts,intakeUpload:packageCtx.intakeUpload
   });
-  runInContext(between('const intakeChunkSize=','async function intakeExampleMap(')+
+  runInContext(page.match(/^const caseNumberLabel\s*=.*$/m)[0]+'\n'+between('const intakeChunkSize=','async function intakeExampleMap(')+
     ['intakePath','intakeFileSet','intakeAttachFiles','v8NewCase','staffFetch'].map(getFn).join('\n'),view);
   view.v8NewCase();
   assert.match(html,/Входящий номер заявки с mos\.ru \(ServiceNumber\)/);
@@ -280,3 +280,53 @@ for(const number of [sampleName,manualCard.incoming,'RSO-only-test']){
 const optionalCard=await addDialog(ordinary).submit();
 assert.equal(optionalCard.incoming,'');assert.equal(optionalCard.serviceNumber,'');
 console.log('PASS add dialog: one optional number, manual input and XML stored consistently, mismatch blocked, active XML/manual/legacy duplicates rejected.');
+
+
+// Render the actual editable, read-only, historical and rejected case data sections.
+// Unrelated panels and controls are omitted so their separate numbers do not affect the counts.
+const caseView=createContext({
+  main:{}, stages:['Данные заявки','Проверка заявки','Заключение'],
+  isOnlineWorkspace:()=>true, stamp:()=>'', status:()=>'', icon:()=>'', back:()=>'',
+  cadFields:()=>'', cadRows:()=>[''], printableCads:()=>'', onlineResourceField:()=>'',
+  stepper:()=>'', onlineCaseFiles:()=>'', sourceInfo:()=>'',
+  intakeExample:c=>c.exampleId==='original'?{serviceNumber:'MOS-ORIGINAL-006'}:null
+});
+runInContext([
+  page.match(/^const esc=.*$/m)[0],
+  between('const labelOf=', 'const back='),
+  between('function xmlServiceNumber(', 'function defaultDocumentBasis('),
+  getFn('intakeServiceNumber'),getFn('intakePackage'),
+  between('const dataPanel=', 'function reachedCaseStage('),
+  getFn('regForm'),getFn('readonlyStage'),getFn('rejectedCard'),
+  'this.historyPanel=dataPanel;'
+].join('\n'),caseView);
+const unifiedLabel='Входящий номер заявки с mos.ru (ServiceNumber)';
+for(const [fields,number,locked] of [
+  [{serviceNumber:'MOS-XML-001',incoming:'LOCAL-OLD-001',packageId:'a'.repeat(64)},'MOS-XML-001',true],
+  [{serviceNumber:'MANUAL-002',incoming:'MANUAL-002'},'MANUAL-002',true],
+  [{incoming:'OLD-ONLY-003'},'OLD-ONLY-003',false],
+  [{exampleId:'original',incoming:'INTERNAL-SEED'},'MOS-ORIGINAL-006',true],
+  [{},'',false]
+]){
+  const card=Object.freeze({num:1,id:'A-1',rejectStage:1,...fields});
+  const edit=caseView.regForm(card);
+  caseView.rejectedCard(card);
+  const readOnly=[caseView.historyPanel(card),caseView.readonlyStage(card,1),caseView.main.innerHTML];
+  for(const html of [edit,...readOnly]){
+    assert.equal(html.split(unifiedLabel).length-1,1);
+    assert.doesNotMatch(html,/Идентификатор заявки на mos\.ru|Входящий идентификатор заявки|Номер заявки РСО/);
+    if(number)assert.equal(html.split(number).length-1,1);
+    if(fields.incoming && fields.incoming!==number)assert.ok(!html.includes(fields.incoming));
+  }
+  const label=[...edit.matchAll(/<label\b[^>]*>[\s\S]*?<\/label>/g)].find(([markup])=>markup.includes(unifiedLabel));
+  const numberControl=label?.[0].match(/<input\b[^>]*>/)?.[0];
+  assert.ok(numberControl,'Expected an input inside the unified number label');
+  assert.equal(numberControl.includes('data-case-field="incoming"'),!locked);
+  assert.equal(/\breadonly\b/i.test(numberControl),locked);
+  assert.ok(numberControl.includes('value="'+number+'"'));
+  for(const html of readOnly){
+    const valueAfterLabel=html.split('<dt>'+unifiedLabel+'</dt>')[1]||'';
+    assert.ok(number?valueAfterLabel.startsWith('<dd>'+number+'</dd>'):/^<dd><span[^>]*>Не указано<\/span><\/dd>/.test(valueAfterLabel));
+  }
+}
+console.log('PASS one canonical number in edit and read-only case views; XML, historical package, manual, legacy and missing values.');
