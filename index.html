@@ -688,7 +688,7 @@ body::before{content:'';position:fixed;inset:0 0 0 28%;pointer-events:none;backg
 .themeSwitch:hover,.glyph:hover,.btn.plain:hover{color:var(--mint);background:var(--good);border-color:var(--mint)}
 .themeSwitch svg{color:var(--yellow)}
 html[data-theme=light] .themeSwitch svg{color:var(--blue)}
-.deckLabel{line-height:1.4;color:var(--accent);font-size:.79rem;letter-spacing:1.65px;font-weight:600;text-transform:uppercase;margin-bottom:10px}
+.deckLabel{line-height:1.4;color:var(--accent);font-size:.79rem;letter-spacing:1.65px;font-weight:600;margin-bottom:10px}
 .deckRule{height:4px;width:54px;background:var(--red);margin:23px 0 17px}
 main{padding-top:26px}
 .banner.queuehero{border:1px solid var(--edge);background:linear-gradient(122deg,var(--heroA),var(--heroB));color:var(--ink)}
@@ -1428,7 +1428,7 @@ function registry(){
  const docs=page==='docs';
  main.innerHTML=`<div class="wrap">
  ${docs?`<div class="pagehead"><div><h1>Заключения</h1><p>${isOnlineWorkspace()?'Заключения и уведомления о возврате по учебным заявкам':'Сформированные документы по результатам проверки заявок'}</p></div></div>`:`
- <section class="banner queuehero"><div class="deckLabel">ДГП · Технологическое подключение · Версия 8.1</div><h1>Реестр заявок</h1><p>Сверка данных с КСИО и подготовка заключений</p>
+ <section class="banner queuehero"><div class="deckLabel">ДГП · Инженерная цифровая модель · Версия 8.2</div><h1>Реестр заявок</h1><p>Сверка данных с КСИО и подготовка заключений</p>
  ${registryActions()}${intakeStatus()}</section>
  <div class="metrics" id="queueMetrics"></div>${registrySetup()}`}
  ${docs&&isOnlineWorkspace()?'<section class="surface panel history-panel"><h2>Заключение от 18 декабря 2026</h2><p>Дело № 2026/000002 · Электроснабжение · Направлено в проектный офис</p><a href="#shared/video/video-2026-000002">Открыть запись о заключении Z 2026/000002</a></section>':''}
