@@ -151,7 +151,7 @@ assert.deepEqual(a.form.elements.map(el=>el.disabled),[true,false]);
 assert.equal((await b.read())[0].id,'2026/000001');
 await a.ctx.updateCase(card,'register',{fields:a.ctx.editableFields(card)});
 assert.equal(card.id,'2026/000001');assert.equal(card.basis,sampleName);
-const identified=(await o.read())[0];assert.equal(o.ctx.statusText(identified),'Идентификация');
+const identified=(await o.read())[0];assert.equal(o.ctx.statusText(identified),'Проверка заявки');
 assert.deepEqual([...identified.cads],cads);assert.equal(identified.applicant,card.applicant);
 const stale=(await b.read())[0];
 await a.ctx.updateCase(card,'check');

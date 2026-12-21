@@ -61,7 +61,7 @@
       <bpmn:outgoing>Review_F13</bpmn:outgoing>
     </bpmn:serviceTask>
     <bpmn:userTask id="Review_Review" name="Этап 3. Сверить сведения с КСИО">
-      <bpmn:documentation>До формирования документа или окончательного возврата в РСО можно вернуться к идентификации.</bpmn:documentation>
+      <bpmn:documentation>До формирования документа или окончательного возврата в РСО можно вернуться к проверке заявки.</bpmn:documentation>
       <bpmn:incoming>Review_F13</bpmn:incoming>
       <bpmn:outgoing>Review_F14</bpmn:outgoing>
     </bpmn:userTask>
@@ -100,8 +100,8 @@
     <bpmn:sequenceFlow id="Review_F12" sourceRef="Review_Recheck" targetRef="Review_Preview"/>
     <bpmn:sequenceFlow id="Review_F13" sourceRef="Review_Check" targetRef="Review_Review"/>
     <bpmn:sequenceFlow id="Review_F14" sourceRef="Review_Review" targetRef="Review_Back"/>
-    <bpmn:sequenceFlow id="Review_F15" sourceRef="Review_Back" targetRef="Review_Recheck" name="«Назад к идентификации»">
-      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">«Назад к идентификации»</bpmn:conditionExpression>
+    <bpmn:sequenceFlow id="Review_F15" sourceRef="Review_Back" targetRef="Review_Recheck" name="«Назад к проверке заявки»">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">«Назад к проверке заявки»</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Review_F16" sourceRef="Review_Back" targetRef="Review_Decision" name="Далее">
       <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Далее</bpmn:conditionExpression>
@@ -210,7 +210,7 @@
     <bpmn:sequenceFlow id="Decision_F17" sourceRef="Decision_Output" targetRef="Decision_Done"/>
   </bpmn:process>
   <bpmn:process id="Proc_Materials" name="Материалы КСИО" isExecutable="false">
-    <bpmn:documentation>На этапе идентификации кнопка «Скачать архив КСИО» расположена под панелью «Сверка с КСИО». Она также доступна исполнителю на этапе 3.
+    <bpmn:documentation>На этапе «Проверка заявки» кнопка «Скачать архив КСИО» расположена под панелью «Сверка с КСИО». Она также доступна исполнителю на этапе 3.
 
 Как найти папку. Корень материалов — %USERPROFILE%\Desktop\ИЦМ\версия 2\БД данных из КСИО. Папка для «11/ВПР/0020-пер-2019» называется «11_ВПР_0020-пер-2019». Источник определяется по shortNameKsio.
 Если папки нет. Появится предупреждение «добавьте папку с ксио с соответствующим идентификатором». При известном имени система покажет путь. Добавьте папку с файлами и повторите скачивание. Если имя пустое, проверьте shortNameKsio.</bpmn:documentation>

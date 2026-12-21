@@ -29,9 +29,9 @@ const parcelColumns = [
 const timingColumns = [
  ['number','Номер заявки',17], ['id','Номер дела',18], ['received','Поступление в реестр (МСК)',23,'datetime'],
  ['start','Начало работы (МСК)',23,'datetime'], ['assigned','Присвоение номера дела (МСК)',23,'datetime'],
- ['checked','Завершение идентификации (МСК)',23,'datetime'], ['end','Завершение (МСК)',23,'datetime'],
+ ['checked','Завершение проверки заявки (МСК)',23,'datetime'], ['end','Завершение (МСК)',23,'datetime'],
  ['rejected','Отклонение (МСК)',23,'datetime'], ['wait','Ожидание решения',22,'duration'],
- ['stage1','Данные заявки',21,'duration'], ['stage2','Идентификация',21,'duration'],
+ ['stage1','Данные заявки',21,'duration'], ['stage2','Проверка заявки',21,'duration'],
  ['stage3','Заключение',21,'duration'], ['work','Время дела',21,'duration'],
  ['cycle','Полный цикл',21,'duration']
 ];
@@ -39,7 +39,7 @@ const timingColumns = [
 function makeSheets(cases, documents, h, referenceTime) {
  const applications = {name:'Заявки', title:'Реестр заявок', columns:applicationColumns, rows:[]};
  const conclusions = {name:'Заключения', title:'Реестр заключений', columns:conclusionColumns, rows:[]};
- const parcels = {name:'Идентификация', title:'Сверка кадастровых номеров', columns:parcelColumns, rows:[]};
+ const parcels = {name:'Проверка заявки', title:'Сверка кадастровых номеров', columns:parcelColumns, rows:[]};
  const timing = {name:'Сроки', title:'Сроки обработки заявок', columns:timingColumns, rows:[]};
  const matchText = value => value == null ? 'Не проверялось' : value ? 'Да' : 'Нет';
  for (const c of cases) {

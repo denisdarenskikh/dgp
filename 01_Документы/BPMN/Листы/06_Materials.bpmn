@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="DGP_v8_1" targetNamespace="urn:dgp:review:v8.1" exporter="ДГП" exporterVersion="8.1">
   <bpmn:process id="Proc_Materials" name="Материалы КСИО" isExecutable="false">
-    <bpmn:documentation>На этапе идентификации кнопка «Скачать архив КСИО» расположена под панелью «Сверка с КСИО». Она также доступна исполнителю на этапе 3.
+    <bpmn:documentation>На этапе «Проверка заявки» кнопка «Скачать архив КСИО» расположена под панелью «Сверка с КСИО». Она также доступна исполнителю на этапе 3.
 
 Как найти папку. Корень материалов — %USERPROFILE%\Desktop\ИЦМ\версия 2\БД данных из КСИО. Папка для «11/ВПР/0020-пер-2019» называется «11_ВПР_0020-пер-2019». Источник определяется по shortNameKsio.
 Если папки нет. Появится предупреждение «добавьте папку с ксио с соответствующим идентификатором». При известном имени система покажет путь. Добавьте папку с файлами и повторите скачивание. Если имя пустое, проверьте shortNameKsio.</bpmn:documentation>

@@ -1120,7 +1120,7 @@ html:not([data-online]) #siteSecondary a:not(#journalFooter),#siteSecondary [hid
 const KSIO_DIR_PLACEHOLDER='C:\\ДГП\\КСИО\\GeoJSON\\';
 const PARCEL_DIR_PLACEHOLDER='C:\\ДГП\\Участки\\GeoJSON\\';
 const UNKNOWN='Не определено', FOUND='Определено', UNCHECKED='Не проверялось';
-const geoTitle=['Статус','Категория объекта','Предварительная идентификация по общей базе','Соответствие кадастровому номеру КСИО','Идентификатор КСИО','Время (этап 2)'];
+const geoTitle=['Статус','Категория объекта','Предварительная проверка по общей базе','Соответствие кадастровому номеру КСИО','Идентификатор КСИО','Время (этап 2)'];
 const idExportHeaders=['Статус проверки КСИО','Категория объекта (этап 2)',geoTitle[3],geoTitle[4],geoTitle[2],
  'Строки совпадений в общей базе','Кадастровые номера в общей базе','Строки совпадений в КСИО','Кадастровые номера в КСИО'];
 const toText=x=>typeof x==='string'?x.trim():typeof x==='number'&&Number.isSafeInteger(x)?String(x):'';
@@ -1276,8 +1276,8 @@ function idExport(c,index=geo,full=parcels){
 
 'use strict';
 const resTypes = ['Теплоснабжение','Электроснабжение','Водоснабжение','Водоотведение','Газоснабжение'];
-const stages = ['Данные заявки','Идентификация','Заключение'];
-const stageShort = ['Регистрация','Идентификация','Заключение'];
+const stages = ['Данные заявки','Проверка заявки','Заключение'];
+const stageShort = ['Регистрация','Проверка заявки','Заключение'];
 const borders = ['Входит в границы КСИО','Не входит в границы КСИО','Не определено'];
 const findings = ['Установлено соответствие КСИО','Установлено несоответствие КСИО','Не определено'];
 const routes = ['Вернуть в РСО','Направить в проектный офис'];
@@ -1313,7 +1313,7 @@ function times(c,t=now()){
 }
 function average(v){return v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length):0}
 function validate3(c){
- if(phase(c)!==3)throw Error('Сначала завершите идентификацию.');
+ if(phase(c)!==3)throw Error('Сначала завершите проверку заявки.');
  if(!c.kind||!c.basis.trim()||!borders.includes(c.border)||!findings.includes(c.result))throw Error('Укажите вид проверки, документ-основание и оба результата сверки.');
 }
 
@@ -1433,7 +1433,7 @@ function registry(){
  <div class="metrics" id="queueMetrics"></div>${registrySetup()}`}
  ${docs&&isOnlineWorkspace()?'<section class="surface panel history-panel"><h2>Заключение от 18 декабря 2026</h2><p>Дело № 2026/000002 · Электроснабжение · Направлено в проектный офис</p><a href="#shared/video/video-2026-000002">Открыть запись о заключении Z 2026/000002</a></section>':''}
  <section class="surface register">
- ${docs?'':`<div class="regviews"><div class="switchViews"><button data-do="viewMain" aria-pressed="${registryMode==='main'}">${icon('list',17)}Заявки</button><button data-do="viewGeo" aria-pressed="${registryMode==='geo'}">${icon('search',17)}Идентификация</button></div><div class="geoTop"><span>${sourceName()}</span><a href="#refs/ksio" class="btn plain">${icon('book',17)}Открыть КСИО</a></div></div>`}
+ ${docs?'':`<div class="regviews"><div class="switchViews"><button data-do="viewMain" aria-pressed="${registryMode==='main'}">${icon('list',17)}Заявки</button><button data-do="viewGeo" aria-pressed="${registryMode==='geo'}">${icon('search',17)}Проверка заявки</button></div><div class="geoTop"><span>${sourceName()}</span><a href="#refs/ksio" class="btn plain">${icon('book',17)}Открыть КСИО</a></div></div>`}
  <div class="toolbar"><div class="search">${icon('search',20)}<input autocomplete="off" type="search" id="q" value="${esc(filters.q)}" placeholder="Номер заявки или дела, имя папки, объект" aria-label="Найти заявку"></div>
  ${sel('res','Все ресурсы',db.resources,filters.res)}
  ${sel('status','Все статусы',[...(docs?[]:['Без исполнителя','Назначена',stages[0],stages[1]]),stages[2],'Завершённые','Проектный офис','Возвращено в РСО','Отклонена',...(isOnlineWorkspace()?['Неактивна']:[])],filters.status)}
@@ -1553,14 +1553,14 @@ function onlineRecordedWalkthrough(exampleId) {
   steps=[
    ['08:20','Откройте материалы заявки и проверьте реквизиты объекта по выпискам.'],
    ['10:25','На этапе «Данные заявки» оставьте три номера в порядке записи: 77:01:0001071:51, 77:01:0001071:3100 и 77:01:0001071:3150. Сохраните заявку.'],
-   ['10:51','Откройте идентификацию. В справочниках версии 8 все три участка найдены в общей базе, совпадений по КСИО нет. Нажмите «Перейти к заключению». До оформления документа можно вернуться к данным и повторить идентификацию.'],
+   ['10:51','Откройте этап «Проверка заявки». В справочниках версии 8 все три участка найдены в общей базе, совпадений по КСИО нет. Нажмите «Перейти к заключению». До оформления документа можно вернуться к данным и повторить проверку заявки.'],
    ['11:53','Выберите «Не входит в границы КСИО» и «Не определено», затем «Вернуть в РСО» и подтвердите возврат без заключения.']
   ];
  }else if(exampleId==='archive-el-06'){
   steps=[
    ['14:35','Откройте материалы заявки на кассовый модуль и проверьте реквизиты. Оба кадастровых номера далее введены вручную для демонстрации.'],
    ['17:12','Укажите 5020001010256 и сохраните заявку. В справочниках версии 8 номер найден в общей базе участков. Совпадений по КСИО нет.'],
-   ['17:34','Нажмите «Назад к данным заявки», замените номер на 5027002040553 и сохраните. При повторной идентификации номер найден в обеих базах. Идентификатор КСИО — ФЯ_Тп1Щрб.'],
+   ['17:34','Нажмите «Назад к данным заявки», замените номер на 5027002040553 и сохраните. При повторной проверке номер найден в обеих базах. Идентификатор КСИО — ФЯ_Тп1Щрб.'],
    ['18:45','Нажмите «Перейти к заключению». Проверьте основание и реквизиты акта, укажите листы 96, 97. Выберите «Входит в границы КСИО» и «Установлено несоответствие КСИО».'],
    ['20:10','Сформируйте заключение, выберите «Направить в проектный офис» и подтвердите. Результат можно открыть в общем архиве.']
   ];
@@ -1768,7 +1768,7 @@ function catalogSection(){
  return '<div class="catalogPair">'+['parcels','ksio'].map(kind=>{
   const ready=catalogCurrent(kind),data=catalogOf(kind),view=catalogViews[kind],full=kind==='parcels';
   const caption=!ready?'Не удалось получить актуальные данные. Обновите страницу.':
-   !data.rows.length?(full?'Для предварительной идентификации загрузите GeoJSON с полем cadnumber без shortNameKsio.':'Для сверки с КСИО загрузите GeoJSON с полями cadnumber и shortNameKsio.'):
+   !data.rows.length?(full?'Для предварительной проверки загрузите GeoJSON с полем cadnumber без shortNameKsio.':'Для сверки с КСИО загрузите GeoJSON с полями cadnumber и shortNameKsio.'):
    [data.files?'Файлов '+data.files:'Ручной ввод · Для приёма заявок загрузите GeoJSON',!full?'Без названия '+data.empty:'',data.loaded?'Обновлено '+stamp(data.loaded):''].filter(Boolean).join(' · ');
   return `<section class="surface panel catalog" id="${kind}Catalog"><div class="flex titleline"><h2>${full?'Общая база кадастровых номеров':'КСИО по кадастровым номерам'}</h2>
   ${ready&&!full&&canEdit()?'<div class="geoBtns">'+button('Добавить объект','addref','plus')+'</div>':''}</div>
@@ -1821,7 +1821,7 @@ function identification(c){
  function comparison(full){
   const hit=full?pm:km,status=full?parcelStatus:info.match;
   const source=fixed?(full?c.parcelTitle:c.geoTitle):(full?parcels.title:geo.title);
-  const title=full?'Предварительная идентификация':'Сверка с КСИО';
+  const title=full?'Предварительная проверка':'Сверка с КСИО';
   const sub=full?'Общая база участков':'Кадастровый номер КСИО';
   const hits=matchingRows(checks,full?'parcel':'ksio');
   const label=hits.length?hits.map(v=>'Строка '+v.row+' · '+esc(v.cad)).join('<br>'):status===UNCHECKED?'':rows.some(cadKey)?'Совпадений нет':'Номер не указан';
@@ -1893,7 +1893,7 @@ function idForm(c){
  const notice=!catalogReady()?'Обновите страницу для получения актуальных данных.':!ok?'Для продолжения необходимы обе рабочие базы. Обновите страницу для повторной загрузки.':
   !cadRows(c).some(cadKey)?'Кадастровый номер не указан. Вернитесь к данным заявки, чтобы его добавить.':
   !match?'Совпадение в КСИО не найдено. Проверьте номера или перейдите к заключению.':'';
- return `<section class="surface panel dualPanel"><div class="stageTitle"><h2>${visits(c).filter(v=>v.stage===2).length>1?"Повторная идентификация":"Идентификация заявки"}</h2>${stageBackButton(c)}</div>
+ return `<section class="surface panel dualPanel"><div class="stageTitle"><h2>${visits(c).filter(v=>v.stage===2).length>1?"Повторная проверка заявки":"Проверка заявки"}</h2>${stageBackButton(c)}</div>
  <p class="intro">Каждый кадастровый номер проверяется отдельно по общей базе участков и по КСИО. Результаты для всех номеров приведены в таблице.</p>
  ${notice?callout(notice,'warn'):''}
  ${identification(c)}
@@ -1907,7 +1907,7 @@ function identificationGrid(data){
  return '<table class="geoTable gridview dualGrid"><thead><tr><th>Заявка / дело</th><th>Объект</th><th>Кадастровые номера</th>'+geoHead()+'</tr></thead><tbody>'+data.map(c=>{
   const ready=c.saved!=null;
   const cadList=cadRows(c),numbers=cadList.map((v,i)=>'<span>'+(cadList.length>1?i+1+'. ':'')+(esc(v)||'—')+'</span>').join('');
-  return '<tr class="'+(c.rejected?'archived':'')+'" data-open="'+esc(c.uid)+'"><td><a href="'+caseLink(c)+'">'+esc(c.base)+'</a><small>'+esc(c.rejected?'Отклонена':c.id||statusText(c))+'</small></td><td data-col="Объект"><span>'+(esc(c.object)||'—')+'</span></td><td data-col="Кадастровые номера"><div class="cadBulk">'+numbers+'</div></td>'+(ready?resultCells(c):'<td colspan="'+geoTitle.length+'" class="notStarted">'+(c.rejected?'Идентификация не проводилась':'Этап ещё не начат')+'</td>')+'</tr>';
+  return '<tr class="'+(c.rejected?'archived':'')+'" data-open="'+esc(c.uid)+'"><td><a href="'+caseLink(c)+'">'+esc(c.base)+'</a><small>'+esc(c.rejected?'Отклонена':c.id||statusText(c))+'</small></td><td data-col="Объект"><span>'+(esc(c.object)||'—')+'</span></td><td data-col="Кадастровые номера"><div class="cadBulk">'+numbers+'</div></td>'+(ready?resultCells(c):'<td colspan="'+geoTitle.length+'" class="notStarted">'+(c.rejected?'Проверка заявки не проводилась':'Этап ещё не начат')+'</td>')+'</tr>';
  }).join('')+'</tbody></table>';
 }
 function geoActions(action){
@@ -2104,7 +2104,7 @@ function accessAction(a){
 }
 function readonlyStage(c,p){
  if(p===1)return '<section class="surface panel"><h2>Данные заявки</h2>'+serviceNumberRow(c)+values(c,['incoming','object','applicant','resource','rso','address','category','cad'])+'</section>';
- if(p===2)return '<section class="surface panel"><h2>Идентификация заявки</h2>'+identification(c)+identificationExport(c)+'</section>';
+ if(p===2)return '<section class="surface panel"><h2>Проверка заявки</h2>'+identification(c)+identificationExport(c)+'</section>';
  if(p===3)return '<section class="surface panel"><h2>Заключение</h2>'+(c.docNo?'<div class="doclink">'+button('Открыть заключение','paper-'+(isOnlineWorkspace()?c.uid:c.id),'doc','primary')+'</div>':'<p class="intro">Заключение ещё не сформировано.</p>')+decision(c)+'</section>';
  return completed(c);
 }
@@ -2435,19 +2435,19 @@ function ksioView(m){
  const n=m.checked.length,k=m.identified.length,finished=m.done.length;
  const tiles=kpis([['Прошли этап 2',n,'Заявок в выборке · '+m.items.length,'listCheck','blue',m.checked],['Номер найден в КСИО',percent(k,n),k+' из '+n+' проверок','pin','violet',m.identified],['Есть реквизиты КСИО',m.named.length,'Совпадений по номеру · '+k,'book','green',m.named],['С заключением',m.docs.length,'Завершённых дел · '+finished,'doc','amber',m.docs]]);
  const c=chartColor;
- const ids=ring('Кадастровый номер в КСИО',[['Найден',m.identified,c.aqua],['Не найден',m.noMatch,c.red],['Не указан',m.missingCad,c.slate]],'Этап 2','ksioMatch','Заявки, прошедшие идентификацию');
+ const ids=ring('Кадастровый номер в КСИО',[['Найден',m.identified,c.aqua],['Не найден',m.noMatch,c.red],['Не указан',m.missingCad,c.slate]],'Этап 2','ksioMatch','Заявки, прошедшие проверку');
  const finalResult=ring('Результат сверки',[['Соответствует',m.decisionSets[0],c.aqua],['Не соответствует',m.decisionSets[1],c.red],['Не определено',m.decisionSets[2],c.slate]],'Завершено','ksioMatch','Решение оператора по завершённым делам');
  const general=m.checked.filter(v=>Array.isArray(v.cadChecks));
- const preliminary=pane('Предварительная идентификация',general.length?'<div class="dBarBox">'+
+ const preliminary=pane('Предварительная проверка',general.length?'<div class="dBarBox">'+
    dashBar('Номер найден в общей базе',general.filter(v=>v.parcelMatch),general.length,c.aqua)+
    dashBar('Есть совпадение в обеих базах',general.filter(v=>v.parcelMatch&&v.match),general.length,c.blue)+
    dashBar('Совпадение в КСИО со второй или последующей строки',general.filter(v=>v.matchRow>1),general.length,c.purple)+'</div>':noData('Пока нет проверок по общей базе'),'','','Заявок со сверкой по двум базам · '+general.length);
  const returned=m.items.filter(v=>visits(v).some((entry,i,log)=>i&&entry.stage<log[i-1].stage));
  const returns=pane('Повторная проверка',returned.length?'<div class="dBarBox">'+
    dashBar('Есть возврат к данным заявки',returned.filter(v=>visits(v).filter(e=>e.stage===1).length>1),returned.length,c.blue)+
-   dashBar('Есть возврат к идентификации',returned.filter(v=>visits(v).some((e,i,a)=>i&&e.stage===2&&a[i-1].stage===3)),returned.length,c.purple)+
+   dashBar('Есть возврат к проверке заявки',returned.filter(v=>visits(v).some((e,i,a)=>i&&e.stage===2&&a[i-1].stage===3)),returned.length,c.purple)+
    dashBar('Проверка завершена',returned.filter(v=>v.end),returned.length,c.aqua)+'</div>':noData('Возвратов по этапам пока нет'),'','','Заявок с возвратами · '+returned.length);
- const quality=pane('Данные идентификации','<div class="dBarBox">'+dashBar('Определена категория объекта',m.knownCategory,n,c.purple)+dashBar('Номер и название найдены',m.named,n,c.aqua)+dashBar('Номер найден без названия',m.emptyName,n,c.orange)+'</div>','','','Доли от всех заявок, прошедших этап 2');
+ const quality=pane('Данные проверки заявки','<div class="dBarBox">'+dashBar('Определена категория объекта',m.knownCategory,n,c.purple)+dashBar('Номер и название найдены',m.named,n,c.aqua)+dashBar('Номер найден без названия',m.emptyName,n,c.orange)+'</div>','','','Доли от всех заявок, прошедших этап 2');
  const routesPane=pane('Куда направлены заявки',finished?'<div class="routeGroups">'+m.where.map((list,i)=>`<button ${drillAttrs(routeNames[i],list)} aria-label="${routeNames[i]} · ${applications(list.length)} · ${percent(list.length,finished)}" class="routeBlock" style="--rail:${routeColors[i]}"><span>${sym(i===2?'send':'return',18)}${routeNames[i]}</span><b>${list.length}</b><small>${percent(list.length,finished)}</small></button>`).join('')+'</div>':noData(),'','','Маршруты по завершённым делам');
  const docs=m.items.filter(c=>c.docNo);
  const papers=pane('Сформированные заключения','<div class="dBarBox">'+dashBar('Проверка завершена',m.docs,docs.length,c.aqua)+dashBar('Ожидают выбора маршрута',docs.filter(openCase),docs.length,c.blue)+dashBar('Заявка отклонена',docs.filter(r=>r.rejected),docs.length,c.red)+'</div>','','','Всего документов · '+docs.length);
@@ -3092,7 +3092,7 @@ function help(){
  ${standalone()?'<h3>Работа с архивами</h3><p>В автономном режиме можно проверить оба GeoJSON и сохранить отдельную копию каждого справочника в браузере. Для доступа к папкам и общему реестру откройте приложение через START.bat.</p>':canEdit()?'<h3>Первый запуск</h3><p>В разделе «Папки» проверьте пути к обеим базам. Если вы ранее указали другие папки, кнопка «Подставить пути по умолчанию» заполнит поля заново. Загрузите файлы GeoJSON общей базы участков и КСИО. Результаты всех запусков доступны в журнале актуализаций.</p>':''}
  <h3>Регистрация заявок</h3><p>Кнопка «Актуализация реестра» запускает перенос архивов из ВС, ВО, ЭС и ТС. У каждого архива своя папка и сквозной номер. Дата и время появления папки определяют момент регистрации. Повторная доставка архива создаёт новую заявку.</p>
  <h3>Приём и проверка</h3><p>Оператор назначает ответственного в реестре. Для приёма нужны два загруженных справочника GeoJSON. Назначенный сотрудник выбирает «Добавить» или «Отклонить». После принятия заявки он может скачать архив из карточки. Ресурс можно изменить в карточке назначенной заявки до приёма и на этапе 1. Папка с архивом останется прежней. Номер дела присваивается при сохранении первого этапа.</p>
- <h3>Идентификация и решение</h3><p>На первом этапе нажмите «Добавить номер», чтобы ввести несколько участков. Общая база проверяет наличие номера, а КСИО — совпадение номера и реквизиты акта, если они есть. В каждом справочнике учитывается первая совпавшая строка. Оператор может вернуть заявку в РСО без заключения либо сформировать заключение и вручную выбрать получателя — РСО или проектный офис. После подтверждения программа сохранит HTML в папку получателя. При возврате без заключения сохранится уведомление. Полный путь к файлу останется в карточке дела.</p>
+ <h3>Проверка заявки и решение</h3><p>На первом этапе нажмите «Добавить номер», чтобы ввести несколько участков. Общая база проверяет наличие номера, а КСИО — совпадение номера и реквизиты акта, если они есть. В каждом справочнике учитывается первая совпавшая строка. Оператор может вернуть заявку в РСО без заключения либо сформировать заключение и вручную выбрать получателя — РСО или проектный офис. После подтверждения программа сохранит HTML в папку получателя. При возврате без заключения сохранится уведомление. Полный путь к файлу останется в карточке дела.</p>
  <h3>Материалы КСИО</h3><p>При совпадении в КСИО нажмите «Скачать архив КСИО». В папке «БД данных из КСИО» у каждого КСИО своя папка. Её имя берётся из shortNameKsio, вместо косой черты ставится подчёркивание. Пример имени — 11_ВПР_0020-пер-2019.</p>
  <h3>Возврат к предыдущему этапу</h3><p>До формирования заключения можно вернуться с этапа 3 на этап 2 и затем на этап 1. Заявка сохранит номер дела. После изменения данных заново подтвердите результаты сверки. Время каждого этапа суммируется за все посещения.</p>
  <h3>Время</h3><p>Ожидание длится до решения о приёме, время работы включает три этапа с момента нажатия «Добавить». Полный цикл учитывает и ожидание, и работу. Время московское, включая выходные и перерывы.</p>
@@ -3148,7 +3148,7 @@ async function act(a){
     toast(repeat?'Данные обновлены. Номер дела сохранён.':'Присвоен номер дела '+c.id);break;
    }
    case 'checkcase':
-    if(!catalogsLoaded()){toast('Дождитесь загрузки рабочих баз для идентификации.');break}
+    if(!catalogsLoaded()){toast('Дождитесь загрузки рабочих баз для проверки заявки.');break}
     await updateCase(c,'check',{geoVersion:geo.version,parcelVersion:parcels.version});go('case/'+c.uid);break;
    case 'issue':if(!validForm())break;validate3(c);await updateCase(c,'issue',{fields:editableFields(c)});go('paper/'+c.id);toast('Заключение сформировано');break;
    case 'resume':go('case/'+c.id);break;
@@ -3208,7 +3208,7 @@ function intakeStatus(compact=false){
 function stageBackButton(c){
  const p=phase(c);
  return ownCase(c)&&!c.docNo&&!c.issuedOnce&&(p===2||p===3)
-  ?button(p===3?'Назад к идентификации':'Назад к данным заявки','stageBack','back','stageBack'):'';
+  ?button(p===3?'Назад к проверке заявки':'Назад к данным заявки','stageBack','back','stageBack'):'';
 }
 async function goBackOneStage(c){
  if(!c||!stageBackButton(c)||operation)return;
@@ -3216,7 +3216,7 @@ async function goBackOneStage(c){
  await updateCase(c,'back');
  if(!catalogReady())await loadCatalog();
  draw();
- toast(from===3?'Этап 2 · Идентификация':'Этап 1 · Данные заявки');
+ toast(from===3?'Этап 2 · Проверка заявки':'Этап 1 · Данные заявки');
 }
 function printableCads(c){
  const rows=cadRows(c);
@@ -3736,7 +3736,7 @@ function onlineIdentify(c,s,values) {
 function onlineRequireCatalogs(s) {
  onlineCheck(onlineKinds.every(kind=>{
   const meta=s.catalogs[kind];return meta.files>0 && !meta.manual && meta.count>0;
- }),'Для идентификации нужно загрузить оба справочника GeoJSON.',409);
+ }),'Для проверки заявки нужно загрузить оба справочника GeoJSON.',409);
 }
 function onlineReviewKey(c) {
  return JSON.stringify([...onlineStage1,'cads','geoVersion','parcelVersion','cadChecks'].map(key=>c[key]));
@@ -3811,7 +3811,7 @@ function onlineOperate(s,actor,body,values) {
     onlineRequireCatalogs(s);
     onlineCheck((body.geoVersion===undefined||body.geoVersion===s.catalogs.ksio.version) &&
      (body.parcelVersion===undefined||body.parcelVersion===s.catalogs.parcels.version),
-     'Справочник изменён. Обновите страницу и повторите идентификацию.',409);
+     'Справочник изменён. Обновите страницу и повторите проверку заявки.',409);
     onlineIdentify(c,s,values);
     if (c._reviewKey!==onlineReviewKey(c)) {
      c.act='';c.sheets='';c.result='';c.border='';
@@ -4765,7 +4765,7 @@ async function renderHistoricalSharedResults(){
 }
 
 const archivePhases = {
-  '-1':'Отклонена', 0:'Приём заявки', 1:'Данные заявки', 2:'Идентификация', 3:'Подготовка заключения', 4:'Завершена'
+  '-1':'Отклонена', 0:'Приём заявки', 1:'Данные заявки', 2:'Проверка заявки', 3:'Подготовка заключения', 4:'Завершена'
 };
 const archiveIdPattern = /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
 const archiveHref = id => '#shared/check/' + encodeURIComponent(id);
@@ -4965,7 +4965,7 @@ function recordedIndex(data) {
 function recordedDetail(item) {
   const rows=[['Заявка','№ '+item.application],['Ресурс',item.resource],['Исполнитель',item.staff],
     ...(item.object?[['Объект',item.object]]:[]),['Начало работы',item.start],['Завершение',item.end],
-    ['Регистрация / идентификация / заключение',item.stages.join(' / ')+' с'],['Общее время',item.duration],
+    ['Регистрация / проверка заявки / заключение',item.stages.join(' / ')+' с'],['Общее время',item.duration],
     ['Границы КСИО',item.border],...(item.scheme?[['Идентификатор КСИО',item.scheme]]:[]),
     ...(item.sheets?[['Проверенные листы',item.sheets]]:[]),...(item.measures?[['Мероприятия',item.measures]]:[]),['Соответствие КСИО',item.result],['Решение',item.decision],['Заключение',item.document]];
   return '<a class="back" href="#shared/video">← К проверкам 18 декабря</a>'+
@@ -6672,7 +6672,7 @@ function onlineExamplesPage(){return v8CasesPage()}
 function onlineHelp(){
  if(isOnlineWorkspace()){
   const guide=`<div class="guide"><h3>Принять заявку</h3><p>В форме «Добавить заявку» нажмите «Прикрепить файлы заявки» и выберите XML вместе со всеми PDF. В уже созданной проверке эта кнопка находится в блоке «Материалы заявки». Для импорта готового архива используйте «Реестр заявок → Загрузить заявки». В карточке заполните входящий идентификатор, объект и заявителя. Номер с mos.ru указан в материалах заявки.</p>
-  <h3>Проверить участки</h3><p>Сохраните реквизиты и кадастровые номера. На этапе «Идентификация» откройте результаты сравнения по каждому участку. Если схема найдена, её можно скачать кнопкой «Выгрузить КСИО».</p>
+  <h3>Проверить участки</h3><p>Сохраните реквизиты и кадастровые номера. На этапе «Проверка заявки» откройте результаты сравнения по каждому участку. Если схема найдена, её можно скачать кнопкой «Выгрузить КСИО».</p>
   <h3>Зафиксировать результат</h3><p>Укажите вывод по границам и соответствию КСИО, сформируйте заключение и выберите маршрут. Сохранённый результат доступен после входа по ссылке «Общий архив» внизу страницы.</p>
   <p class="guideDownload"><a href="docs/is-icm-online-guide.pdf" download>Скачать подробную инструкцию по работе с системой (PDF)</a></p></div>`;
   modal('Как провести проверку',guide,button('Закрыть','dismiss','','primary'));return;
@@ -6917,7 +6917,7 @@ function historyStageCard(c,stage){
   stepper(c)+archivePanel(c)+'<div class="layout"><div class="stack">'+panel+next+'</div><aside class="stack">'+(c.start!=null?stageTimePanel(c):'')+sourceInfo(c)+'</aside></div></div>';
 }
 function regForm(c){
- return `<form id="form" class="surface panel" autocomplete="off"><h2>${c.id?"Исправление данных заявки":"Данные заявки"}</h2><p class="intro">${c.id?'Скорректируйте данные и снова перейдите к идентификации. Номер дела сохранится.':'Заполните поля со звёздочкой. Номер дела будет присвоен при сохранении.'}</p>
+ return `<form id="form" class="surface panel" autocomplete="off"><h2>${c.id?"Исправление данных заявки":"Данные заявки"}</h2><p class="intro">${c.id?'Скорректируйте данные и снова перейдите к проверке заявки. Номер дела сохранится.':'Заполните поля со звёздочкой. Номер дела будет присвоен при сохранении.'}</p>
  ${serviceNumberRow(c)}<div class="facts"><div><small>Регистрация заявки</small><b>${stamp(c.received)}</b></div><div><small>Начало ввода данных</small><b>${stamp(c.start)}</b></div><div><small>Сотрудник МСР</small><b>${esc(c.employee)}</b></div></div>
  <div class="grid">
  ${isOnlineWorkspace()?onlineResourceField(c):field(c,'resource',true,db.resources)}${field(c,'rso',false,null,'Например, МОЭК')}
@@ -7005,7 +7005,7 @@ function renderCaseCard(c){
  ${!ownCase(c)?viewBadge():p<4?'<div class="tools rejecttools"><span class="saved">'+icon('check',17)+"<span id='saveHint'>Сохранено</span>"+'</span>'+button('Отклонить заявку','reject','close','deny')+'</div>':'<span class="saved">'+icon('check',17)+'Дело завершено</span>'}</div>
  ${stepper(c)}${archivePanel(c)}
  <div class="layout"><div class="stack">${!ownCase(c)?readonlyStage(c,p):p===1?regForm(c):p===2?idForm(c):p===3?verifyForm(c):completed(c)}
- ${p>=3?'<details class="surface details" open><summary>Результаты идентификации'+icon('down')+'</summary>'+identification(c)+'</details>':''}
+ ${p>=3?'<details class="surface details" open><summary>Результаты проверки заявки'+icon('down')+'</summary>'+identification(c)+'</details>':''}
  ${p>1?dataPanel(c):''}</div><aside class="stack">
  ${stageTimePanel(c)}
  ${sourceInfo(c)}
@@ -7063,7 +7063,7 @@ function refsPage(){
  ${isOnlineWorkspace()?'<h2>Рабочие справочники</h2>'+(catalogDataOffline?'<p role="status">Связь с сервером недоступна. Показаны сохранённые в браузере справочники.</p>':'')+catalogRoleHint()+v8SourcesLinks(true):standalone()?offlineNote():''}
  <div class="twocol refsrow">${employeeList()}<section class="surface panel"><div class="flex titleline"><h2>Ресурсы</h2>${standalone()?'':button('Добавить ресурс','add-resources','plus','plain')}</div><ul class="refitems">${db.resources.map(s=>'<li>'+esc(s)+'</li>').join('')}</ul></section></div>
  ${isOnlineWorkspace()?'':catalogSection()}
- ${db.cases.some(c=>phase(c)===2)?'<section class="surface panel section"><h2>Заявки на этапе идентификации</h2><div class="stack">'+db.cases.filter(c=>phase(c)===2).map(c=>'<a href="#case/'+c.id+'">'+c.id+' · '+esc(c.object)+'</a>').join('')+'</div></section>':''}
+ ${db.cases.some(c=>phase(c)===2)?'<section class="surface panel section"><h2>Заявки на этапе «Проверка заявки»</h2><div class="stack">'+db.cases.filter(c=>phase(c)===2).map(c=>'<a href="#case/'+c.id+'">'+c.id+' · '+esc(c.object)+'</a>').join('')+'</div></section>':''}
  </div>`;
  renderCatalogRows();
 }
@@ -7110,7 +7110,7 @@ function exportCSV(selection=null){
  const arr=selection||filtered();
  if(!arr.length){toast('В выборке нет заявок');return}
  const first=['incoming','object','address','resource','rso','applicant','category','cad','employee'],last=['kind','basis','actions','act','sheets','border','result','note','route'];
- const headers=['Номер заявки','Ожидание решения','Полный цикл','Имя заявки в базе','Дата передачи в реестр','Время передачи в реестр','Отклонение','Дело','Начало процесса','Дата регистрации',...first.map(k=>k==='cad'?'Кадастровые номера':labelOf[k]),'Присвоение номера дела','Завершение идентификации','Этап 1','Этап 2','Этап 3','Окончание','Время дела',...idExportHeaders,'Номер заключения','Дата заключения',...last.map(k=>labelOf[k]),'Статус'];
+ const headers=['Номер заявки','Ожидание решения','Полный цикл','Имя заявки в базе','Дата передачи в реестр','Время передачи в реестр','Отклонение','Дело','Начало процесса','Дата регистрации',...first.map(k=>k==='cad'?'Кадастровые номера':labelOf[k]),'Присвоение номера дела','Завершение проверки заявки','Этап 1','Этап 2','Этап 3','Окончание','Время дела',...idExportHeaders,'Номер заключения','Дата заключения',...last.map(k=>labelOf[k]),'Статус'];
  const records=[headers,...arr.map(c=>{
  const t=times(c);return [c.number,fmt(elapsedSecs(c,'wait')),fmt(elapsedSecs(c,'cycle')),c.base,c.received?day(c.received):'',c.received?clock(c.received):'',c.rejected?stamp(c.rejected):'',c.id,c.start?stamp(c.start):'',c.registered,...first.map(k=>k==='cad'?printableCads(c):c[k]),(c.idAt??c.saved)?stamp(c.idAt??c.saved):'',c.checked?stamp(c.checked):'',...t.parts.map((n,i)=>visits(c).some(v=>v.stage===i+1)?fmt(n):''),c.end?stamp(c.end):'',c.start?fmt(t.total):'',...idExport(c,geo),c.docNo,c.docDate,...last.map(k=>!c.checked?'':c[k]),statusText(c)]
  })];
