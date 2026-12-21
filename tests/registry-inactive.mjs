@@ -85,3 +85,27 @@ const reuse=card(237,'PORTAL-SEED-07');reuse.data.snapshot.serviceNumber='PORTAL
 await report(await save(reuse));
 assert.equal((await canUse('PORTAL-SEED-07')).status,409);
 console.log('PASS manual and XML duplicates; historical fallback; state permission, transfer and retry; two concurrent role sessions; existing inactive seed portal number reusable once.');
+
+// A completed pre-rename record may receive additional materials under its current
+// employee names. A different employee must never be accepted as its historical author.
+const closed=card(238,'CLOSED-ALIAS-CHECK');
+const oldOperator='Моисеев Дмитрий Павлович',oldAuthor='Гордеев Сергей Игоревич';
+Object.assign(closed.data.snapshot,{employee:oldOperator,docAuthor:oldAuthor,end:stamp.getTime()/1000});
+Object.assign(closed.data.check,{phase:4,completedAt:stamp.toISOString()});
+await report(await save(closed));
+const archive=await report(await call('checks/'+closed.id,'GET',viewer));
+assert.equal(archive.result.employee,'Иванов Иван Иванович');
+assert.equal(archive.result.docAuthor,'Петров Петр Петрович');
+const directory=await report(await call('registry','GET',viewer));
+const readOnlySnapshot=directory.items.find(v=>v.id===closed.id).snapshot;
+assert.equal(readOnlySnapshot.employee,archive.result.employee);
+assert.equal(readOnlySnapshot.docAuthor,archive.result.docAuthor);
+assert.equal(JSON.parse(sql.prepare('SELECT work_snapshot FROM dgp_checks WHERE id=?').get(closed.id).work_snapshot).docAuthor,oldAuthor);
+env.BUCKET.head=async()=>({size:1});
+Object.assign(closed.data,{base:1,sequence:2,snapshot:{...readOnlySnapshot,serviceNumber:'CLOSED-ALIAS-CHECK',packageId:'a'.repeat(64)}});
+closed.data.snapshot.docAuthor='Сидоров Сидр Тестович';
+assert.equal((await save(closed)).status,409);
+closed.data.snapshot.docAuthor=archive.result.docAuthor;
+await report(await save(closed));
+assert.equal(sql.prepare('SELECT work_owner FROM dgp_checks WHERE id=?').get(closed.id).work_owner,oldOperator.toLowerCase());
+console.log('PASS old assignments and authors projected under current names; adding documents preserves authorship and rejects substitution.');

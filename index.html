@@ -1405,6 +1405,7 @@ function paper(c) {
 const groupNames={all:'Всего заявок',queue:'Ожидают решения',active:'В работе',finished:'Завершены',rejected:'Отклонены'};
 const groupOf=c=>c._registryInactive?'inactive':c.rejected?'rejected':c.end?'finished':isWaiting(c)?'queue':'active';
 const caseLink=c=>'#case/'+c.uid;
+const sectionVersionLabel='<div class="deckLabel">ДГП · Инженерная цифровая модель · Версия 8.2</div>';
 const syncCaption='Актуализация реестра';
 function registryActions(){
  if(!canEdit())return viewBadge();
@@ -1427,8 +1428,8 @@ function updateMetrics(){
 function registry(){
  const docs=page==='docs';
  main.innerHTML=`<div class="wrap">
- ${docs?`<div class="pagehead"><div><h1>Заключения</h1><p>${isOnlineWorkspace()?'Заключения и уведомления о возврате по учебным заявкам':'Сформированные документы по результатам проверки заявок'}</p></div></div>`:`
- <section class="banner queuehero"><div class="deckLabel">ДГП · Инженерная цифровая модель · Версия 8.2</div><h1>Реестр заявок</h1><p>Сверка данных с КСИО и подготовка заключений</p>
+ ${docs?`<div class="pagehead"><div>${sectionVersionLabel}<h1>Заключения</h1><p>${isOnlineWorkspace()?'Заключения и уведомления о возврате по учебным заявкам':'Сформированные документы по результатам проверки заявок'}</p></div></div>`:`
+ <section class="banner queuehero">${sectionVersionLabel}<h1>Реестр заявок</h1><p>Сверка данных с КСИО и подготовка заключений</p>
  ${registryActions()}${intakeStatus()}</section>
  <div class="metrics" id="queueMetrics"></div>${registrySetup()}`}
  ${docs&&isOnlineWorkspace()?'<section class="surface panel history-panel"><h2>Заключение от 18 декабря 2026</h2><p>Дело № 2026/000002 · Электроснабжение · Направлено в проектный офис</p><a href="#shared/video/video-2026-000002">Открыть запись о заключении Z 2026/000002</a></section>':''}
@@ -2499,12 +2500,12 @@ function dashExports(){
 }
 function analytics(){
  if(isOnlineWorkspace() && location.hash==='#analytics/history'){
-  main.innerHTML='<div class="wrap dashboard"><a class="back" href="#analytics">← К текущей аналитике</a><h1>Аналитика · История</h1><section class="surface panel history-panel" data-recorded>Загрузка рейтинга…</section></div>';
+  main.innerHTML='<div class="wrap dashboard"><a class="back" href="#analytics">← К текущей аналитике</a>'+sectionVersionLabel+'<h1>Аналитика · История</h1><section class="surface panel history-panel" data-recorded>Загрузка рейтинга…</section></div>';
   loadRecordedSection(main.querySelector('[data-recorded]'),recordedScores);return;
  }
  Object.assign(glyphs,dashIcons);
  main.innerHTML=`<div class="wrap dashboard">
- <div class="dHeading"><div class="dTitle"><h1>Аналитика</h1><button data-analytics="help" class="glyph" title="Как считаются показатели" aria-label="Как считаются показатели">${sym('info',19)}</button></div>${dashFilters()}</div>
+ <div class="dHeading"><div>${sectionVersionLabel}<div class="dTitle"><h1>Аналитика</h1><button data-analytics="help" class="glyph" title="Как считаются показатели" aria-label="Как считаются показатели">${sym('info',19)}</button></div></div>${dashFilters()}</div>
  <div class="dSub"><div class="dTabs" role="group" aria-label="Разделы аналитики">${dashTabs.map(([key,label,ic])=>`<button data-tab="${key}" aria-pressed="${key===board.tab}">${sym(ic,18)}${label}</button>`).join('')}</div>
  <div class="dLive"><i></i><span id="dashStamp"></span></div></div>
  <div class="dFilterNote" id="dashRange"></div>
@@ -2617,7 +2618,7 @@ const isOnlineWorkspace=()=>typeof onlineMode==='function'&&onlineMode();
 const standalone=()=>!isOnlineWorkspace()&&(location.protocol==='file:'||!!document.documentElement.hasAttribute?.('data-preview'));
 const staffStorageKey='dgp.registry.v6.staff';
 const profileSessionKey='dgp.registry.profile';
-const firstOperator='Моисеев Дмитрий Павлович';
+const firstOperator='Иванов Иван Иванович';
 let offlinePeople=null;
 function saveDirectory({staff,roles}){
  // В постоянной памяти остаётся только справочник, выбор профиля относится к вкладке.
@@ -3060,7 +3061,7 @@ async function drawJournal(){
  if(!canEdit())return;
  main.innerHTML=`<div class="wrap"><div class="pagehead"><div><h1>Журнал актуализаций</h1>
  <p>Поступления по всем ресурсам · Московское время</p></div><div class="actpair">${isOnlineWorkspace()?'':button('Папки','paths','folder')}${button('Обновить журнал','journalReload','reset','primary')}</div></div>
- <div id="runHistory"><p>Загрузка журнала…</p></div>${isOnlineWorkspace()?`<section class="surface panel section"><h2>Актуализация 18 декабря 2026</h2><p>В 19:02:35 МСК Гордеев Сергей Игоревич запустил обработку. Обработано 9 архивов, зарегистрировано 18 заявок, ошибок — 0.</p><a href="#shared/video">Открыть историю работы</a></section><section class="surface panel section"><h2>Регистрации в версии 8</h2>${v8RecordsTable(v8Events())}</section>`:''}</div>`;
+ <div id="runHistory"><p>Загрузка журнала…</p></div>${isOnlineWorkspace()?`<section class="surface panel section"><h2>Актуализация 18 декабря 2026</h2><p>В 19:02:35 МСК сотрудник ${esc(staffCanonicalName('Гордеев Сергей Игоревич'))} запустил обработку. Обработано 9 архивов, зарегистрировано 18 заявок, ошибок — 0.</p><a href="#shared/video">Открыть историю работы</a></section><section class="surface panel section"><h2>Регистрации в версии 8</h2>${v8RecordsTable(v8Events())}</section>`:''}</div>`;
  const target=$('#runHistory');
  try{
   const {runs}=await api('/journal');
@@ -3641,7 +3642,7 @@ function onlineReady(manifest) {
   await onlineTransaction(['state'],true,({state},store)=>{
    if (current(state)) return;
    onlineCheck(!state||[1,2].includes(state.schema),'В браузере находится более новая версия реестра. Обновите страницу.');
-   const t=onlineClock(),s=state||{version:0,staff:[firstOperator],roles:{[firstOperator]:OPERATOR},
+   const t=onlineClock(),s=state||{version:0,staff:[],roles:{},
     resources:resTypes.slice(0,4),catalogs:{},counters:{},runs:[],cases:[]};
    if (s.sourceRevision!==manifest.datasetRevision || s.schema===1) {
     onlineSourceState(s,manifest,t);
@@ -3920,7 +3921,7 @@ function staffCanonicalName(name){
  if(!name)return name;
  const key=keyOf(name);
  return staffAccount.rows.find(row=>keyOf(row.name)===key||row.previousNames?.some(alias=>keyOf(alias)===key)||
-   (row.roleLogin==='operator'&&['Оператор реестра',firstOperator].some(alias=>keyOf(alias)===key)))?.name||name;
+   (row.roleLogin==='operator'&&key===keyOf('Оператор реестра')))?.name||name;
 }
 function staffOverlay(s) {
  const roles=Object.create(null);
@@ -3928,7 +3929,9 @@ function staffOverlay(s) {
  for(const row of staffAccount.rows)roles[row.name]=row.role;
  s.staff=Object.keys(roles);s.roles=roles;
  for(const c of s.cases) {
-  for(const key of ['employee','docAuthor','_workOwner'])if(c[key])c[key]=staffCanonicalName(c[key]);
+  for(const card of c._registryConfirmed?[c,c._registryConfirmed]:[c]){
+   for(const key of ['employee','docAuthor','_workOwner'])if(card[key])card[key]=staffCanonicalName(card[key]);
+  }
   const row=staffRow(c.employee||'');
   const replacement=staffCanonicalName(row?.replacement);
   if(row?.role===VIEWER&&replacement&&[OPERATOR,STATE_OPERATOR,ADMIN].includes(roles[replacement])&&!c.end&&!c.rejected){
@@ -4951,19 +4954,19 @@ function recordedScores(data) {
   return '<div class="flex titleline"><h2>Рейтинг сотрудников на 18 декабря 2026</h2><a href="#shared/video">Открыть проверки</a></div>'+
     '<p>По данным раздела «Аналитика» на записи в '+esc(data.timecode)+'. Новые проверки учитываются отдельно.</p>'+
     recordedTable(['Место','Сотрудник','В работе','Завершено','С заключением','Среднее время','Общее время'],
-      data.people.map(p => [p.rank??'—',esc(p.name)+'<small>'+esc(p.role)+'</small>',p.open,p.completed,p.documents,esc(p.mean||'—'),esc(p.total||'—')]));
+      data.people.map(p => [p.rank??'—',esc(staffCanonicalName(p.name))+'<small>'+esc(p.role)+'</small>',p.open,p.completed,p.documents,esc(p.mean||'—'),esc(p.total||'—')]));
 }
 function recordedIndex(data) {
   const cases=recordedTable(['Дело и заявка','Ресурс','Исполнитель','Результат','Время работы'],
-    data.cases.map(item => ['<a href="'+recordedLink(item)+'">'+esc(item.caseNumber)+'</a><small>Заявка № '+esc(item.application)+'</small>',esc(item.resource),esc(item.staff),esc(item.decision),esc(item.duration)]));
-  const other=recordedTable(['Заявка','Ресурс','Сотрудник','Действие'], data.events.map(ev => [esc(ev.application),esc(ev.resource),esc(ev.staff),esc(ev.action)]));
+    data.cases.map(item => ['<a href="'+recordedLink(item)+'">'+esc(item.caseNumber)+'</a><small>Заявка № '+esc(item.application)+'</small>',esc(item.resource),esc(staffCanonicalName(item.staff)),esc(item.decision),esc(item.duration)]));
+  const other=recordedTable(['Заявка','Ресурс','Сотрудник','Действие'], data.events.map(ev => [esc(ev.application),esc(ev.resource),esc(staffCanonicalName(ev.staff)),esc(ev.action)]));
   return '<div class="pagehead"><div><h1>Проверки 18 декабря 2026</h1><p>История работы в версии системы, показанной на записи. Время московское.</p></div></div>'+
     '<section class="surface panel history-panel"><h2>Завершённые проверки</h2>'+cases+'</section>'+
     '<section class="surface panel history-panel"><h2>Другие действия в реестре</h2>'+other+
     '<p>'+esc(data.intake)+'</p></section><a class="btn" href="#analytics/history">Рейтинг сотрудников за эту сессию</a>';
 }
 function recordedDetail(item) {
-  const rows=[['Заявка','№ '+item.application],['Ресурс',item.resource],['Исполнитель',item.staff],
+  const rows=[['Заявка','№ '+item.application],['Ресурс',item.resource],['Исполнитель',staffCanonicalName(item.staff)],
     ...(item.object?[['Объект',item.object]]:[]),['Начало работы',item.start],['Завершение',item.end],
     ['Регистрация / проверка заявки / заключение',item.stages.join(' / ')+' с'],['Общее время',item.duration],
     ['Границы КСИО',item.border],...(item.scheme?[['Идентификатор КСИО',item.scheme]]:[]),
@@ -7059,7 +7062,7 @@ function printDoc(c){
 
 function refsPage(){
 
- main.innerHTML=`<div class="wrap"><div class="pagehead refshead"><div><h1>Справочники</h1><p>Сотрудники, ресурсы, общая база участков и КСИО</p></div><div class="catalogUploads">${isOnlineWorkspace()?schemeMaterialsManageButton():geoLoadButton()+parcelLoadButton()}</div></div>
+ main.innerHTML=`<div class="wrap"><div class="pagehead refshead"><div>${sectionVersionLabel}<h1>Справочники</h1><p>Сотрудники, ресурсы, общая база участков и КСИО</p></div><div class="catalogUploads">${isOnlineWorkspace()?schemeMaterialsManageButton():geoLoadButton()+parcelLoadButton()}</div></div>
  ${isOnlineWorkspace()?'<h2>Рабочие справочники</h2>'+(catalogDataOffline?'<p role="status">Связь с сервером недоступна. Показаны сохранённые в браузере справочники.</p>':'')+catalogRoleHint()+v8SourcesLinks(true):standalone()?offlineNote():''}
  <div class="twocol refsrow">${employeeList()}<section class="surface panel"><div class="flex titleline"><h2>Ресурсы</h2>${standalone()?'':button('Добавить ресурс','add-resources','plus','plain')}</div><ul class="refitems">${db.resources.map(s=>'<li>'+esc(s)+'</li>').join('')}</ul></section></div>
  ${isOnlineWorkspace()?'':catalogSection()}

@@ -256,6 +256,29 @@ async function initializeStaffDirectory(db) {
       SELECT CASE WHEN name='Оператор 2' THEN 'оператор 2' ELSE 'оператор 2 · operator-2' END,name_key,name
       FROM dgp_staff_roles WHERE role_login='operator-2'`)
   ]);
+  const renamed=[
+    [operator,'Иванов Иван Иванович'],
+    ['Гордеев Сергей Игоревич','Петров Петр Петрович'],
+    ['Хасанов Михаил Александрович','Сидоров Сидр Тестович'],
+    ['Волошина Алена Евгеньевна','Иванова Елена Ивановна']
+  ];
+  await applyStaffInitialization(db,4,renamed.flatMap(([oldName,newName])=>{
+    const oldKey=staffKey(oldName),newKey=staffKey(newName);
+    // Keep the same employee ID, aliases and login. An already reassigned name
+    // belongs to its current owner; never merge two directory entries.
+    const sameEmployee=`SELECT a.employee_id FROM dgp_staff_names a JOIN dgp_staff_names b
+      ON a.employee_id=b.employee_id WHERE a.name_key=? AND b.name_key=?`;
+    return [
+      db.prepare(`INSERT OR IGNORE INTO dgp_staff_names(name_key,employee_id,label)
+        SELECT ?,r.name_key,? FROM dgp_staff_roles r JOIN dgp_staff_names a ON a.employee_id=r.name_key
+        WHERE a.name_key=? AND r.name=?`).bind(newKey,newName,oldKey,oldName),
+      db.prepare(`UPDATE dgp_staff_roles SET name=?,version=version+1
+        WHERE name=? AND name_key=(${sameEmployee})`).bind(newName,oldName,oldKey,newKey),
+      db.prepare(`UPDATE dgp_staff_roles SET replacement=?,version=version+1
+        WHERE replacement=? AND EXISTS(SELECT 1 FROM dgp_staff_roles WHERE name=? AND name_key=(${sameEmployee}))`)
+        .bind(newName,oldName,newName,oldKey,newKey)
+    ];
+  }));
 }
 async function staffSession(request, env) {
   const token=staffAuthToken(request);
@@ -964,7 +987,26 @@ function sameSnapshotField(a,b) {
     Object.keys(a).every(k=>Object.hasOwn(b,k) && sameSnapshotField(a[k],b[k]));
 }
 const caseMaterialFields=new Set(['packageId','serviceNumber','applicationDate']);
-function sameClosedInspection(before,after) {
+async function staffAliasNames(db) {
+  const rows=await db.prepare(`SELECT a.name_key,r.name FROM dgp_staff_names a
+    JOIN dgp_staff_roles r ON r.name_key=a.employee_id WHERE a.label<>r.name`).all();
+  return new Map(rows.results.map(row=>[row.name_key,row.name]));
+}
+function currentStaffFields(snapshot,names) {
+  for (const field of ['employee','docAuthor']) {
+    const name=snapshot[field];
+    if(typeof name==='string' && name)snapshot[field]=names.get(staffKey(name))||name;
+  }
+  return snapshot;
+}
+async function sameClosedInspection(db,before,after) {
+  // Older records carry the name shown at the time of completion. Let the
+  // same employee appear under a newer display name when attaching a file.
+  if(before.employee!==after.employee || before.docAuthor!==after.docAuthor) {
+    const names=await staffAliasNames(db);
+    before=currentStaffFields({...before},names);
+    after=currentStaffFields({...after},names);
+  }
   const keys=new Set([...Object.keys(before),...Object.keys(after)]);
   return [...keys].every(k=>caseMaterialFields.has(k) || sameSnapshotField(before[k],after[k]));
 }
@@ -1068,10 +1110,11 @@ async function listRegistry(db,params) {
     SELECT registry_number,seed,id,payload,work_version,work_snapshot,marked_at, EXISTS(
       SELECT 1 FROM dgp_registry x WHERE x.registry_number>sizes.registry_number) AS more
     FROM sizes WHERE pos=1 OR bytes<=1500000 ORDER BY registry_number`).bind(Number(cursor),Number(size)).all()).results;
+  const staffNames=rows.some(r=>r.work_snapshot)?await staffAliasNames(db):null;
   const items=rows.map(r=>({id:r.id,registryNumber:r.registry_number,seed:r.seed,version:r.work_version,
     inactive:!!r.marked_at,inactiveAt:r.marked_at,
-    check:JSON.parse(r.payload),snapshot:r.work_snapshot?Object.fromEntries(Object.entries(JSON.parse(r.work_snapshot))
-      .filter(([k])=>workStrings.has(k)||workNumbers.has(k)||workOther.has(k))):null}));
+    check:JSON.parse(r.payload),snapshot:r.work_snapshot?currentStaffFields(Object.fromEntries(Object.entries(JSON.parse(r.work_snapshot))
+      .filter(([k])=>workStrings.has(k)||workNumbers.has(k)||workOther.has(k))),staffNames):null}));
   return {items,nextCursor:rows.at(-1)?.more?String(items.at(-1).registryNumber):null};
 }
 
@@ -1145,7 +1188,9 @@ async function saveInspection(request,db,env,who,id,shared=false) {
   if((body.snapshot.exampleId||'manual')!==body.check.source)workInvalid();
   const proof=await hash(body.proof),writer='device/'+body.writer,seed=registrySeed(body.check);
   const ownerName=body.snapshot.employee||who.name;
-  const owner=staffKey(ownerName===staffOwnerName?previousStaffOwnerName:ownerName),open=body.check.completedAt===null?1:0;
+  const ownerKey=staffKey(ownerName);
+  const owner=(await db.prepare('SELECT employee_id FROM dgp_staff_names WHERE name_key=?').bind(ownerKey).first())?.employee_id||ownerKey;
+  const open=body.check.completedAt===null?1:0;
   const stamp=new Date().toISOString();
   const lookup=()=>db.prepare(`SELECT c.revision,c.edit_hash,c.work_version,c.work_sequence,c.work_writer,c.work_open,
     c.payload,c.work_snapshot,r.registry_number,r.seed,i.marked_at FROM dgp_checks c LEFT JOIN dgp_registry r ON r.record_id=c.id
@@ -1194,7 +1239,7 @@ async function saveInspection(request,db,env,who,id,shared=false) {
   if(storedCheck.completedAt){
     if(!sameSnapshotField(storedCheck,body.check))mismatch();
     if(previous){
-      if(!changedPackage||!sameClosedInspection(previous,body.snapshot))mismatch();
+      if(!changedPackage||!await sameClosedInspection(db,previous,body.snapshot))mismatch();
     }else if(!legacy)mismatch();
   }
   const sameWriter=row.work_writer===writer&&row.edit_hash===proof;
@@ -1221,7 +1266,7 @@ async function saveInspection(request,db,env,who,id,shared=false) {
   mismatch();
 }
 
-function archivedResult(row) {
+async function archivedResult(row,db) {
   const result=publicRow(row);
   if (!row.work_snapshot) return result;
   const snapshot=JSON.parse(row.work_snapshot);
@@ -1230,9 +1275,7 @@ function archivedResult(row) {
   const fields=['incoming','serviceNumber','packageId','object','address','applicant','employee','rso','category','kind','basis',
     'actions','act','sheets','border','result','note','docAuthor','sourceRevision','geoTitle','parcelTitle','cads','cadChecks'];
   result.result=Object.fromEntries(fields.filter(key=>snapshot[key]!==undefined).map(key=>[key,snapshot[key]]));
-  for (const key of ['employee','docAuthor']) {
-    if (result.result[key]===previousStaffOwnerName) result.result[key]=staffOwnerName;
-  }
+  currentStaffFields(result.result,await staffAliasNames(db));
   return result;
 }
 
@@ -1506,7 +1549,7 @@ async function handle(request, env) {
   if (target?.[1]==='checks' && request.method==='GET') {
     const row=await db.prepare('SELECT id,revision,created_at,updated_at,payload,work_snapshot FROM dgp_checks WHERE id=?').bind(target[2]).first();
     if (!row) throw new ApiError(404,'Проверка отсутствует.');
-    return send(archivedResult(row),200,origin);
+    return send(await archivedResult(row,db),200,origin);
   }
   throw new ApiError(405,'Метод не поддерживается.');
 }
