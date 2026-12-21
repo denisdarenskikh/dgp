@@ -577,10 +577,9 @@ async function handleCatalog(request,env,db,url,origin) {
 }
 
 // Only a reviewed, published manifest grants public access to a stored document.
-const materialFileLimit = 256 * 1024 * 1024;
-const materialSetLimit = materialFileLimit;
+const materialSetLimit = 300 * 1024 * 1024;
 const materialChunkSize = 8 * 1024 * 1024;
-const materialLimitMessage = 'Лимит — 256 МБ на файл и 256 МБ суммарно на комплект.';
+const materialLimitMessage = 'Общий размер комплекта не должен превышать 300 МБ';
 const materialHashPattern = /^[a-f0-9]{64}$/;
 function materialScheme(value) {
   if(typeof value !== 'string' || value !== value.trim() || !value ||
@@ -588,9 +587,9 @@ function materialScheme(value) {
   return value;
 }
 function materialRow(f) {
-  if(f?.size>materialFileLimit)throw new ApiError(413,materialLimitMessage);
+  if(f?.size>materialSetLimit)throw new ApiError(413,materialLimitMessage);
   if (!f || !exactKeys(f,['path','sha','size','type']) || !materialHashPattern.test(f.sha) || !Number.isSafeInteger(f.size) ||
-      f.size<1 || f.size>materialFileLimit || typeof f.path!=='string' || f.path.length>360 ||
+      f.size<1 || typeof f.path!=='string' || f.path.length>360 ||
       /[\\:\x00-\x1f\x7f]/.test(f.path) || f.path.split('/').some(s=>!s || s.trim()!==s || s.startsWith('.') || s.length>150) ||
       /(?:переписк|письм|паспорт|(?:^|[\s_/-])e-?mail|\.xlsx?\b|\.xlsm\b)/i.test(f.path) ||
       !((f.type==='pdf'&&/\.pdf$/i.test(f.path)) || (f.type==='txt'&&/\.txt$/i.test(f.path)))) {
@@ -665,9 +664,10 @@ async function saveMaterialChunk(req,bucket,id,type,origin) {
 async function finishMaterialChunks(req,bucket,id,type,origin) {
   const {parts}=await parseBody(req,8192);
   if(!Array.isArray(parts)||!parts.length)throw new ApiError(400,'Не указаны части файла.');
-  if(parts.length>materialFileLimit/materialChunkSize)throw new ApiError(413,materialLimitMessage);
+  if(parts.length>Math.ceil(materialSetLimit/materialChunkSize))throw new ApiError(413,materialLimitMessage);
   if(!parts.every((p,i)=>p && materialHashPattern.test(p.hash) && Number.isSafeInteger(p.size) && p.size>0 &&
       (i===parts.length-1?p.size<=materialChunkSize:p.size===materialChunkSize)))throw new ApiError(400,'Неверный состав файла.');
+  if(parts.reduce((sum,p)=>sum+p.size,0)>materialSetLimit)throw new ApiError(413,materialLimitMessage);
   if(await hash('\x00ksio-'+type+'\n'+parts.map(p=>p.size+':'+p.hash).join('\n'))!==id)throw new ApiError(400,'Состав файла изменился.');
   const size=parts.reduce((sum,p)=>sum+p.size,0);
   let previous=null,first=null,last=null,eof=-1,previousEof=-1;
@@ -742,16 +742,33 @@ async function handleSchemeMaterials(request,env) {
  if(path==='/api/materials/sets' && request.method==='PUT') {
    await requireCatalogAdmin(request,env);
    const b=await parseBody(request);
-   if(!exactKeys(b,['scheme','baseRevision','files','publicReview']) || b.publicReview!==true || !Number.isSafeInteger(b.baseRevision) ||
-      b.baseRevision<0 || !Array.isArray(b.files) || !b.files.length || b.files.length>64)throw new ApiError(400,'Проверьте состав и подтверждение публикации.');
-   const scheme=materialScheme(b.scheme),files=b.files.map(materialRow),seen=new Set(files.map(x=>x.path.toLowerCase()));
-   if(files.reduce((s,f)=>s+f.size,0)>materialSetLimit)throw new ApiError(413,materialLimitMessage);
+   const legacy=exactKeys(b,['scheme','baseRevision','files','publicReview']);
+   if(!(legacy||exactKeys(b,['scheme','baseRevision','files','keep','publicReview'])) ||
+      !Number.isSafeInteger(b.baseRevision) || b.baseRevision<0 || !Array.isArray(b.files) ||
+      (!legacy&&!Array.isArray(b.keep)) || typeof b.publicReview!=='boolean' ||
+      (b.files.length&&!b.publicReview) || (legacy&&!b.files.length))
+     throw new ApiError(400,'Проверьте состав и подтверждение публикации.');
+   if((b.keep?.length||0)+b.files.length>64)throw new ApiError(400,'В комплекте может быть до 64 документов.');
+   const scheme=materialScheme(b.scheme),keep=(b.keep||[]).map(materialRow),added=b.files.map(materialRow);
+   const files=[...keep,...added],seen=new Set(files.map(x=>x.path.toLowerCase()));
+   if(files.reduce((sum,f)=>sum+f.size,0)>materialSetLimit)throw new ApiError(413,materialLimitMessage);
    if(seen.size!==files.length)throw new ApiError(400,'В комплекте повторяются имена документов.');
-   for(let i=0;i<files.length;i+=5){
-     const slice=files.slice(i,i+5), heads=await Promise.all(slice.map(f=>env.BUCKET.head(materialObject(f))));
+   const date=new Date().toISOString(),json=JSON.stringify(files);
+   if(keep.length){
+     const prior=await db.prepare('SELECT revision,files FROM dgp_ksio_materials WHERE scheme=?').bind(scheme).first();
+     if(prior?.revision===b.baseRevision+1 && prior.files===json)return send({revision:prior.revision},200,origin);
+     if(!prior||prior.revision!==b.baseRevision)throw new ApiError(409,'Комплект уже изменён. Откройте список материалов заново.');
+     const existing=new Map(JSON.parse(prior.files).map(f=>[f.path,f]));
+     for(const f of keep){
+       const old=existing.get(f.path);
+       if(!old||old.sha!==f.sha||old.type!==f.type||old.size!==f.size)
+         throw new ApiError(409,'Сохранённый документ изменился. Откройте список материалов заново.');
+     }
+   }
+   for(let i=0;i<added.length;i+=5){
+     const slice=added.slice(i,i+5), heads=await Promise.all(slice.map(f=>env.BUCKET.head(materialObject(f))));
      if(heads.some((h,j)=>storedMaterialBytes(h)!==slice[j].size))throw new ApiError(409,'Один из загруженных файлов недоступен. Повторите отправку комплекта.');
    }
-   const date=new Date().toISOString(),json=JSON.stringify(files);
    const op=b.baseRevision===0
      ?db.prepare('INSERT INTO dgp_ksio_materials (scheme,revision,files,updated_at) VALUES (?,1,?,?) ON CONFLICT(scheme) DO NOTHING').bind(scheme,json,date)
      :db.prepare('UPDATE dgp_ksio_materials SET revision=revision+1,files=?,updated_at=? WHERE scheme=? AND revision=?').bind(json,date,scheme,b.baseRevision);
@@ -767,7 +784,7 @@ async function handleSchemeMaterials(request,env) {
    const scheme=materialScheme(u.searchParams.get('scheme'));
    const record=await db.prepare('SELECT revision,files,updated_at FROM dgp_ksio_materials WHERE scheme=?').bind(scheme).first();
    if(!part) {
-     const files=(record?JSON.parse(record.files):[]).map(({path,size,type})=>({path,size,type}));
+     const files=record?JSON.parse(record.files):[];
      return send({scheme,revision:record?.revision||0,updatedAt:record?.updated_at||null,files},200,origin);
    }
    if(!record || String(record.revision)!==u.searchParams.get('revision'))throw new ApiError(409,'Состав комплекта изменился. Откройте материалы заново.');

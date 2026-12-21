@@ -1094,7 +1094,7 @@ dialog.exampleReaderDialog{width:min(980px,96vw)}
 @media(max-width:600px){.history-fields{grid-template-columns:minmax(110px,40%) 1fr}.history-panel{min-width:0}.history-scroll td,.history-scroll th{padding:8px}.history-scroll{overflow:auto}}
 </style>
 <style>.role-entry{display:grid;place-items:start center;padding-block:clamp(2rem,8vh,6rem)}.role-entry .panel{width:min(27rem,100%);box-sizing:border-box}.role-entry h1{font-size:clamp(1.7rem,4vw,2.1rem)}html[data-online] .role-locked #siteSecondary{display:none}.role-entry .btn{width:100%}#staffAdminForm [data-transfer][hidden]{display:none!important}</style>
-<style>.scheme-files{display:grid;gap:.45rem;margin-top:.5rem;padding:.8rem;border:1px solid var(--line);border-radius:.7rem}.scheme-files strong{overflow-wrap:anywhere}.scheme-files p{margin:0}.scheme-files button[hidden]{display:none!important}.scheme-files .actpair{display:flex;flex-wrap:wrap;gap:.5rem}#schemeUploadForm .scheme-approval{display:flex;align-items:flex-start;gap:.55rem;cursor:pointer}#schemeUploadForm .scheme-approval input[type=checkbox]{appearance:auto;display:inline-block;flex:0 0 1rem;width:1rem;height:1rem;min-height:0;padding:0;margin:.15rem 0 0;accent-color:var(--green,#087a5a)}.scheme-review-file{display:flex;align-items:center;gap:.5rem;margin:.35rem 0}.scheme-review-file .btn{overflow-wrap:anywhere;white-space:normal}.scheme-review-file .plain{margin-left:auto}.scheme-review-mark{flex:0 0 1.25rem;text-align:center;color:#657582}.scheme-review-mark[data-opened=true]{color:#08724e;font-weight:700}</style>
+<style>.scheme-files{display:grid;gap:.45rem;margin-top:.5rem;padding:.8rem;border:1px solid var(--line);border-radius:.7rem}.scheme-files strong{overflow-wrap:anywhere}.scheme-files p{margin:0}.scheme-files button[hidden]{display:none!important}.scheme-files .actpair{display:flex;flex-wrap:wrap;gap:.5rem}#schemeUploadForm .scheme-approval{display:flex;align-items:flex-start;gap:.55rem;cursor:pointer}#schemeUploadForm .scheme-approval input[type=checkbox]{appearance:auto;display:inline-block;flex:0 0 1rem;width:1rem;height:1rem;min-height:0;padding:0;margin:.15rem 0 0;accent-color:var(--green,#087a5a)}.scheme-review-file{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin:.35rem 0}.scheme-review-file .btn,.scheme-review-file .scheme-path{overflow-wrap:anywhere;white-space:normal;min-width:0}.scheme-review-file .plain{margin-left:auto}.scheme-review-mark{color:var(--muted);font-size:.875rem}.scheme-review-file[data-removed=true] .scheme-path{text-decoration:line-through}#schemeUploadForm [hidden]{display:none!important}#schemeUploadForm .scheme-approval span{flex:1;min-width:0}</style>
 <style>
 #siteSecondary{display:none}
 html[data-online] #siteSecondary,#siteSecondary:has(#journalFooter:not([hidden])){display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:.45rem 1.25rem;border-top:1px solid var(--line);padding-block:.75rem 1rem;margin-top:1rem}
@@ -1879,7 +1879,7 @@ document.addEventListener('click',async event=>{
  try{
   report('Подготовка материалов КСИО…');
   const set=await schemeFiles(name);
-  const documents=set.files.length||schemeStaticSet(name);
+  const documents=set.files.length||(!set.revision&&schemeStaticSet(name));
   if(!documents&&!revision)throw Error('Для этой проверки редакция геоданных не сохранена.');
   const result=documents?await schemeDownloadDocs(name,report,set):await schemeDownloadGeometry(name,revision,report);
   schemeSaveBlob(result.blob,result.name);
@@ -5910,9 +5910,8 @@ function onlineMaterialsFor(record,c=current){
 }
 async function schemeDescribe(row){
  const name=row.dataset.schemeRow, label=row.querySelector('[data-scheme-status]'),download=row.querySelector('[data-scheme-download]');
- const local=schemeStaticSet(name);
  try{
-  const set=await schemeFiles(name);
+  const set=await schemeFiles(name),local=!set.revision&&schemeStaticSet(name);
   if(!row.isConnected)return;
   download.hidden=!set.files.length&&!local;
   label.textContent=set.files.length?'В папке документов · '+set.files.length+' файл(ов).':
@@ -5942,7 +5941,7 @@ async function schemeDownloadDocs(name,report,knownSet){
  if(set.files.length){
   files=set.files.map((f,i)=>({path:f.path,size:f.size,load:()=>schemeRequest('files/'+i+'?scheme='+encodeURIComponent(name)+'&revision='+set.revision)}));
  }else{
-  const demo=schemeStaticSet(name);
+  const demo=!set.revision&&schemeStaticSet(name);
   if(!demo)throw Error('Для этого КСИО папка документов пока пуста.');
   files=demo.files.map(f=>({path:f.title,load:()=>onlineSource(f.url)}));
  }
@@ -5989,18 +5988,17 @@ function schemeSafePath(path){
   !/[\\:\x00-\x1f\x7f]/.test(path)&&!/(?:переписк|письм|паспорт|(?:^|[\s_/-])e-?mail|\.xlsx?\b|\.xlsm\b)/i.test(path)&&
   path.split('/').every(s=>s&&s.trim()===s&&s.length<=150&&!s.startsWith('.'));
 }
-const schemeUploadLimit=256*1024*1024,schemeChunkSize=8*1024*1024;
-const schemeLimitMessage='Лимит — 256 МБ на файл и 256 МБ суммарно на комплект.';
+const schemeUploadLimit=300*1024*1024,schemeChunkSize=8*1024*1024;
+const schemeLimitMessage='Общий размер комплекта не должен превышать 300 МБ';
 function checkSchemeLimits(entries){
  if(entries.length>64)throw Error('В комплекте может быть до 64 документов.');
  if(entries.some(f=>!Number.isSafeInteger(f.size)||f.size<=0))throw Error('Выберите непустые файлы.');
- if(entries.some(f=>f.size>schemeUploadLimit)||entries.reduce((s,f)=>s+f.size,0)>schemeUploadLimit)throw Error(schemeLimitMessage);
+ if(entries.reduce((s,f)=>s+f.size,0)>schemeUploadLimit)throw Error(schemeLimitMessage);
 }
 async function schemeFileChoices(list){
  const entries=[];
  for(const raw of list){
   if(/\.zip$/i.test(raw.name)){
-   if(raw.size>schemeUploadLimit)throw Error(schemeLimitMessage);
    const Zip=await schemeZipLibrary(),z=await Zip.loadAsync(await raw.arrayBuffer());
    const all=Object.values(z.files);
    if(all.length>256)throw Error('В этом архиве слишком много файлов.');
@@ -6036,15 +6034,26 @@ function schemeDrawPicker(known){
  '</select></label><p>Откройте папку документов выбранной схемы. Изменять её состав может администратор.</p><button class="btn primary">Открыть папку</button></form>',button('Закрыть','dismiss'));
  $('#schemeLookup').onsubmit=async e=>{e.preventDefault();const n=e.target.scheme.value;if(!n)return;try{await schemeManager(n);}catch(err){toast(err.message);}};
 }
-async function schemeManager(name){
- const set=await schemeFiles(name),local=schemeStaticSet(name);
+async function schemeManager(name,knownSet){
+ const set=knownSet||await schemeFiles(name),local=!set.revision&&schemeStaticSet(name);
  const files=set.files.length?set.files:local?.files?.map(f=>({path:f.title}))||[];
  modal('Папка материалов КСИО','<div class="stack"><h3>'+esc(name)+'</h3>'+
   (files.length?'<p>'+(!set.files.length?'Учебный комплект. ':'')+'Состав папки</p><ul>'+files.map(f=>'<li>'+esc(f.path)+'</li>').join('')+'</ul><button class="btn" id="schemeManagerDownload">Скачать архив материалов КСИО</button>':'<p>Папка документов пока пуста.</p>')+
-  '<p id="schemeManagerStatus" role="status"></p>'+(staffHasAdmin()?'<button class="btn" id="schemeManageFiles">Загрузить комплект документов</button>':'')+'</div>',button('Закрыть','dismiss'),true);
+  '<p id="schemeManagerStatus" role="status"></p>'+(staffHasAdmin()?'<button class="btn" id="schemeManageFiles">'+(files.length?'Изменить состав комплекта':'Загрузить комплект документов')+'</button>':'')+'</div>',button('Закрыть','dismiss'),true);
  const download=$('#schemeManagerDownload');
  if(download)download.onclick=async()=>{download.disabled=true;const label=$('#schemeManagerStatus');try{const f=await schemeDownloadDocs(name,t=>label.textContent=t);schemeSaveBlob(f.blob,f.name);label.textContent='Архив готов.';}catch(err){label.textContent=err.message;}finally{download.disabled=false;}};
- const upload=$('#schemeManageFiles');if(upload)upload.onclick=async()=>{try{if(await window.DGP_ADMIN_AUTH.ensure())schemeUpload(name,set.revision);}catch(err){toast(err.message||'Требуется роль администратора.');}};
+ const upload=$('#schemeManageFiles');if(upload)upload.onclick=async()=>{
+  upload.disabled=true;
+  try{
+   if(!await window.DGP_ADMIN_AUTH.ensure())return;
+   const examples=local?await Promise.all(local.files.map(async f=>{
+    const blob=await (await onlineSource(f.url)).blob();
+    return {path:f.title,size:blob.size,load:()=>Promise.resolve(blob)};
+   })):[];
+   if(upload.isConnected&&dlg.open)schemeUpload(name,set,examples);
+  }catch(err){toast(err.message||'Требуется роль администратора.');}
+  finally{upload.disabled=false;}
+ };
 }
 async function schemeUploadDocument(file,headers,progress){
  const blob=await file.load(),type=/\.pdf$/i.test(file.path)?'pdf':'txt';
@@ -6066,47 +6075,80 @@ async function schemeUploadDocument(file,headers,progress){
  }
  return {path:file.path,sha,size:blob.size,type};
 }
-function schemeUpload(name,baseRevision){
- modal('Загрузить комплект документов','<form id="schemeUploadForm" class="stack"><h3>'+esc(name)+'</h3><p>Выберите технические PDF/TXT или ZIP. Файлы можно добавлять за несколько раз. После сохранения этот список заменит комплект выбранного КСИО. До 64 документов. '+schemeLimitMessage+'</p>'+
- '<label class="field">Добавить документы КСИО<input type="file" name="files" multiple accept=".zip,.txt,.pdf"></label><div id="schemeReview"></div>'+
- '<label class="scheme-approval"><input type="checkbox" name="approved" required><span>Я проверил(а) каждый документ и разрешаю доступ пользователям системы. Комплект не содержит заявок, персональных данных, переписки или исходных Excel.</span></label>'+
- '<p role="status" id="schemeUploadStatus"></p><button type="submit" class="btn primary" disabled>Сохранить общий комплект</button></form>',button('Закрыть','dismiss'),true);
- const form=$('#schemeUploadForm'),panel=$('#schemeReview'),status=$('#schemeUploadStatus'),save=form.querySelector('button[type=submit]');
+function schemeUpload(name,set,examples=[]){
+ const saved=set.files.length?set.files:examples,editing=saved.length>0;
+ const title=editing?'Изменить состав комплекта':'Загрузить комплект документов';
+ const approval=editing?'Я проверил(а) каждый новый документ и разрешаю доступ пользователям системы. Новые документы не содержат заявок, персональных данных, переписки или исходных Excel.':'Я проверил(а) каждый документ и разрешаю доступ пользователям системы. Комплект не содержит заявок, персональных данных, переписки или исходных Excel.';
+ modal(title,'<form id="schemeUploadForm" class="stack"><h3>'+esc(name)+'</h3>'+
+  (editing?'<p>Вы можете добавить новые документы и удалить ненужные. Остальные документы останутся в папке</p><section><h4>Сохранённые документы</h4><div id="schemeSaved"></div></section>':'')+
+  '<section>'+(editing?'<h4>Новые документы</h4>':'')+'<p>Выберите технические PDF/TXT или ZIP с такими документами. До 64 документов. До 300 МБ на комплект.</p>'+
+  '<label class="field">Выбрать файлы<input type="file" name="files" multiple accept=".zip,.txt,.pdf"></label><div id="schemeReview"></div>'+
+  '<p id="schemeRemaining" aria-live="polite"></p><p id="schemeReviewHint" hidden>Подтвердите проверку комплекта</p></section>'+
+  '<label class="scheme-approval"><input type="checkbox" name="approved"><span>'+approval+'</span></label>'+
+  '<p role="status" id="schemeUploadStatus"></p><button type="submit" class="btn primary" disabled>'+(editing?'Сохранить изменения':'Сохранить общий комплект')+'</button></form>',button('Закрыть','dismiss'),true);
+ const form=$('#schemeUploadForm'),panel=$('#schemeReview'),savedPanel=$('#schemeSaved'),status=$('#schemeUploadStatus'),save=form.querySelector('button[type=submit]');
  const input=form.elements.namedItem('files'),approved=form.elements.namedItem('approved');
- let list=[],reviewed=new Set(),pending=0,selection=Promise.resolve(),saving=false;
- function validate(){save.disabled=saving||pending>0||!list.length||reviewed.size!==list.length||!approved.checked;}
+ const remaining=$('#schemeRemaining'),hint=$('#schemeReviewHint'),removed=new Set(),reviewed=new Set();
+ let list=[],pending=0,selection=Promise.resolve(),saving=false;
+ const retained=()=>saved.filter(f=>!removed.has(f));
+ const key=f=>f.path.split('/').pop().normalize('NFC').toLowerCase();
+ function validate(){
+  const unopened=list.length-reviewed.size;
+  remaining.textContent=list.length?'Осталось открыть '+unopened+' из '+list.length+' документов':'';
+  hint.hidden=!list.length||unopened>0||approved.checked;
+  approved.closest('label').hidden=editing&&!list.length;
+  approved.disabled=saving||!list.length||unopened>0;
+  save.disabled=saving||pending>0||(!removed.size&&!list.length)||(list.length>0&&(unopened>0||!approved.checked));
+ }
  approved.onchange=validate;
+ function fileRow(panel){
+  const row=document.createElement('div');row.className='scheme-review-file';panel.append(row);return row;
+ }
+ function rowAction(row,title,label,onClick){
+  const btn=document.createElement('button');btn.type='button';btn.className='btn plain';btn.textContent=title;btn.setAttribute('aria-label',label);btn.onclick=onClick;row.append(btn);
+ }
+ function mark(row,text){const badge=document.createElement('span');badge.className='scheme-review-mark';badge.textContent=text;row.append(badge);}
+ function renderSaved(){
+  if(!savedPanel)return;
+  savedPanel.replaceChildren();
+  for(const f of saved){
+   const row=fileRow(savedPanel),path=document.createElement('span'),deleting=removed.has(f);
+   row.dataset.removed=String(deleting);path.className='scheme-path';path.textContent=f.path;row.append(path);
+   if(deleting)mark(row,'Будет удалён');
+   const action=deleting?'Отменить удаление':'Удалить';
+   rowAction(row,action,action+' '+f.path,()=>{
+    if(deleting){
+     if(list.some(x=>key(x)===key(f))){status.textContent='Чтобы отменить удаление, сначала уберите новый файл с именем «'+f.path+'».';return;}
+     try{checkSchemeLimits([...retained(),f,...list]);}catch(err){status.textContent=err.message;return;}
+     removed.delete(f);
+    }else removed.add(f);
+    status.textContent='';renderSaved();validate();
+   });
+  }
+ }
  function render(){
   panel.replaceChildren();
   for(const f of list){
-   const row=document.createElement('div'),mark=document.createElement('span');
-   const read=document.createElement('button'),remove=document.createElement('button');
-   row.className='scheme-review-file';mark.className='scheme-review-mark';mark.setAttribute('role','img');
-   function markOpened(){
-    const opened=reviewed.has(f);
-    mark.textContent=opened?'✓':'—';
-    mark.dataset.opened=opened?'true':'false';
-    mark.title=opened?'Документ открыт для просмотра':'Ещё не открыт';
-    mark.setAttribute('aria-label',mark.title);
-   }
-   markOpened();
+   const row=fileRow(panel),read=document.createElement('button');
    read.type='button';read.className='btn';read.textContent=f.path+' · '+Math.ceil(f.size/1024).toLocaleString('ru-RU')+' КБ';
+   row.append(read);
+   if(!reviewed.has(f))mark(row,'Требуется просмотр');
    read.onclick=async()=>{
     const preview=window.open('about:blank','_blank');
     if(!preview){status.textContent='Разрешите открыть вкладку и нажмите на документ снова.';return;}
     preview.opener=null;
     try{
      const blob=await f.load(),mime=/\.pdf$/i.test(f.path)?'application/pdf':'text/plain;charset=utf-8';
+     if(preview.closed)return;
      const url=URL.createObjectURL(blob.slice(0,blob.size,mime));preview.location.replace(url);
      setTimeout(()=>URL.revokeObjectURL(url),600000);
-     if(list.includes(f)){reviewed.add(f);render();validate();}
+     if(list.includes(f)&&form.isConnected&&!saving){reviewed.add(f);render();validate();}
     }catch(err){preview.close();status.textContent=err.message;}
    };
-   remove.type='button';remove.className='btn plain';remove.textContent='Убрать';remove.setAttribute('aria-label','Убрать '+f.path);
-   remove.onclick=()=>{list=list.filter(doc=>doc!==f);reviewed.delete(f);approved.checked=false;render();validate();};
-   row.append(mark,read,remove);panel.append(row);
+   rowAction(row,'Убрать','Убрать '+f.path,()=>{list=list.filter(doc=>doc!==f);reviewed.delete(f);approved.checked=false;render();validate();});
   }
  }
+ renderSaved();validate();
  input.onchange=()=>{
   const files=Array.from(input.files);input.value='';
   if(!files.length)return;
@@ -6114,32 +6156,38 @@ function schemeUpload(name,baseRevision){
   selection=selection.then(async()=>{
    try{
     const next=await schemeFileChoices(files);
-    if(!form.isConnected)return;
-    const paths=new Set(list.map(f=>f.path.toLowerCase()));
-    const additions=next.filter(f=>!paths.has(f.path.toLowerCase()));
-    const combined=list.concat(additions);checkSchemeLimits(combined);
-    if(additions.length){list=combined;approved.checked=false;render();}
-    const repeated=next.length-additions.length;
-    status.textContent='В комплекте: '+list.length+'. Откройте каждый документ для просмотра.'+(repeated?' Имена уже в списке: '+repeated+'. Чтобы заменить файл, сначала уберите его из списка.':'');
+    if(!form.isConnected||!dlg.open)return;
+    const kept=retained(),names=new Set([...kept,...list].map(key)),duplicates=[],additions=[];
+    for(const f of next){
+     if(names.has(key(f)))duplicates.push(f.path);
+     else{additions.push(f);names.add(key(f));}
+    }
+    checkSchemeLimits([...kept,...list,...additions]);
+    if(additions.length){list.push(...additions);approved.checked=false;render();}
+    status.textContent=duplicates.length?'Документы с таким именем уже есть в комплекте: '+duplicates.join(', ')+'. Совпадающие файлы пропущены.':'';
    }catch(err){if(form.isConnected)status.textContent=err.message;}
    finally{pending--;validate();}
   });
  };
  form.onsubmit=async e=>{
-  e.preventDefault();if(save.disabled||!approved.checked||!form.reportValidity())return;
+  e.preventDefault();validate();if(save.disabled)return;
+  if(removed.size&&!window.confirm('Удалить из папки КСИО следующие документы?\n\n'+[...removed].map(f=>f.path).join('\n')))return;
   saving=true;const controls=[...dlg.querySelectorAll('button:enabled,input:enabled')];
   for(const control of controls)control.disabled=true;
   const prevent=e=>e.preventDefault();dlg.addEventListener('cancel',prevent);archiveMutations++;
   try{
-   const headers=await window.DGP_ADMIN_AUTH.headers(),items=[],total=list.reduce((s,f)=>s+f.size,0);
+   const headers=await window.DGP_ADMIN_AUTH.headers(),items=[],kept=retained();
+   const keep=set.files.length?kept:[],uploads=examples.length?[...kept,...list]:list;
+   const total=uploads.reduce((s,f)=>s+f.size,0);
    let uploaded=0;
-   for(const [i,f] of list.entries()){
-    const progress=n=>{status.textContent='Загрузка '+(i+1)+' из '+list.length+' · '+f.path+' · '+Math.floor(100*(uploaded+n)/total)+' %';};
+   for(const [i,f] of uploads.entries()){
+    const progress=n=>{status.textContent='Загрузка '+(i+1)+' из '+uploads.length+' · '+f.path+' · '+Math.floor(100*(uploaded+n)/total)+' %';};
     progress(0);items.push(await schemeUploadDocument(f,headers,progress));uploaded+=f.size;
    }
    status.textContent='Сохраняем состав комплекта…';
-   await schemeRequest('sets',{method:'PUT',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({scheme:name,files:items,baseRevision,publicReview:true})});
-   toast('Комплект КСИО опубликован.');await schemeManager(name);
+   const response=await schemeRequest('sets',{method:'PUT',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({scheme:name,files:items,keep,baseRevision:set.revision,publicReview:items.length>0})});
+   const result=await response.json();
+   await schemeManager(name,{revision:result.revision,files:[...keep,...items]});toast('Состав комплекта сохранён.');
    document.querySelectorAll('[data-scheme-row]').forEach(row=>{if(row.dataset.schemeRow===name)void schemeDescribe(row);});
   }catch(err){status.textContent=err.message;}
   finally{archiveMutations--;saving=false;dlg.removeEventListener('cancel',prevent);for(const control of controls)control.disabled=false;validate();}
