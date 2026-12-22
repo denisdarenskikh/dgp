@@ -11,13 +11,12 @@ self.onmessage=async({data:{blob,serviceCodes}})=>{
   const fieldNames=new Set(['ServiceNumber','ServiceCode','RegDate']);
   const cadNames=new Set(['object_number','address_mark','CadastralNumber','cadastral_number','cadnumber']);
   const values=new Map(),cads=new Set(),fields=[];
-  let depth=0,application=false;
+  let depth=0;
   parser.ondoctype=()=>{throw Error('XML с внешним описанием документа не поддерживается.');};
   parser.onerror=()=>{throw Error('Не удалось прочитать XML. Проверьте формат исходного файла заявки.');};
   parser.onopentag=node=>{
    depth++;
-   if(depth===1)application=node.local==='ServiceApplication';
-   if(application && (fieldNames.has(node.local)||cadNames.has(node.local)))
+   if(fieldNames.has(node.local)||cadNames.has(node.local))
     fields.push({depth,name:node.local,text:'',cad:cadNames.has(node.local)});
   };
   function scanCad(field,text,final){
@@ -52,6 +51,6 @@ self.onmessage=async({data:{blob,serviceCodes}})=>{
   const value=name=>values.get(name)?.text.trim()||'';
   const serviceNumber=value('ServiceNumber');
   if(serviceNumber.length>320)throw Error('Слишком длинное значение ServiceNumber.');
-  self.postMessage({result:application?{serviceNumber,cads:[...cads],branch:serviceCodes[value('ServiceCode')]||'',applicationDate:value('RegDate').slice(0,10)}:null});
+  self.postMessage({result:serviceNumber?{serviceNumber,cads:[...cads],branch:serviceCodes[value('ServiceCode')]||'',applicationDate:value('RegDate').slice(0,10)}:null});
  }catch(err){self.postMessage({error:err.message||'Не удалось прочитать XML заявки.'});}
 };

@@ -58,10 +58,11 @@ async function account(login){
   assert.equal(res.status,200);return res.json();
 }
 const op=await account('operator'),admin=await account('dit-admin'),obs=await account('observer');
+let packageUploadToken=op.token;
 const packageCtx=createContext({crypto,TextEncoder,Blob,Uint8Array,DataView,ArrayBuffer,
   onlineCheck:assert.ok,
   intakeRequest:async(path,method,body)=>{
-    const headers={Authorization:'Bearer '+op.token,'Content-Type':typeof body==='string'?'application/json':'application/octet-stream',
+    const headers={Authorization:'Bearer '+packageUploadToken,'Content-Type':typeof body==='string'?'application/json':'application/octet-stream',
        'Content-Length':String(typeof body==='string'?Buffer.byteLength(body):body.size)};
     const res=await worker.fetch(new Request('https://isolated.example/api/application-packages/'+path,{method,headers,body}),fx.env);
     assert.ok(res.ok,'Package upload: '+res.status);return res;
@@ -144,7 +145,7 @@ function assertNumberCaption(html){
 }
 // Exercise the add dialog's actual submission callback. DOM rendering and XML parsing
 // are substituted; package upload, duplicate checks and registry saves use the Worker.
-function addDialog(browser) {
+function addDialog(browser,readXml=async()=>({serviceNumber:sampleName,applicationDate:'2026-12-20',cads:cads.slice(0,1)})) {
   const input={value:''},form={elements:{serviceNumber:input}};
   let save,selection,html,state,uid;
   const view=createContext({
@@ -153,7 +154,7 @@ function addDialog(browser) {
     bindAttachmentForm:(_,submit,change)=>{save=submit;selection=change},
     useState:value=>{state=value},
     api:async(path,body)=>{const res=await browser.api(path,body);uid=res.uid;return res},
-    intakeXml:async()=>({serviceNumber:sampleName,applicationDate:'2026-12-20',cads:cads.slice(0,1)}),
+    intakeXml:readXml,
     intakePack:packageCtx.intakeStoreLargeZip,intakeParts:packageCtx.intakeParts,intakeUpload:packageCtx.intakeUpload
   });
   runInContext(page.match(/^const esc=.*$/m)[0]+'\n'+between('function xmlServiceNumber(', 'function defaultDocumentBasis(')+between('const intakeChunkSize=','async function intakeExampleMap(')+
@@ -353,3 +354,30 @@ for(const [fields,number,locked] of [
   }
 }
 console.log('PASS unified number caption and accessible help in add, edit, read-only and application materials; XML, archive, manual, legacy and missing values.');
+
+// PDF-only applications have the same numbering rules as a manual card with no files.
+const freshSession=await account('operator');
+packageUploadToken=freshSession.token;
+const fresh=tab(freshSession);
+const pdfs=[new File(['%PDF-1.6 fixture'], 'contract.pdf')];
+for(const number of ['', 'PDF-ONLY-123']){
+  const d=addDialog(fresh);
+  d.input.value=number;
+  const result=await d.submit(pdfs);
+  assert.equal(result.serviceNumber,number);
+  const visible=(await o.read()).find(c=>c.uid===result.uid);
+  assert.equal(visible.serviceNumber,number);
+  assert.equal(visible.packageId,result.packageId);
+  const download=await fx.call('GET','application-packages/files/'+visible.packageId,obs.token);
+  assert.equal(download.status,200);
+  assert.ok(Buffer.from(await download.arrayBuffer()).includes(Buffer.from('%PDF-1.6 fixture')));
+}
+const repeat=addDialog(fresh);
+repeat.input.value='PDF-ONLY-123';
+await assert.rejects(repeat.submit(pdfs),e=>e.status===409);
+const beforeInvalid=fx.db.prepare('SELECT count(*) AS n FROM dgp_registry').get().n;
+const noNumber=addDialog(fresh,async()=>null);
+noNumber.input.value='MANUAL-2026';
+await assert.rejects(noNumber.submit([new File(['<Application/>'],'application.xml')]),/ServiceNumber/);
+assert.equal(fx.db.prepare('SELECT count(*) AS n FROM dgp_registry').get().n,beforeInvalid);
+console.log('PASS PDF-only with manual or pending number, observer download, duplicates, and rejection of XML lacking ServiceNumber.');

@@ -1015,7 +1015,6 @@ async function validatePackageLink(db,bucket,who,previous,next) {
     throw new ApiError(409,'Идентификатор mos.ru не соответствует текущей заявке.');
   if((previous?.packageId||'')===(next.packageId||''))return false;
   if(!next.packageId)throw new ApiError(409,'В карточке уже есть комплект файлов. Обновите карточку и повторите изменение.');
-  if(!next.serviceNumber?.trim())throw new ApiError(400,'В XML должен быть указан Единый номер обращения (ServiceNumber).');
   if(previous?.applicationDate && previous.applicationDate!==next.applicationDate)
     throw new ApiError(409,'Дата текущей заявки уже сохранена.');
   if(!bucket)throw new ApiError(503,'Хранилище файлов заявок недоступно.');
@@ -1285,9 +1284,9 @@ const packageChunkSize = 2 * packageSmallChunk;
 // Up to 256 MiB of application content plus ZIP headers and UTF-8 file paths.
 const packageMaxParts = 72;
 const packageHex = /^[a-f0-9]{64}$/;
-function chunkKey(id){return 'private-applications/chunks/'+id}
-function manifestKey(id){return 'private-applications/packages/'+id+'.json'}
-const examplePackageKey='private-applications/example-packages.json';
+function chunkKey(id){return 'private-applications-v2/chunks/'+id}
+function manifestKey(id){return 'private-applications-v2/packages/'+id+'.json'}
+const examplePackageKey='private-applications-v2/example-packages.json';
 // Digests of the nine original version 8 ZIPs. Original files are private R2 objects. XML identifiers are supplied by the protected service.
 const originalApplications=[
  {
@@ -1500,6 +1499,13 @@ async function handle(request, env) {
   const origin = request.headers.get("Origin");
   if (origin && origin !== pagesOrigin && origin !== url.origin) throw new ApiError(403, "Этот источник не может обращаться к архиву.");
   if (request.method === "OPTIONS") return send(null, 204, origin);
+  // Older tabs may still hold queued writes from the retired register.
+  const touchesRegistry=url.pathname==='/api/registry' ||
+    request.method==='PUT' && (url.pathname.startsWith('/api/registry/') ||
+    url.pathname.startsWith('/api/records/') || url.pathname.startsWith(packagePrefix));
+  if(touchesRegistry && url.searchParams.get('generation')!=='2' &&
+     await env.DB.prepare('SELECT version FROM dgp_registry_initializations WHERE version=2').first())
+    throw new ApiError(409,'Рабочий реестр обновлён. Перезагрузите страницу ИС ИЦМ.');
   if(url.pathname.startsWith(packagePrefix))return applicationPackages(request,env,url,origin);
   const materialsResponse=await handleSchemeMaterials(request,env); if(materialsResponse)return materialsResponse;
   if (url.pathname==='/api/staff'||url.pathname.startsWith('/api/staff/'))

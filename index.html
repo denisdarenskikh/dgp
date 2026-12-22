@@ -1502,7 +1502,7 @@ function emptyQueue(docs,total){
  if(total)return '<div class="empty">'+icon('search',32)+'<h3>По выбранным условиям ничего не найдено</h3>'+button('Сбросить фильтры','clear','','plain')+'</div>';
  if(docs)return '<div class="empty">'+icon('doc',32)+'<h3>Заключений пока нет</h3><p>Здесь появятся документы, которые сформируют операторы.</p></div>';
  let text=standalone()?'Поступление заявок доступно в приложении с локальным сервером.':'Заявки появятся после первой актуализации реестра.';
- if(isOnlineWorkspace())text='Откройте раздел «Примеры» или актуализируйте реестр.';
+ if(isOnlineWorkspace())text='Здесь появятся заявки после их добавления в реестр.';
  else if(canSync()&&db.configured)text='Поместите архивы в папки ВС, ВО, ЭС или ТС в БД_исходная и нажмите «Актуализация реестра».';
  return '<div class="empty">'+icon('folder',32)+'<h3>В реестре пока нет заявок</h3><p>'+text+'</p></div>';
 }
@@ -3041,7 +3041,7 @@ function runTotals(r){
 }
 async function syncRegistry(){
  if(!canEdit()||operation)return;
- if(isOnlineWorkspace()){await syncOnlineExamples();return}
+ if(isOnlineWorkspace()){await syncOnlineRegistry();return}
  if(standalone()){localRegistryDialog();return}
  if(!db.configured){pathsDialog();return}
  operation=true;
@@ -3557,8 +3557,18 @@ async function onlineCatalogData(kind, manifest) {
 }
 function onlineConnection() {
  if (!onlineContext.connection) onlineContext.connection=new Promise((resolve,reject)=>{
-  const request=indexedDB.open('dgp.online.v1:'+onlineRoot().pathname,1);
-  request.onupgradeneeded=()=>request.result.createObjectStore('records');
+  const request=indexedDB.open('dgp.online.v1:'+onlineRoot().pathname,2);
+  request.onupgradeneeded=event=>{
+   if(event.oldVersion===0){request.result.createObjectStore('records');return;}
+   // Retire the previous shared register and its outbox together. Keep local catalogues and settings.
+   const records=request.transaction.objectStore('records'),read=records.get('state');
+   read.onsuccess=()=>{
+    const state=read.result;
+    if(state){state.cases=[];state.runs=[];state.version++;records.put(state,'state');}
+   };
+   records.delete(archiveRecordKey);
+   records.delete(registryRejectionKey);
+  };
   request.onerror=()=>reject(Error('Браузер не открыл IndexedDB. Разрешите сайту сохранять данные и обновите страницу.'));
   request.onblocked=()=>reject(Error('Закройте остальные вкладки с реестром и обновите страницу.'));
   request.onsuccess=()=>{
@@ -3623,28 +3633,10 @@ function onlineSourceState(s,manifest,t) {
  s.exampleCatalogId=manifest.datasetRevision.startsWith('shared-v1:')?'shared':'v8-original';
  s.sourceRevision=manifest.datasetRevision;
 }
-function onlineArchiveSeeds(s,manifest) {
- const added=[],known=new Set(s.cases.map(c=>c._registrySeed||c.exampleId)), t=onlineClock();
- for (const source of manifest.cases) {
-  if (known.has(source.exampleId)) continue;
-  const primary=manifest.archiveEvents.find(event=>event.exampleId===source.exampleId && !event.duplicateOf);
-  const eventTime=primary && Date.parse(primary.registeredAt);
-  if (primary) onlineCheck(Number.isFinite(eventTime),'Проверьте время архивной регистрации.');
-  const record={...source,sourceNumber:primary?.number??source.sourceNumber??null,
-   sourceReceived:primary?.registeredAt??null};
-  const proposed=source.num??(record.sourceNumber?100+Number(record.sourceNumber):undefined);
-  const num=Number.isSafeInteger(proposed) && proposed>0 && !s.cases.some(c=>c.num===proposed)
-   ?proposed:onlineNextNum(s);
-  const c=onlineExampleCase(record,num,primary?Math.floor(eventTime/1000):t);
-  s.cases.push(c);added.push(c);known.add(source.exampleId);
- }
- return added;
-}
 function onlineReady(manifest) {
  if(onlineContext.readyRevision!==manifest.datasetRevision){onlineContext.ready=null;onlineContext.readyRevision=manifest.datasetRevision}
  if (!onlineContext.ready) onlineContext.ready=(async()=>{
-  const current=s=>s?.schema===2 && s.manualRegistryFields===true && s.sourceRevision===manifest.datasetRevision &&
-   manifest.cases.every(source=>s.cases.some(c=>(c._registrySeed||c.exampleId)===source.exampleId));
+  const current=s=>s?.schema===2 && s.manualRegistryFields===true && s.sourceRevision===manifest.datasetRevision;
   if (await onlineTransaction(['state'],false,({state})=>current(state))) return;
   await onlineTransaction(['state'],true,({state},store)=>{
    if (current(state)) return;
@@ -3672,8 +3664,6 @@ function onlineReady(manifest) {
     }
     s.manualRegistryFields=true;
    }
-   const added=onlineArchiveSeeds(s,manifest);
-   if (added.length) onlineRun(s,added,0,'Загрузка опубликованного реестра',t);
    s.schema=2;s.version++;
    store.put(s,'state');
   });
@@ -3926,10 +3916,6 @@ function onlineCreateCase(s,actor,body) {
 function onlineNextNum(s) {
  s.lastNum=s.cases.reduce((highest,c)=>Math.max(highest,c.num),s.lastNum||0)+1;
  return s.lastNum;
-}
-function onlineSynchronize(s,manifest,actor) {
- const t=onlineClock(),added=onlineArchiveSeeds(s,manifest);
- return onlineRun(s,added,manifest.cases.length-added.length,actor,t);
 }
 // The public projection and its write capability never enter the local case object.
 const staffAppKey='dgp.role.v1:'+location.pathname.replace(/index\.html$/,'');
@@ -4264,7 +4250,7 @@ function refreshRegistry(manifest,force=false){
  const task=(async()=>{
   const rows=[],cursors=new Set();let cursor='';
   do{
-   const url=new URL('/api/registry',window.DGP_ARCHIVE_ORIGIN);
+   const url=new URL('/api/registry?generation=2',window.DGP_ARCHIVE_ORIGIN);
    if(cursor)url.searchParams.set('cursor',cursor);
    const res=await fetch(url,{headers:{Authorization:'Bearer '+token},cache:'no-store',credentials:'omit',
     referrerPolicy:'no-referrer',redirect:'error',signal:AbortSignal.timeout(20000)});
@@ -4318,7 +4304,7 @@ async function archiveSendInspection(entry){
  let ack=null,err=null;
  try{
   const body=JSON.stringify({base:w.base,writer:w.writer,sequence:entry.revision,proof:entry.token,check:entry.check,snapshot:w.snapshot});
-  const response=await fetch(new URL('/api/registry/'+entry.id,window.DGP_ARCHIVE_ORIGIN),{
+  const response=await fetch(new URL('/api/registry/'+entry.id+'?generation=2',window.DGP_ARCHIVE_ORIGIN),{
    method:'PUT',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal,
    headers:{Authorization:'Bearer '+who.token,'Content-Type':'application/json'},body,keepalive:new Blob([body]).size<58000});
   const data=await response.json();
@@ -4629,7 +4615,6 @@ async function runOnlineApi(path, body) {
     onlineCheck(!s.resources.some(name=>keyOf(name)===keyOf(value)),'Ресурс уже существует.',409);
     s.resources.push(value);break;
    }
-   case '/sync':run=onlineSynchronize(s,manifest,actor);break;
 
    case '/examples/materials': {
     const material=manifest.materials?.find(item=>item.shortName===body.shortName && item.reserve);
@@ -5060,11 +5045,12 @@ async function renderSharedResults() {
     return;
   }
   el.innerHTML='<div class="pagehead"><div><h1>Общий архив проверок</h1><p>Откройте проверку, чтобы посмотреть её этап, результат и сверку участков. Ссылку на карточку можно отправить коллегам.</p></div></div>'+
-    '<section class="surface panel"><div class="flex titleline"><h2>Новые проверки</h2><button class="btn" data-reload>Обновить</button></div>'+
+    '<section class="surface panel"><div class="flex titleline"><h2>Проверки рабочего реестра</h2><button class="btn" data-reload>Обновить</button></div>'+
     '<div data-queue aria-live="polite"></div><div data-check-list></div><p data-message role="status">Загрузка проверок…</p><button hidden class="btn" data-more>Показать ещё</button></section>'+
+    '<details class="surface details"><summary>Учебные материалы предыдущих версий'+icon('down')+'</summary>'+
     '<section class="surface panel history-panel"><h2><a href="#shared/video">Проверки 18 декабря 2026</a></h2><p>Два завершённых дела, одно выпущенное заключение и действия сотрудников по записи предыдущей версии.</p><a class="btn" href="#shared/video">Посмотреть дела</a></section>'+
     '<div data-seeds><p>Загрузка исходных сверок…</p></div>'+
-    '<section class="surface panel"><a href="#shared/legacy">Ранее опубликованные записи GitHub</a></section>';
+    '<section class="surface panel"><a href="#shared/legacy">Ранее опубликованные записи GitHub</a></section></details>';
   const list=el.querySelector('[data-check-list]'), msg=el.querySelector('[data-message]'), more=el.querySelector('[data-more]'),
     reload=el.querySelector('[data-reload]'), queue=el.querySelector('[data-queue]'), seeds=el.querySelector('[data-seeds]');
   const drawQueue=()=>{queue.innerHTML=archiveQueueList()};
@@ -5513,7 +5499,7 @@ async function intakeRequest(path,method='GET',body){
  const token=staffNow()?.token;if(!token)throw Error('Для работы с файлами войдите в систему.');
  const headers={Authorization:'Bearer '+token};
  if(body)headers['Content-Type']=typeof body==='string'?'application/json':'application/octet-stream';
- const result=await fetch(new URL('/api/application-packages/'+path,window.DGP_ARCHIVE_ORIGIN),{method,body,headers,cache:'no-store',credentials:'omit'});
+ const result=await fetch(new URL('/api/application-packages/'+path+'?generation=2',window.DGP_ARCHIVE_ORIGIN),{method,body,headers,cache:'no-store',credentials:'omit'});
  if(!result.ok){let msg;try{msg=(await result.json()).error}catch{}throw Error(msg||'Не удалось получить подтверждение от хранилища файлов.');}
  return result;
 }
@@ -5554,7 +5540,7 @@ function intakeFileSet(entries,allowRepeatedPaths=false){
 async function intakeXml(blob,validateSyntax=false){
  onlineCheck(blob.size<=intakeLimit,intakeSizeRule);
  if(blob.size>8*1024*1024){
-  const worker=new Worker(new URL('assets/application-xml-worker.js',onlineRoot()));
+  const worker=new Worker(new URL('assets/application-xml-worker.js?schema=service-number',onlineRoot()));
   try{return await new Promise((resolve,reject)=>{
    worker.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data.result);
    worker.onerror=()=>reject(Error('Не удалось открыть обработчик XML. Обновите страницу и повторите загрузку.'));
@@ -5568,9 +5554,10 @@ async function intakeXml(blob,validateSyntax=false){
  if(/<!DOCTYPE\s/i.test(xml))throw Error('XML с внешним описанием документа не поддерживается.');
  const doc=new DOMParser().parseFromString(xml,'application/xml'),root=doc.documentElement;
  if(validateSyntax)onlineCheck(root&&root.localName!=='parsererror'&&!root.getElementsByTagNameNS('*','parsererror').length,'Не удалось прочитать XML. Проверьте формат исходного файла заявки.');
- if(!root||root.localName!=='ServiceApplication')return null;
- const value=key=>([...root.children].find(n=>n.localName===key)||root.getElementsByTagNameNS('*',key)[0])?.textContent?.trim()||'';
+ if(!root||root.localName==='parsererror')return null;
+ const value=key=>(root.localName===key?root:[...root.children].find(n=>n.localName===key)||root.getElementsByTagNameNS('*',key)[0])?.textContent?.trim()||'';
  const serviceNumber=value('ServiceNumber');
+ if(!serviceNumber)return null;
  onlineCheck(serviceNumber.length<=320,'Слишком длинное значение ServiceNumber.');
  const cads=new Set();
  for(const tag of ['object_number','address_mark','CadastralNumber','cadastral_number','cadnumber']){
@@ -5636,14 +5623,14 @@ async function intakePack(entries,compression='STORE'){
 async function intakeAttachFiles(files,existingPackageId='',expectedServiceNumber='',baseArchive=null,verifyNumber=null,readXml=blob=>intakeXml(blob,true)){
  const selected=Array.from(files,file=>{
   const path=intakePath(file.webkitRelativePath||file.name);
-  onlineCheck(/\.(xml|pdf)$/i.test(path),'Выберите XML заявки и приложения в формате PDF.');
+  onlineCheck(/\.(xml|pdf)$/i.test(path),'Можно прикрепить PDF и, при наличии, XML заявки.');
   return {path,size:file.size,read:async()=>file};
  });
  intakeCheckApplicationSize(selected);
  intakeFileSet(selected,true);
  const savedArchive=existingPackageId?await (await intakeRequest('files/'+existingPackageId)).blob():baseArchive;
  const saved=savedArchive?await intakeOpenZip(savedArchive):[];
- const byPath=new Map(saved.map(entry=>[entry.path,entry]));
+ const byPath=new Map(saved.map(entry=>[entry.path,entry])), selectedXml=new Set();
  for(const entry of selected){
   let prior=byPath.get(entry.path);
   // A file picker gives only basenames, even when the original ZIP stored the file in a subfolder.
@@ -5652,6 +5639,7 @@ async function intakeAttachFiles(files,existingPackageId='',expectedServiceNumbe
    onlineCheck(matches.length<=1,'В сохранённом комплекте несколько файлов с именем «'+entry.path+'». Выберите для нового приложения другое имя.');
    prior=matches[0];
   }
+  if(/\.xml$/i.test(entry.path))selectedXml.add(prior?.path||entry.path);
   if(prior){
    let same=prior.size===entry.size;
    if(same){
@@ -5670,14 +5658,17 @@ async function intakeAttachFiles(files,existingPackageId='',expectedServiceNumbe
  for(const entry of entries.filter(item=>/\.xml$/i.test(item.path))){
   onlineCheck(entry.size<=intakeLimit,intakeSizeRule);
   const attrs=await readXml(await entry.read());
-  if(!attrs)continue;
+  if(!attrs){
+   onlineCheck(!selectedXml.has(entry.path),'В приложенном XML отсутствует заполненное поле ServiceNumber. Проверьте XML заявки.');
+   continue;
+  }
   onlineCheck(!expectedServiceNumber||attrs.serviceNumber===expectedServiceNumber,'Номер заявки на mos.ru в XML не совпадает с номером в карточке. Выберите XML этой заявки.');
-  onlineCheck(!application,'Найдены несколько XML заявок (ServiceApplication). Выберите один XML заявки и её приложения.');
+  onlineCheck(!application,'Выбрано несколько XML с полем ServiceNumber. Для одной заявки приложите один XML с номером и PDF-приложения.');
   const branch=entry.path.match(/(?:^|\/)(ТС|ВС|ВО|ЭС)(?=\/|_)/i)?.[1]?.toUpperCase()||attrs.branch;
   application={serviceNumber:attrs.serviceNumber,applicationDate:attrs.applicationDate,cads:attrs.cads,resource:intakeBranches[branch]||''};
  }
- onlineCheck(application,'Выберите исходный XML заявки с корневым элементом ServiceApplication вместе с её приложениями.');
- if(verifyNumber)await verifyNumber(application.serviceNumber);
+ const serviceNumber=application?.serviceNumber||expectedServiceNumber;
+ if(serviceNumber && verifyNumber)await verifyNumber(serviceNumber);
  let packageId=existingPackageId;
  if(!packageId||entries.length!==saved.length){
   let zip=savedArchive;
@@ -5689,7 +5680,7 @@ async function intakeAttachFiles(files,existingPackageId='',expectedServiceNumbe
   await intakeUpload({zip,...parts});
   packageId=parts.id;
  }
- return {...application,packageId};
+ return {...application,serviceNumber,packageId};
 }
 async function intakeReadEntries(entries,outerName,zipBlob,depth,onBundle){
  intakeFileSet(entries);
@@ -5718,7 +5709,7 @@ async function intakeReadEntries(entries,outerName,zipBlob,depth,onBundle){
   return;
  }
  const inner=entries.filter(e=>/\.(?:zip|7z)$/i.test(e.path));
- onlineCheck(inner.length&&depth<3,'Не найден XML заявки с корневым элементом ServiceApplication. '+outerName);
+ onlineCheck(inner.length&&depth<3,'Не найден XML заявки с заполненным полем ServiceNumber. '+outerName);
  for(const item of inner)await intakeReadContainer(await item.read(),outerName+'/'+item.path,depth+1,onBundle);
 }
 async function intakeReadContainer(blob,name,depth,onBundle,inspectContainer,keep){
@@ -5872,7 +5863,7 @@ function attachmentPicker(hasPackage=false){
  return `<div class="stack"><div class="actpair"><button type="button" class="btn" data-attach-pick aria-describedby="attachFileHelp">${icon('folder',17)}Прикрепить файлы заявки</button>
  <span hidden><button type="button" class="btn plain" data-attach-clear>Очистить выбор</button></span></div>
  <input type="file" accept=".xml,.pdf" multiple hidden data-attach-input aria-label="XML и PDF заявки">
- <small id="attachFileHelp" class="muted">${hasPackage?'Можно добавить PDF к сохранённому комплекту заявки.':'Выберите XML заявки и её PDF-приложения.'} Файлы можно выбрать сразу или за несколько раз. ${intakeSizeRule}</small>
+ <small id="attachFileHelp" class="muted">XML необязателен. Можно прикрепить только PDF. ${hasPackage?'Выбранные файлы дополнят сохранённый комплект.':'Если приложен XML, входящий номер берётся из поля ServiceNumber.'} Файлы можно выбрать сразу или за несколько раз. ${intakeSizeRule}</small>
  <div data-attach-selected aria-live="polite"></div></div>`;
 }
 function bindAttachmentForm(form,save,selectionChanged){
@@ -5939,7 +5930,7 @@ function attachFilesToCase(num){
   onlineCheck(c&&canAttachCase(c),'Нет прав на изменение этой заявки.');
   const rev=c.rev,previousPackageId=intakePackage(c);
   const publishedBase=previousPackageId?null:await intakePublishedBase(c);
-  const uploaded=await intakeAttachFiles(files,previousPackageId,intakeServiceNumber(c),publishedBase,number=>intakeVerifyNumber(number,c));
+  const uploaded=await intakeAttachFiles(files,previousPackageId,applicationNumber(c).trim(),publishedBase,number=>intakeVerifyNumber(number,c));
   const intake={packageId:uploaded.packageId,serviceNumber:uploaded.serviceNumber,applicationDate:uploaded.applicationDate};
   message.textContent='Сохраняем привязку к заявке № '+c.number+'…';
   let response;
@@ -6722,7 +6713,7 @@ function v8NewCase(){
  modal('Добавить заявку',`<form id="v8NewCase" class="stack"><label class="field"><span>Ресурс <b aria-hidden="true">*</b></span><select name="resource" required>${opt(db.resources,'','Выберите ресурс')}</select></label><label class="field"><span>Объект <b aria-hidden="true">*</b></span><input name="object" required maxlength="320" placeholder="Наименование объекта"></label>${caseNumberControl('new-case-service-number','name="serviceNumber"','')}<label class="field">Кадастровые номера (необязательно)<textarea name="cads" rows="2" placeholder="По одному номеру в строке"></textarea></label>${isOnlineWorkspace()?attachmentPicker():''}<p role="status"></p><p class="accessError" role="alert"></p></form>`,button('Отмена','dismiss')+'<button type="submit" form="v8NewCase" class="btn primary">Добавить заявку</button>');
  const form=$('#v8NewCase');
  const numberField=form.elements.serviceNumber, parsedXml=new WeakMap();
- let currentSelection,autoNumber='',preparedSelection,uploaded,verifiedNumber;
+ let currentSelection,autoNumber='',preparedSelection,preparedNumber,uploaded,verifiedNumber;
  numberField.oninput=()=>{autoNumber=''};
  function readXml(file){
   if(!parsedXml.has(file))parsedXml.set(file,intakeXml(file,true).catch(err=>{parsedXml.delete(file);throw err}));
@@ -6751,9 +6742,9 @@ function v8NewCase(){
   const manual=data.serviceNumber.trim();
   const body={...data,object:data.object.trim(),serviceNumber:manual,incoming:manual,requestId:id,cads};
   if(files.length){
-   if(files!==preparedSelection){
+   if(files!==preparedSelection || manual!==preparedNumber){
     uploaded=await intakeAttachFiles(files,'',manual,null,intakeVerifyNumber,readXml);
-    preparedSelection=files;
+    preparedSelection=files;preparedNumber=manual;
    }
    onlineCheck(!manual||manual===uploaded.serviceNumber,'Введённый ServiceNumber отличается от номера в XML. Проверьте номер или выберите другой файл.');
    body.serviceNumber=body.incoming=uploaded.serviceNumber;
@@ -6815,11 +6806,11 @@ async function startOnlineExample(id){
  }
  await updateCase(c,'take');go('case/'+c.uid);
 }
-async function syncOnlineExamples(){
+async function syncOnlineRegistry(){
  operation=true;
  try{
-  const {state,run}=await api('/sync',{});useState(state);await loadCatalog();draw();
-  modal('Актуализация реестра',pairs([['Доступно учебных заявок',onlineExamplesData.applications.length],['Добавлено',run.added],['Уже в реестре',run.existing]])+'<p>Статусы и результаты уже зарегистрированных заявок сохранены.</p>','<a class="btn" href="#journal">Журнал актуализаций</a>'+button('Закрыть','dismiss','','primary'));
+  await refreshRegistry(await onlineManifest(),true);
+  useState(await api('/state'));draw();toast('Реестр обновлён с сервера.');
  }finally{operation=false}
 }
 function onlineNoticeRow(c){
