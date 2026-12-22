@@ -3557,11 +3557,23 @@ async function onlineCatalogData(kind, manifest) {
 }
 function onlineConnection() {
  if (!onlineContext.connection) onlineContext.connection=new Promise((resolve,reject)=>{
-  const request=indexedDB.open('dgp.online.v1:'+onlineRoot().pathname,2);
+  const request=indexedDB.open('dgp.online.v1:'+onlineRoot().pathname,3);
   request.onupgradeneeded=event=>{
    if(event.oldVersion===0){request.result.createObjectStore('records');return;}
+   const records=request.transaction.objectStore('records');
+   if(event.oldVersion===2){
+    // A rejected duplicate is only an old import receipt. Keep recoverable edits on existing cards.
+    const rejected=records.get(registryRejectionKey);
+    rejected.onsuccess=()=>{
+     const log=rejected.result;
+     if(!log)return;
+     for(const [id,entry] of Object.entries(log))if(entry.code==='duplicate_service_number')delete log[id];
+     records.put(log,registryRejectionKey);
+    };
+    return;
+   }
    // Retire the previous shared register and its outbox together. Keep local catalogues and settings.
-   const records=request.transaction.objectStore('records'),read=records.get('state');
+   const read=records.get('state');
    read.onsuccess=()=>{
     const state=read.result;
     if(state){state.cases=[];state.runs=[];state.version++;records.put(state,'state');}
@@ -4179,7 +4191,7 @@ function registryHistoricSnapshot(row,source) {
  if(check.workflow && routes.includes(check.workflow))c.route=check.workflow;
  return c;
 }
-function mergeRegistry(rows,manifest,values,store) {
+function mergeRegistry(rows,manifest,values,store,acknowledgedBeforeRead) {
  const s=values.state,entries=values[archiveRecordKey]||{};
  if(!s)return;
  const ids=new Map(Object.values(entries).map(e=>[e.id,e])),seen=new Set(rows.map(r=>r.id));
@@ -4229,7 +4241,9 @@ function mergeRegistry(rows,manifest,values,store) {
    changed=true;return false;
   }
   if(!e || seen.has(e.id) || !e.work?.base || e.savedRevision<e.revision)return true;
-  if(!byService.has(c.serviceNumber?.trim().toLowerCase()) && !(seeded.has(c.exampleId)&&seeds.get(c.exampleId)?.num===e.check?.localNumber))return true;
+  // Only discard an absent cached case if its acknowledgement predates this full server read.
+  const retired=acknowledgedBeforeRead?.has(e.id) && acknowledgedBeforeRead.get(e.id)===e.revision;
+  if(!retired && !byService.has(c.serviceNumber?.trim().toLowerCase()) && !(seeded.has(c.exampleId)&&seeds.get(c.exampleId)?.num===e.check?.localNumber))return true;
   delete entries[c.num];archiveCache.delete(c.num);changed=true;return false;
  });
  if(changed){
@@ -4246,8 +4260,12 @@ function refreshRegistry(manifest,force=false){
  onlineCheck(token,'Для просмотра реестра войдите в систему.',401);
  if(registryPull&&registryPullToken===token)return registryPull;
  if(!force && registryPullToken===token && Date.now()-registryReadAt<850)return Promise.resolve();
+ if(registryPullToken!==token)registryReadAt=0;
  registryPullToken=token;
  const task=(async()=>{
+  const acknowledged=(!registryReadAt || force)?await onlineTransaction([archiveRecordKey],false,values=>
+   new Map(Object.values(values[archiveRecordKey]||{}).filter(e=>e.work?.base>0 && e.savedRevision===e.revision)
+    .map(e=>[e.id,e.revision]))):null;
   const rows=[],cursors=new Set();let cursor='';
   do{
    const url=new URL('/api/registry?generation=2',window.DGP_ARCHIVE_ORIGIN);
@@ -4265,7 +4283,7 @@ function refreshRegistry(manifest,force=false){
    onlineCheck(!cursor||!cursors.has(cursor),'Сервер повторил страницу реестра. Повторите подключение.');cursors.add(cursor);
   }while(cursor);
   onlineCheck(staffNow()?.token===token,'Сеанс изменился. Откройте реестр повторно.',401);
-  await onlineTransaction(['state',archiveRecordKey],true,(values,store)=>mergeRegistry(rows,manifest,values,store));
+  await onlineTransaction(['state',archiveRecordKey],true,(values,store)=>mergeRegistry(rows,manifest,values,store,acknowledged));
   registryReadAt=Date.now();
  })();
  registryPull=task;

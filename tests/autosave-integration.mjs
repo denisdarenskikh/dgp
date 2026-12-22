@@ -64,7 +64,7 @@ const packageCtx=createContext({crypto,TextEncoder,Blob,Uint8Array,DataView,Arra
   intakeRequest:async(path,method,body)=>{
     const headers={Authorization:'Bearer '+packageUploadToken,'Content-Type':typeof body==='string'?'application/json':'application/octet-stream',
        'Content-Length':String(typeof body==='string'?Buffer.byteLength(body):body.size)};
-    const res=await worker.fetch(new Request('https://isolated.example/api/application-packages/'+path,{method,headers,body}),fx.env);
+    const res=await worker.fetch(new Request('https://isolated.example/api/application-packages/'+path+'?generation=2',{method,headers,body}),fx.env);
     assert.ok(res.ok,'Package upload: '+res.status);return res;
   }
 });
@@ -381,3 +381,62 @@ noNumber.input.value='MANUAL-2026';
 await assert.rejects(noNumber.submit([new File(['<Application/>'],'application.xml')]),/ServiceNumber/);
 assert.equal(fx.db.prepare('SELECT count(*) AS n FROM dgp_registry').get().n,beforeInvalid);
 console.log('PASS PDF-only with manual or pending number, observer download, duplicates, and rejection of XML lacking ServiceNumber.');
+
+// Bulk import has two pickers. Drive their common submit handler with a real ZIP
+// and a webkitdirectory selection; only the file picker DOM is simulated.
+const {createRequire}=await import('node:module');
+const Zip=createRequire(import.meta.url)('../assets/vendor/jszip-3.10.1.min.js');
+const sax=createRequire(import.meta.url)('../assets/vendor/sax-1.6.1.js');
+const xmlWorker=readFileSync(new URL('../assets/application-xml-worker.js',import.meta.url),'utf8');
+async function parseXmlFile(blob){
+  let reply;
+  const self={postMessage:data=>{reply=data}};
+  runInContext(xmlWorker,createContext({self,importScripts:()=>{},sax,TextDecoder,Uint8Array}));
+  await self.onmessage({data:{blob,serviceCodes:{}}});
+  if(reply.error)throw Error(reply.error);
+  return reply.result;
+}
+async function importFromPicker(files,folder){
+  let toastMessage='';
+  const info={textContent:''},submit={},form={elements:{resource:{value:resource}},querySelector:()=>submit};
+  const widgets={'#intakeForm':form,'#intakeProgress':info,
+    '#intakeInput':{files:folder?[]:files},'#intakeFolder':{files:folder?files:[]}};
+  const ctx=createContext({...bulkOperator.ctx,operation:false,archiveMutations:0,db:{resources:[resource]},
+    ArrayBuffer,Uint8Array,TextDecoder,canEdit:()=>true,modal:()=>{},opt:()=>'',staffHasAdmin:()=>false,$:s=>widgets[s],
+    dlg:{addEventListener(){},removeEventListener(){},querySelector:()=>null,close(){}},
+    go(){},draw(){},toast:msg=>{toastMessage=msg},useState(){},api:bulkOperator.api,
+    intakeParts:packageCtx.intakeParts,intakeUpload:packageCtx.intakeUpload,intakeXml:parseXmlFile,
+    schemeZipLibrary:async()=>Zip,intakePack:packageCtx.intakeStoreLargeZip,archiveFlush:async()=>{}});
+  runInContext(between('const intakeChunkSize=','async function intakeExampleMap(')+
+    ['staffFetch','intakePath','intakeFileSet','intakeOpenZip','intakeReadEntries','intakeReadContainer','intakeOpenForm'].map(getFn).join('\n'),ctx);
+  ctx.intakeOpenForm();await form.onsubmit({preventDefault(){}});
+  return toastMessage||info.textContent;
+}
+// This fixture represents a cleared live register with stale private example metadata.
+fx.db.exec(`DELETE FROM dgp_registry_inactive;
+ DELETE FROM dgp_registry_service_numbers; DELETE FROM dgp_registry; DELETE FROM dgp_checks;
+ INSERT OR IGNORE INTO dgp_registry_initializations(version) VALUES(2),(3)`);
+const bulkOperator=tab(freshSession),bulkObserver=tab(obs);
+assert.equal((await bulkObserver.read()).length,0);
+const exampleIds=['archive-ws-01','archive-ws-02','archive-dr-03','archive-dr-04','archive-el-05',
+  'archive-el-06','archive-ht-07','archive-ht-08','archive-ht-09'];
+const oldNumbers=exampleIds.map((_,i)=>'BULK-RETIRED-'+(i+1));
+fx.env.DGP_EXAMPLE_SERVICE_NUMBERS=JSON.stringify(Object.fromEntries(exampleIds.map((id,i)=>[id,oldNumbers[i]])));
+const xmlFor=n=>'<Envelope><Request><ServiceNumber>'+n+'</ServiceNumber></Request></Envelope>';
+const bulkZip=new Zip();
+for(const number of oldNumbers.slice(0,8)){
+  bulkZip.file(number+'/request.xml',xmlFor(number));
+  bulkZip.file(number+'/contract.pdf','%PDF fixture');
+}
+const uploadedZip=new File([await bulkZip.generateAsync({type:'nodebuffer'})],'export.zip');
+assert.equal(await importFromPicker([uploadedZip],false),'Добавлено заявок: 8');
+const allDuplicates=await importFromPicker([uploadedZip],false);
+assert.match(allDuplicates,/уже есть заявки/);
+for(const number of oldNumbers.slice(0,8))assert.ok(allDuplicates.includes(number),number);
+
+const fromFolder=new File([xmlFor(oldNumbers[8])],'request.xml');
+Object.defineProperty(fromFolder,'webkitRelativePath',{value:'another-package/request.xml'});
+assert.equal(await importFromPicker([fromFolder],true),'Добавлено заявок: 1');
+assert.match(await importFromPicker([fromFolder],true),new RegExp(oldNumbers[8]+'.*уже есть в Реестре'));
+assert.deepEqual((await bulkObserver.read()).map(c=>c.serviceNumber).sort(),oldNumbers.slice().sort());
+console.log('PASS bulk ZIP (eight applications) and folder: stale example metadata does not claim numbers; all accepted once, repeats blocked and original cards visible to observer.');

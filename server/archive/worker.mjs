@@ -1034,7 +1034,9 @@ function registrySeed(check) {
 // copies of the same initial example. Retain every archive entry and publish one working
 // record per original example. A closed result takes priority over an idle seed copy.
 async function prepareRegistry(db,env) {
-  if(await db.prepare('SELECT version FROM dgp_registry_initializations WHERE version=1').first())return;
+  const initialized=await db.prepare('SELECT version FROM dgp_registry_initializations WHERE version IN (1,4) ORDER BY version DESC LIMIT 1').first();
+  if(initialized?.version===4)return;
+  if(initialized){await cleanHistoricalNumberClaims(db);return;}
   const catalog=env?.BUCKET?await env.BUCKET.get(examplePackageKey):null;
   const exampleNumbers=new Map(exampleServiceNumbers(env||{},catalog?(await catalog.json()).items:[])
     .map(x=>[x.exampleId,x.serviceNumber?.trim()||null]));
@@ -1090,6 +1092,7 @@ async function prepareRegistry(db,env) {
       SELECT service,coalesce('seed/'||seed,record_id) FROM known WHERE service IS NOT NULL AND
         NOT EXISTS(SELECT 1 FROM dgp_registry_initializations WHERE version=1)`).bind(...parameters),
     db.prepare('INSERT OR IGNORE INTO dgp_registry_initializations(version) VALUES(1)')]);
+  await cleanHistoricalNumberClaims(db);
 }
 
 async function listRegistry(db,params) {
@@ -1205,18 +1208,20 @@ async function saveInspection(request,db,env,who,id,shared=false) {
   let row=await lookup();
   // Old manual clients stored the operator-entered reference only in incoming.
   const numberOf=s=>(s?.serviceNumber?.trim()||(body.check.source==='manual'?s?.incoming?.trim():'')||'');
-  const serviceNumber=numberOf(body.snapshot);
+  let serviceNumber=numberOf(body.snapshot);
   if(!row){
     if(body.base!==0)mismatch();
     await requireCaseEditor(db,who,body.snapshot.employee);
     await validatePackageLink(db,env.BUCKET,who,null,body.snapshot);
-    if(serviceNumber)await assertServiceNumberAvailable(db,env,{serviceNumber,id,seed});
+    const original=seed?(await storedExampleNumbers(env)).find(x=>x.exampleId===seed)?.serviceNumber?.trim():'';
+    if(!serviceNumber)serviceNumber=original||'';
+    if(serviceNumber)await assertServiceNumberAvailable(db,env,{serviceNumber,id,seed,original});
     const insert=db.prepare(`INSERT INTO dgp_checks
       (id,edit_hash,revision,created_at,updated_at,payload,work_owner,work_version,work_snapshot,work_writer,work_sequence,work_open)
       VALUES (?,?,1,?,?,?,?,1,?,?,?,?) ON CONFLICT(id) DO NOTHING`)
       .bind(id,proof,stamp,stamp,projection,owner,snapshot,writer,body.sequence,open);
     await registryBatch(db,[insert,registerInspection(db,id,body.check),
-      ...(serviceNumber?[serviceNumberClaim(db,id,serviceNumber)]:[])],seed);
+      ...(serviceNumber?[clearUnusedNumber(db,serviceNumber),serviceNumberClaim(db,id,serviceNumber,original)]:[])],seed);
     row=await lookup();
   }
   if(!row)mismatch();
@@ -1257,7 +1262,8 @@ async function saveInspection(request,db,env,who,id,shared=false) {
   }
   const saveIndex=statements.length;
   statements.push(save);
-  if(newService)statements.push(serviceNumberClaim(db,id,serviceNumber));
+  if(newService)statements.push(clearUnusedNumber(db,serviceNumber),serviceNumberClaim(db,id,serviceNumber));
+  else if(!serviceNumber && numberOf(previous))statements.push(clearUnusedNumber(db,numberOf(previous)));
   const result=await registryBatch(db,statements,seed);
   if(result[saveIndex].results.length)return ack({...row,work_version:result[saveIndex].results[0].work_version});
   row=await lookup();
@@ -1353,66 +1359,80 @@ function duplicateServiceNumber(number='') {
 }
 const registryServiceExpression=`coalesce(nullif(trim(json_extract(c.work_snapshot,'$.serviceNumber')),''),
   CASE WHEN json_extract(c.payload,'$.source')='manual' THEN nullif(trim(json_extract(c.work_snapshot,'$.incoming')),'') END)`;
-function serviceNumberClaim(db,id,number) {
- // Included in the very same D1 batch as INSERT/UPDATE of the canonical case.
- // Conditional selection also protects failed optimistic writes from reserving a number.
- return db.prepare(`INSERT INTO dgp_registry_service_numbers(service_number,record_id)
-   SELECT ${registryServiceExpression},coalesce('seed/' || r.seed,c.id)
-   FROM dgp_checks c JOIN dgp_registry r ON r.record_id=c.id
-   WHERE c.id=? AND ${registryServiceExpression} COLLATE NOCASE=?
-     AND NOT EXISTS(SELECT 1 FROM dgp_registry_inactive i WHERE i.record_id=c.id)
-   ON CONFLICT(record_id) DO UPDATE SET service_number=excluded.service_number`).bind(id,number.trim());
+// The lock table also contains legacy seed/<exampleId> owners. A lock can only
+// belong to a card in the active register, never to an upload or a template alone.
+const unusedNumberSql=`DELETE FROM dgp_registry_service_numbers AS n
+ WHERE NOT EXISTS(SELECT 1 FROM dgp_registry r JOIN dgp_checks c ON c.id=r.record_id
+   WHERE (r.record_id=n.record_id OR 'seed/'||r.seed=n.record_id)
+   AND (${registryServiceExpression} COLLATE NOCASE=n.service_number OR r.seed IS NOT NULL AND ${registryServiceExpression} IS NULL)
+   AND NOT EXISTS(SELECT 1 FROM dgp_registry_inactive i WHERE i.record_id=r.record_id))`;
+function clearUnusedNumber(db,number) {
+ return db.prepare(unusedNumberSql+' AND n.service_number=?').bind(number);
 }
-async function assertServiceNumberAvailable(db,env,{serviceNumber,id='',seed=null}) {
+async function cleanHistoricalNumberClaims(db) {
+ await db.batch([db.prepare(unusedNumberSql),
+  db.prepare('INSERT OR IGNORE INTO dgp_registry_initializations(version) VALUES(4)')]);
+}
+async function storedExampleNumbers(env) {
+ const originals=env?.BUCKET?await env.BUCKET.get(examplePackageKey):null;
+ return exampleServiceNumbers(env||{},originals?(await originals.json()).items:[]);
+}
+function serviceNumberClaim(db,id,number,original='') {
+ // The same transaction stores the snapshot and obtains the unique number.
+ // A legacy seed may have its number only in the original package catalogue.
+ const value=`coalesce(${registryServiceExpression},CASE WHEN r.seed IS NOT NULL THEN nullif(?,'') END)`;
+ return db.prepare(`INSERT INTO dgp_registry_service_numbers(service_number,record_id)
+   SELECT ?,coalesce('seed/' || r.seed,c.id)
+   FROM dgp_checks c JOIN dgp_registry r ON r.record_id=c.id
+   WHERE c.id=? AND ${value} COLLATE NOCASE=?
+     AND NOT EXISTS(SELECT 1 FROM dgp_registry_inactive i WHERE i.record_id=c.id)
+   ON CONFLICT(record_id) DO UPDATE SET service_number=excluded.service_number`).bind(number,id,original||'',number);
+}
+async function assertServiceNumberAvailable(db,env,{serviceNumber,id='',seed=null,original}) {
  const number=typeof serviceNumber==='string' && serviceNumber.trim();
  if(!number || number.length>320)throw new ApiError(400,'В XML должен быть указан Единый номер обращения (ServiceNumber).');
- if(id){
-  const registered=await db.prepare('SELECT seed FROM dgp_registry WHERE record_id=?').bind(id).first();
-  if(registered)seed=registered.seed;
- }
- const reserved=await db.prepare(`SELECT record_id FROM dgp_registry_service_numbers
-   WHERE service_number=? AND record_id NOT IN (?,?) LIMIT 1`).bind(number,id,seed?'seed/'+seed:'').first();
- if(reserved)throw duplicateServiceNumber(number);
- const exists=await db.prepare(`SELECT r.record_id FROM dgp_checks c JOIN dgp_registry r ON r.record_id=c.id
-   WHERE ${registryServiceExpression} COLLATE NOCASE=? AND c.id<>?
+ const active=await db.prepare(`SELECT r.record_id FROM dgp_registry r JOIN dgp_checks c ON c.id=r.record_id
+   LEFT JOIN dgp_registry_service_numbers n ON n.record_id=coalesce('seed/'||r.seed,c.id) OR n.record_id=c.id
+   WHERE r.record_id<>? AND coalesce(${registryServiceExpression},
+     CASE WHEN r.seed IS NOT NULL THEN n.service_number END) COLLATE NOCASE=?
      AND NOT EXISTS(SELECT 1 FROM dgp_registry_inactive i WHERE i.record_id=c.id) LIMIT 1`)
-   .bind(number,id).first();
- if(exists)throw duplicateServiceNumber(number);
- // Version 8 examples are present in the registry before anyone opens them.
- // Their portal numbers come from the private package catalogue, outside the public distribution.
- if(!env.BUCKET)throw new ApiError(503,'Справочник исходных заявок временно недоступен.');
- const originals=await env.BUCKET.get(examplePackageKey);
- const items=originals?(await originals.json()).items:[];
- const examples=exampleServiceNumbers(env,items);
- const original=seed && examples.find(x=>x.exampleId===seed)?.serviceNumber?.trim();
- if(original && original.toUpperCase()!==number.toUpperCase())throw new ApiError(409,'Единый номер обращения не совпадает с исходным XML этой заявки.');
- for(const other of examples.filter(x=>x.exampleId!==seed && x.serviceNumber?.trim().toUpperCase()===number.toUpperCase())){
-  const inactive=await db.prepare(`SELECT 1 AS marked FROM dgp_registry r JOIN dgp_registry_inactive i ON i.record_id=r.record_id
-    WHERE r.seed=?`).bind(other.exampleId).first();
-  if(!inactive)throw duplicateServiceNumber(number);
- }
+   .bind(id,number).first();
+ if(active)throw duplicateServiceNumber(number);
+ // Older editions could register an example before either its snapshot or its
+ // lock row contained a number. Resolve only such *active* original cards.
+ const legacy=(await db.prepare(`SELECT r.seed FROM dgp_registry r JOIN dgp_checks c ON c.id=r.record_id
+   WHERE r.seed IS NOT NULL AND r.record_id<>? AND ${registryServiceExpression} IS NULL
+     AND NOT EXISTS(SELECT 1 FROM dgp_registry_inactive i WHERE i.record_id=c.id)
+     AND NOT EXISTS(SELECT 1 FROM dgp_registry_service_numbers n WHERE n.record_id IN (c.id,'seed/'||r.seed))`).bind(id).all()).results;
+ if(id && !seed && original===undefined)
+  seed=(await db.prepare('SELECT seed FROM dgp_registry WHERE record_id=?').bind(id).first())?.seed;
+ const examples=legacy.length || seed && original===undefined ? await storedExampleNumbers(env) : [];
+ const expected=original || (seed && examples.find(x=>x.exampleId===seed)?.serviceNumber?.trim());
+ if(expected && expected.toUpperCase()!==number.toUpperCase())throw new ApiError(409,'Единый номер обращения не совпадает с исходным XML этой заявки.');
+ if(legacy.some(r=>examples.some(x=>x.exampleId===r.seed && x.serviceNumber?.trim().toUpperCase()===number.toUpperCase())))
+  throw duplicateServiceNumber(number);
 }
 async function reserveOriginalServiceNumbers(env,items) {
  const db=staffDb(env);
  await prepareRegistry(db,env);
  const claims=[];
  for(const {exampleId,serviceNumber} of items){
-  const record=await db.prepare(`SELECT r.record_id,i.marked_at FROM dgp_registry r
-    LEFT JOIN dgp_registry_inactive i ON i.record_id=r.record_id WHERE r.seed=?`).bind(exampleId).first();
-  if(record?.marked_at)continue;
-  await assertServiceNumberAvailable(db,env,{serviceNumber,id:record?.record_id||'',seed:exampleId});
-  const owner='seed/'+exampleId,number=serviceNumber.trim();
-  // An immutable ZIP always owns this number, including a retry after an interrupted R2 update.
-  claims.push(db.prepare(`INSERT INTO dgp_registry_service_numbers(service_number,record_id)
-    SELECT ?,? WHERE NOT EXISTS(SELECT 1 FROM dgp_registry r JOIN dgp_registry_inactive i ON i.record_id=r.record_id WHERE r.seed=?)
-    ON CONFLICT(record_id) DO NOTHING`).bind(number,owner,exampleId));
+  const record=await db.prepare(`SELECT r.record_id FROM dgp_registry r
+    WHERE r.seed=? AND NOT EXISTS(SELECT 1 FROM dgp_registry_inactive i WHERE i.record_id=r.record_id)`).bind(exampleId).first();
+  if(!record)continue;
+  const number=serviceNumber.trim();
+  await assertServiceNumberAvailable(db,env,{serviceNumber:number,id:record.record_id,seed:exampleId});
+  claims.push(clearUnusedNumber(db,number),db.prepare(`INSERT INTO dgp_registry_service_numbers(service_number,record_id)
+    SELECT ?,'seed/'||r.seed FROM dgp_registry r WHERE r.record_id=? AND r.seed=?
+      AND NOT EXISTS(SELECT 1 FROM dgp_registry_inactive i WHERE i.record_id=r.record_id)
+    ON CONFLICT(record_id) DO NOTHING`).bind(number,record.record_id,exampleId));
  }
  if(claims.length)await db.batch(claims);
  for(const {exampleId,serviceNumber} of items){
-  const saved=await db.prepare(`SELECT (SELECT service_number FROM dgp_registry_service_numbers WHERE record_id=?) AS number,
-    EXISTS(SELECT 1 FROM dgp_registry r JOIN dgp_registry_inactive i ON i.record_id=r.record_id WHERE r.seed=?) AS inactive`)
-    .bind('seed/'+exampleId,exampleId).first();
-  if(!saved.inactive && saved.number?.toUpperCase()!==serviceNumber.trim().toUpperCase())
+  const saved=await db.prepare(`SELECT n.service_number FROM dgp_registry r
+    LEFT JOIN dgp_registry_service_numbers n ON n.record_id='seed/'||r.seed
+    WHERE r.seed=? AND NOT EXISTS(SELECT 1 FROM dgp_registry_inactive i WHERE i.record_id=r.record_id)`).bind(exampleId).first();
+  if(saved && saved.service_number?.toUpperCase()!==serviceNumber.trim().toUpperCase())
     throw new ApiError(409,'Единый номер обращения уже зарегистрирован для этого исходного комплекта.');
  }
 }

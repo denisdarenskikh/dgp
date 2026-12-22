@@ -335,3 +335,17 @@ test('single cadastral number: navigation during an autosave and registration wa
   assert.deepEqual(t.state.cases[0].cads, [firstCad]);
   assert.ok(t.draws.length > 0 && t.draws.every(d => d.saved));
 });
+
+test('a full refresh expires deleted acknowledged cards while retaining pending and concurrently saved work',()=>{
+  const make=(num,revision=3,savedRevision=revision)=>({num,id:'case-'+num,revision,savedRevision,work:{base:2}});
+  const entries={1:make(1),2:make(2,4,3),3:make(3,4),4:make(4)};
+  const cases=Object.values(entries).map(e=>({num:e.num,serviceNumber:'OLD-'+e.num}));
+  const values={state:{cases,version:1,counters:{}},outbox:entries},cache=new Map(cases.map(c=>[c.num,{}]));
+  const context=createContext({archiveRecordKey:'outbox',archiveCache:cache});
+  runInContext(fn('mergeRegistry'),context);
+  const snapshot=new Map([['case-1',3],['case-2',3],['case-3',3]]);
+  context.mergeRegistry([],{cases:[]},values,{put(){}},snapshot);
+  assert.deepEqual(values.state.cases.map(c=>c.num),[2,3,4]);
+  assert.deepEqual(Object.keys(entries),['2','3','4']);
+  assert.equal(cache.has(1),false);
+});

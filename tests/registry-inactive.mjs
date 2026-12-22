@@ -77,11 +77,26 @@ assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM dgp_checks').get().n,2);
 await report(await deactivate(old,1)); // repeat after another card already owns the number
 assert.equal((await canUse(shown)).status,409);
 assert.equal((await save(old)).status,409);
+// A package template, stale lock for a removed example and stale UUID must never
+// occupy a number. Initialise from a deployed pre-fix registry (including marker 1).
+sql.exec("DELETE FROM dgp_registry_initializations WHERE version=4");
+sql.prepare('INSERT INTO dgp_registry_service_numbers VALUES(?,?)').run('PORTAL-SEED-07','seed/archive-ht-07');
+sql.prepare('INSERT INTO dgp_registry_service_numbers VALUES(?,?)').run('ORPHAN-MANUAL',crypto.randomUUID());
+await report(await canUse('PORTAL-SEED-07'));
+assert.equal(sql.prepare("SELECT count(*) AS n FROM dgp_registry_service_numbers WHERE service_number IN ('PORTAL-SEED-07','ORPHAN-MANUAL')").get().n,0);
+assert.equal((await canUse(shown)).status,409);
+const seed=card(107,'','archive-ht-07');
+await report(await save(seed));
+assert.equal(sql.prepare("SELECT service_number FROM dgp_registry_service_numbers WHERE record_id='seed/archive-ht-07'").get().service_number,'PORTAL-SEED-07');
 assert.equal((await canUse('PORTAL-SEED-07')).status,409);
-const seed=card(107,'','archive-ht-07');seed.data.snapshot.serviceNumber='PORTAL-SEED-07';
-await report(await save(seed));await report(await deactivate(seed,1));
+// Even a live card created before the claim index existed still owns its original number.
+sql.prepare("DELETE FROM dgp_registry_service_numbers WHERE record_id='seed/archive-ht-07'").run();
+assert.equal((await canUse('PORTAL-SEED-07')).status,409);
+await report(await deactivate(seed,1));
 await report(await canUse('PORTAL-SEED-07'));
 const reuse=card(237,'PORTAL-SEED-07');reuse.data.snapshot.serviceNumber='PORTAL-SEED-07';
+// A stale inactive claim appearing after the one-time cleanup cannot win against an active save.
+sql.prepare('INSERT INTO dgp_registry_service_numbers VALUES(?,?)').run('PORTAL-SEED-07','seed/archive-ht-07');
 await report(await save(reuse));
 assert.equal((await canUse('PORTAL-SEED-07')).status,409);
 console.log('PASS manual and XML duplicates; historical fallback; state permission, transfer and retry; two concurrent role sessions; existing inactive seed portal number reusable once.');
@@ -109,3 +124,27 @@ closed.data.snapshot.docAuthor=archive.result.docAuthor;
 await report(await save(closed));
 assert.equal(sql.prepare('SELECT work_owner FROM dgp_checks WHERE id=?').get(closed.id).work_owner,oldOperator.toLowerCase());
 console.log('PASS old assignments and authors projected under current names; adding documents preserves authorship and rejects substitution.');
+
+// Publishing template metadata for an absent card must not reserve its number in D1.
+const admin=await login('dit-admin');
+let linked=[];
+env.BUCKET={head:async()=>({size:1}),get:async()=>({json:async()=>({items:linked}),etag:'fixture'}),
+ put:async(_key,body)=>{linked=JSON.parse(body).items;return {};}};
+const {expected}=await report(await call('application-packages/examples','GET',admin));
+const sample=expected.find(x=>x.exampleId==='archive-el-05');
+await report(await call('application-packages/examples','PUT',admin,{items:[{...sample,serviceNumber:'FROM-R2'}]}));
+await report(await canUse('from-r2'));
+assert.equal(sql.prepare("SELECT count(*) AS n FROM dgp_registry_service_numbers WHERE service_number='FROM-R2'").get().n,0);
+const emptySeed=card(105,'','archive-el-05'),explicit=card(299,'FROM-R2');
+const parallel=await Promise.all([save(emptySeed),save(explicit,stateOp)]);
+assert.deepEqual(parallel.map(r=>r.status).sort(),[200,409]);
+assert.equal((await canUse('FROM-R2')).status,409);
+console.log('PASS unlinked R2/env templates, orphan cleanup, legacy active seeds and concurrent claim acquisition.');
+
+// A lock with a real UUID but a superseded manual number is no longer a duplicate.
+const historical=card(301,'CURRENT-301');
+await report(await save(historical));
+sql.prepare('UPDATE dgp_registry_service_numbers SET service_number=? WHERE record_id=?').run('FORMER-301',historical.id);
+await report(await canUse('FORMER-301'));
+assert.equal((await canUse('CURRENT-301')).status,409);
+await report(await save(card(302,'FORMER-301')));
