@@ -1,0 +1,511 @@
+{
+  "version": 1,
+  "catalogs": {
+    "ksio": [
+      {
+        "title": "cadnumber.geojson",
+        "sourceSha256": "08bfef36e365fec74ac43017e1549b9693a25f424095c5816b62da9ef56552ae",
+        "stats": {
+          "features": 26402,
+          "unique": 21495,
+          "missingCad": 4907,
+          "duplicates": 0,
+          "conflicts": 0,
+          "emptyNames": 0,
+          "geometries": {
+            "MultiPolygon": 26402
+          },
+          "distinctNames": 140
+        },
+        "url": "examples/catalogs/ksio.json.gz",
+        "edition": "v8-original",
+        "type": "application/json",
+        "schema": "dgp-rows-v1",
+        "features": 26402,
+        "size": 935023,
+        "sha256": "11b6af14630eb8d615f49a960e790245aeda6db85ad11b9aeea83a0f3753b7c4",
+        "gzipUrl": "examples/catalogs/ksio.json.gz",
+        "gzipBytes": 62812,
+        "geometry": {
+          "format": "geojson-gzip-ranges-v1",
+          "crs": "urn:ogc:def:crs:OGC:1.3:CRS84",
+          "features": 26402,
+          "chunks": [
+            {
+              "url": "examples/catalogs/geometry/ksio-001.geojson.gz",
+              "minCad": null,
+              "maxCad": null,
+              "features": 2231,
+              "bytes": 2238793,
+              "sha256": "0a38daae3ac01f7f17a5b4b8c8204ebc5d8ed97fd23bde203018d74ab98151c9"
+            },
+            {
+              "url": "examples/catalogs/geometry/ksio-002.geojson.gz",
+              "minCad": null,
+              "maxCad": null,
+              "features": 2268,
+              "bytes": 2244397,
+              "sha256": "1f3b2751eebb34284ac729c0f15d05b19a955cb37d9984c4086e3539d1a7efa0"
+            },
+            {
+              "url": "examples/catalogs/geometry/ksio-003.geojson.gz",
+              "minCad": null,
+              "maxCad": null,
+              "features": 259,
+              "bytes": 2331386,
+              "sha256": "e0448907aa44b359176ff1c15c43bfdd3904368f8de4aad7152d31b373fbad4d"
+            },
+            {
+              "url": "examples/catalogs/geometry/ksio-004.geojson.gz",
+              "minCad": null,
+              "maxCad": null,
+              "features": 149,
+              "bytes": 1203870,
+              "sha256": "308eca1e7d58bb603c37931b8011586dac82fa0ff9cc1213640306ec0bab5329"
+            },
+            {
+              "url": "examples/catalogs/geometry/ksio-005.geojson.gz",
+              "minCad": "5009007051178",
+              "maxCad": "7703000401260",
+              "features": 8728,
+              "bytes": 1623793,
+              "sha256": "5010b5c6e32ac808f22cdcf41806e1fb1ef23ac0fbb6ae66728e826d4877ae36"
+            },
+            {
+              "url": "examples/catalogs/geometry/ksio-006.geojson.gz",
+              "minCad": "770300040127",
+              "maxCad": "770700120111001",
+              "features": 6303,
+              "bytes": 1833467,
+              "sha256": "4d595808e459092fe330cb886bc34bef64f74867004bc7ce2276c796dc1ce205"
+            },
+            {
+              "url": "examples/catalogs/geometry/ksio-007.geojson.gz",
+              "minCad": "770700120111002",
+              "maxCad": "7722003031398",
+              "features": 6464,
+              "bytes": 1778818,
+              "sha256": "fa042bd9dc9d5231f56a4c4230e9696963ca7f6e9da26099d4b3bd82cc37d6b6"
+            }
+          ]
+        }
+      }
+    ],
+    "parcels": [
+      {
+        "title": "cadnumber_all2.geojson",
+        "sourceSha256": "0f4d7a12e06e234b32c14e6968512211f806ad026f31cb0eeb7fe0e19b81bef4",
+        "stats": {
+          "features": 322247,
+          "unique": 297266,
+          "missingCad": 24974,
+          "duplicates": 7,
+          "conflicts": 0,
+          "emptyNames": 0,
+          "geometries": {
+            "MultiPolygon": 322247
+          }
+        },
+        "url": "examples/catalogs/parcels.json.gz",
+        "edition": "v8-original",
+        "type": "application/json",
+        "schema": "dgp-rows-v1",
+        "features": 322247,
+        "size": 7396886,
+        "sha256": "eee1fe47d73eb6ce71e4ef2f8847813ee5a293abb6fbda9a2719188f9ec66b61",
+        "gzipUrl": "examples/catalogs/parcels.json.gz",
+        "gzipBytes": 710428,
+        "geometry": {
+          "format": "geojson-gzip-ranges-v1",
+          "crs": "urn:ogc:def:crs:OGC:1.3:CRS84",
+          "features": 322247,
+          "chunks": [
+            {
+              "url": "examples/catalogs/geometry/parcels-001.geojson.gz",
+              "minCad": null,
+              "maxCad": null,
+              "features": 3774,
+              "bytes": 2232612,
+              "sha256": "8c89ed6602fb923bfaa7e47cda5f7a8301848c204ae3b1fcdb03a5fbc17fdbe4"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-002.geojson.gz",
+              "minCad": null,
+              "maxCad": null,
+              "features": 4131,
+              "bytes": 2193429,
+              "sha256": "3395625e67635c6121fb21df80561b1a8eaae15d3519aa8f83f52f3905ddcd7e"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-003.geojson.gz",
+              "minCad": null,
+              "maxCad": null,
+              "features": 3609,
+              "bytes": 2221242,
+              "sha256": "446e3f59cd040a61060ea265e7f216428390cf9a3afd1a7780c154007f3e47e8"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-004.geojson.gz",
+              "minCad": null,
+              "maxCad": null,
+              "features": 4118,
+              "bytes": 2190405,
+              "sha256": "d39d0dd7a6314284d45058a6982524455349242ae7ef17fc3d5f5b20ff5f8db9"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-005.geojson.gz",
+              "minCad": null,
+              "maxCad": null,
+              "features": 3570,
+              "bytes": 2205364,
+              "sha256": "c16f41fa842a9f8886f698c6d3f5e1ecf95bfb0574cd406d15f934a5a8c8ac16"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-006.geojson.gz",
+              "minCad": null,
+              "maxCad": null,
+              "features": 2955,
+              "bytes": 2233483,
+              "sha256": "1d72bb92939dbd7ff8ce2fdaf29a71e6cb9eede2cee9735667b66ee0f4d0ec05"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-007.geojson.gz",
+              "minCad": null,
+              "maxCad": null,
+              "features": 246,
+              "bytes": 2338721,
+              "sha256": "55a3d8a23bf4f21f6d796079e5a4657b6d03a4238c97b0cd89e6e4753ba742a3"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-008.geojson.gz",
+              "minCad": null,
+              "maxCad": null,
+              "features": 390,
+              "bytes": 2346844,
+              "sha256": "6f138571da3f7f691ffcbe8e6ee89fa871fd24e48e2bcf68cd239d0f854ae316"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-009.geojson.gz",
+              "minCad": null,
+              "maxCad": null,
+              "features": 250,
+              "bytes": 2329143,
+              "sha256": "49224ec141856b91fe9f6eadae27537c1dc3cb022830773536f8df0466ee5b51"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-010.geojson.gz",
+              "minCad": null,
+              "maxCad": null,
+              "features": 282,
+              "bytes": 2334727,
+              "sha256": "48ed7c2f88858fe705ad6c7e114566a037e1471ce26352d884b3a4d897535b47"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-011.geojson.gz",
+              "minCad": null,
+              "maxCad": null,
+              "features": 304,
+              "bytes": 2328647,
+              "sha256": "48cfce77f19b7e717830c00480b82972a1cde30fd34c1aa5d0a24ef082513fbf"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-012.geojson.gz",
+              "minCad": null,
+              "maxCad": null,
+              "features": 304,
+              "bytes": 2315948,
+              "sha256": "8e23369f9fe2e0cc0623e2e78944d48bc5fc1f1550cea3fce1e50ef3ad68236d"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-013.geojson.gz",
+              "minCad": null,
+              "maxCad": null,
+              "features": 240,
+              "bytes": 2337508,
+              "sha256": "f36004faa21af1ccdc2f39a086427d6c87ee438eba9a06281f346f7e3a8d698a"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-014.geojson.gz",
+              "minCad": null,
+              "maxCad": null,
+              "features": 317,
+              "bytes": 2323531,
+              "sha256": "e5900dcc34242aeb8e224bdd8ba870eb58d7e9c483483273357719c552bac971"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-015.geojson.gz",
+              "minCad": null,
+              "maxCad": null,
+              "features": 484,
+              "bytes": 1444509,
+              "sha256": "5fa74f632f66ab3e3430682125b0d97cb4f66ac6e686168dce3792ecfb7b60f6"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-016.geojson.gz",
+              "minCad": "5000000000011",
+              "maxCad": "50210120107618",
+              "features": 12191,
+              "bytes": 1584778,
+              "sha256": "4b5db882d4c3754c9c9ebdc9a2b748f53313eb8e9eb189f14079cabf9d399988"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-017.geojson.gz",
+              "minCad": "50210120107619",
+              "maxCad": "50210140106966",
+              "features": 12529,
+              "bytes": 1516323,
+              "sha256": "62b72659790815ef7b7c08719cb901b55a239033538d7a8dd97b657aaf0df649"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-018.geojson.gz",
+              "minCad": "50210140106967",
+              "maxCad": "502601404222",
+              "features": 13645,
+              "bytes": 1484964,
+              "sha256": "0e40ebd9b251a5ce2a4225523ff68d5bd629ff42bfbd4c3add28a17c37ad498f"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-019.geojson.gz",
+              "minCad": "5026014042222",
+              "maxCad": "5026017090683",
+              "features": 14753,
+              "bytes": 1474372,
+              "sha256": "8cb9c8dab6f31a05ff9e871cfaa7c55d883c36a759253e79418b1a241c5e06ae"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-020.geojson.gz",
+              "minCad": "502601709069",
+              "maxCad": "50260191401324",
+              "features": 14116,
+              "bytes": 1458377,
+              "sha256": "11a321e32bbfec98de3829489fc1da60d4f8eb157fb5d9f539af61f2c9e07eb0"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-021.geojson.gz",
+              "minCad": "50260191401325",
+              "maxCad": "50270020405459",
+              "features": 12718,
+              "bytes": 1490723,
+              "sha256": "b596f81e0283789d9e02e70b27e24a5910cdc1515db23c54556d7dfe0e522925"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-022.geojson.gz",
+              "minCad": "50270020405461",
+              "maxCad": "50270030201301",
+              "features": 13533,
+              "bytes": 1429667,
+              "sha256": "4945d07a954034433712f3df2bf88e8d8869363d4a4ccd8aee69883b72735836"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-023.geojson.gz",
+              "minCad": "50270030201302",
+              "maxCad": "5027003050418",
+              "features": 13672,
+              "bytes": 1419660,
+              "sha256": "5c079e22c329b4bfece81679ffc23a641099bc64e01e3c84ffd5eec894f55ff6"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-024.geojson.gz",
+              "minCad": "5027003050419",
+              "maxCad": "50270040311168",
+              "features": 14348,
+              "bytes": 1318781,
+              "sha256": "b012abff9257ffcaaa20a4e504b97c1487ea2b2c457a98943744b6fab8b227c9"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-025.geojson.gz",
+              "minCad": "50270040311169",
+              "maxCad": "7701000103453",
+              "features": 9879,
+              "bytes": 1573305,
+              "sha256": "3d5cba283dcd52ee2784f6407feb1424c9b1a2cd7274173cd0af482aba9e9497"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-026.geojson.gz",
+              "minCad": "7701000103455",
+              "maxCad": "7701000301354",
+              "features": 7036,
+              "bytes": 1724331,
+              "sha256": "d9fc35cff2e06a7d4031a9fd721dd09c43516e3a6612088614ef4d142600a7c4"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-027.geojson.gz",
+              "minCad": "7701000301355",
+              "maxCad": "770100050197",
+              "features": 6804,
+              "bytes": 1761943,
+              "sha256": "fdad95988bcac6dedcc8986c167d89b6cb4dd6d2a70614f820433e698977306f"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-028.geojson.gz",
+              "minCad": "7701000502010",
+              "maxCad": "770200120011037",
+              "features": 7033,
+              "bytes": 1819256,
+              "sha256": "59fcfb502a4ffd947e9ad5004a61f7950769de8141b5b20cf2460a39eae1c6e4"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-029.geojson.gz",
+              "minCad": "770200120011038",
+              "maxCad": "770200250145127",
+              "features": 7391,
+              "bytes": 1747542,
+              "sha256": "fc4700be8af4d04bdfc7b11b4950f0727bae95a52188d03594265c27bac2ff52"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-030.geojson.gz",
+              "minCad": "770200250145128",
+              "maxCad": "7703000502392",
+              "features": 6650,
+              "bytes": 1844866,
+              "sha256": "211c56a991669e73db4c596f9202519d1edaffcdedda5c0e654fe9a838147201"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-031.geojson.gz",
+              "minCad": "7703000502393",
+              "maxCad": "77040001019201",
+              "features": 6710,
+              "bytes": 1861758,
+              "sha256": "ed18bd6b64b2145f6ff1ab063cfd4d4c3880810cf84d41970613c2b9005766cc"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-032.geojson.gz",
+              "minCad": "77040001019203",
+              "maxCad": "7704000402712919",
+              "features": 6470,
+              "bytes": 1914042,
+              "sha256": "2e6eb9e72acc68b10c2b0063329899e1e13c7a2248ba02108b091578b17fa8e3"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-033.geojson.gz",
+              "minCad": "7704000402712921",
+              "maxCad": "7705000501075",
+              "features": 6613,
+              "bytes": 1856521,
+              "sha256": "a7e7f4c0b395e17e99ea1adcb84975d816ad9841eeacd533abe25feb5364da33"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-034.geojson.gz",
+              "minCad": "7705000501076",
+              "maxCad": "770600020175598",
+              "features": 6909,
+              "bytes": 1907428,
+              "sha256": "1ff6f62e150c94b712d925d463b651c99b4a4e42d27c86f04b06ff8599c6682e"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-035.geojson.gz",
+              "minCad": "770600020175599",
+              "maxCad": "770600120157455",
+              "features": 7451,
+              "bytes": 1851310,
+              "sha256": "3f39e6a05fab70adbca3eb9136ab11cb3fe7857d156faa4c12f43b921049b116"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-036.geojson.gz",
+              "minCad": "770600120157456",
+              "maxCad": "7707001200630",
+              "features": 6157,
+              "bytes": 1868983,
+              "sha256": "df06aafb891c803cbfe7819e47aa6b1f3fc4bb1fe6b70125554e8f9bf32bc0b8"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-037.geojson.gz",
+              "minCad": "7707001200631",
+              "maxCad": "770700170013738",
+              "features": 6707,
+              "bytes": 1904747,
+              "sha256": "6f971f881b124ebcb170ee14dcb3e1324c7038651160ffc0bb76e26ca2fd4e9a"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-038.geojson.gz",
+              "minCad": "770700170013740",
+              "maxCad": "7708000900242",
+              "features": 6924,
+              "bytes": 1836383,
+              "sha256": "2d6878adfc4416ab64c7a968cd97656f207603251c0438aa4e4d9b44e490231e"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-039.geojson.gz",
+              "minCad": "7708000900243",
+              "maxCad": "7709000200996",
+              "features": 6348,
+              "bytes": 1825022,
+              "sha256": "99c82a0f4b79ffd83e45e6d67357b380743062e1491dcd94d7fa1b0a91a6f468"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-040.geojson.gz",
+              "minCad": "7709000200997",
+              "maxCad": "770900060041410",
+              "features": 7080,
+              "bytes": 1800316,
+              "sha256": "037859fdad692d157d2058d1382d20446116398c6a943ab94f1aecf136658a55"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-041.geojson.gz",
+              "minCad": "770900060041411",
+              "maxCad": "7717000000018033",
+              "features": 6630,
+              "bytes": 1829608,
+              "sha256": "91d98f9d289882449d257298e047498c231224ca639028f3a5de5315f1370d0d"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-042.geojson.gz",
+              "minCad": "7717000000018034",
+              "maxCad": "7717012030315518",
+              "features": 7901,
+              "bytes": 1785389,
+              "sha256": "8ba8833233010e4ffff524d9fbc0cd76b59281bd6ea51a09658659a62821608d"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-043.geojson.gz",
+              "minCad": "7717012030315549",
+              "maxCad": "77180170408405",
+              "features": 10475,
+              "bytes": 1622592,
+              "sha256": "3bbb4d5281c52f3b42199c6840ac18918b86017e4d9c2d177e3e452613a2bf00"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-044.geojson.gz",
+              "minCad": "77180170408406",
+              "maxCad": "77200000000242",
+              "features": 12411,
+              "bytes": 1374579,
+              "sha256": "0dc6ad1123b402087522c3da328b42d0304c9723334331b886083677b65b4b5b"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-045.geojson.gz",
+              "minCad": "77200000000244",
+              "maxCad": "772200201013555",
+              "features": 9970,
+              "bytes": 1724738,
+              "sha256": "6b992f699ec7ac4919a107af193e9a3320d19aab0960473433386e0cfb54e639"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-046.geojson.gz",
+              "minCad": "772200201013556",
+              "maxCad": "772200304262853",
+              "features": 11359,
+              "bytes": 1574044,
+              "sha256": "11f20c291209aa63e2b2e39522fecb7b3d8e5510870ee66cb92f9d4a6e5e8ae8"
+            },
+            {
+              "url": "examples/catalogs/geometry/parcels-047.geojson.gz",
+              "minCad": "772200304262854",
+              "maxCad": "777701034545",
+              "features": 4860,
+              "bytes": 624256,
+              "sha256": "ae534857c593ba73c0a5348351a17cb5c9c123328d6288bd0baab59b62ecd7f6"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "cases": [],
+  "applications": [],
+  "materials": [],
+  "references": [],
+  "guides": [],
+  "datasetRevision": "5d24b7caa9373a0bfb230363dee4d2af2cd2585be6b5cff0a6376ec820731b37",
+  "archiveEvents": []
+}

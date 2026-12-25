@@ -1,0 +1,75 @@
+:root,
+[data-md-color-primary="custom"] {
+  --md-primary-fg-color: #086c5a;
+  --md-primary-fg-color--light: #0b8a74;
+  --md-primary-fg-color--dark: #065344;
+  --md-primary-bg-color: #ffffff;
+  --md-primary-bg-color--light: #ffffffb3;
+}
+[data-md-color-accent="custom"] {
+  --md-accent-fg-color: #086c5a;
+  --md-accent-fg-color--transparent: #086c5a1a;
+  --md-accent-bg-color: #ffffff;
+  --md-accent-bg-color--light: #ffffffb3;
+}
+.md-typeset a {
+  color: #086c5a;
+}
+.md-typeset a:hover {
+  color: #065344;
+}
+.md-grid {
+  max-width: none;
+}
+@media screen and (min-width: 76.25em) {
+  .md-sidebar--primary {
+    width: 14.6rem;
+  }
+  .md-sidebar--primary .md-nav--primary > .md-nav__title {
+    display: none;
+  }
+}
+.md-main__inner {
+  margin-top: 0.6rem;
+}
+.md-content {
+  max-width: none;
+}
+.md-typeset img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid #d5deea;
+  border-radius: 10px;
+  cursor: zoom-in;
+}
+.md-typeset ol.legend {
+  padding-left: 1.4rem;
+}
+.md-typeset ol.legend li {
+  margin-bottom: 0.45rem;
+}
+.shot-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 28, 38, 0.88);
+  padding: 1.2rem;
+}
+.shot-lightbox.open {
+  display: flex;
+}
+.shot-lightbox img {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  border: 0;
+  border-radius: 8px;
+  cursor: zoom-out;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+}
